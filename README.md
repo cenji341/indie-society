@@ -1,204 +1,104 @@
-# Indie Society — Phase 1
+# Indie Society — Phase 1.5
 
-**Independent cinema deserves to be seen.**
+**Independent cinema deserves to be seen — and watched.**
 
-Indie Society is a community-driven home for independent filmmakers and independent cinema, built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Supabase (Postgres, Auth, Storage, RLS)** and **shadcn/ui-style Radix primitives**, in a dark editorial visual direction called **The Digital Darkroom**.
+Indie Society is a community-driven platform where audiences discover and watch independent films while filmmakers present their work through a human-reviewed submission and moderation workflow. Built with **Next.js 16 (App Router)**, **React 19**, **TypeScript (strict)**, **Tailwind CSS 4**, **Supabase (Postgres, Auth, Storage, RLS)** and Radix/Lucide primitives. The visual system is **Classic Darkroom — Warm Charcoal & Champagne Gold**.
 
-Phase 1 is a complete, working vertical slice: real authentication, profiles, filmmaker onboarding, a five-step film submission workflow with private uploads and saved drafts, human moderation with revisions and an append-only audit trail, publication controls, featured placement, discovery, filmmaker pages, watchlist, reporting and in-app notifications.
+> **Launch status:** Phase 1.5 code, design, security hardening, transactional email infrastructure, tests and docs are complete locally. **Not deployed and not yet ready for public launch** — provider email delivery, production hosting/domain, legal review/contact details, admin bootstrap and backup strategy remain owner actions. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) and [docs/PHASE_1_5_FINAL_REPORT.md](docs/PHASE_1_5_FINAL_REPORT.md).
 
-> **Official policy — No AI-Generated Visuals.** Films or submitted artwork containing generative AI-created visuals are not eligible for publication. A mandatory, never-preselected declaration is enforced server-side (schema + RPC + DB triggers). See [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md) and `/submission-guidelines#no-ai-visuals`.
+## Official palette (Classic Darkroom)
 
----
+| Token | Hex | Use |
+| --- | --- | --- |
+| Background | `#0E0E0D` | Warm obsidian page background |
+| Surface / cards | `#181816` | Cards, panels, rails |
+| Primary text | `#F2EFE9` | Headlines, body, controls |
+| Muted text | `#8F8C84` | Secondary metadata |
+| Primary gold | `#D4AF37` | Primary CTAs, active indicator, official selection |
+| Secondary gold | `#C9A44C` | Hover/emphasis accents |
+
+Gold is reserved for meaningful emphasis, CTAs, selection and stars; text on gold buttons is dark (`#0E0E0D`). Fonts remain **Fraunces** (display) and **Inter** (UI) with the original Indie Society film-frame wordmark/cue dot.
+
+> **Official policy — No AI-Generated Visuals (version `2026-12-23.1`).** Films or submitted artwork containing generative AI-created visuals are not eligible. The mandatory, never-preselected declaration is enforced in Zod schemas, server actions, database constraints/triggers, submission/publication/revision RPCs and moderation. Human review only — no AI-detection scoring. See [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md) and `/submission-guidelines#no-ai-visuals`. No AI-generated imagery is used anywhere on the site; empty artwork uses original CSS/SVG/typographic placeholders.
 
 ## What is implemented
 
-### Public experience
-- **Homepage** (`/`) — cinematic hero (a real featured film if one exists, otherwise an original typographic editorial composition), featured selections, recently added, genre browsing, filmmaker spotlight (admin-selected), submission call-to-action.
-- **Film discovery** (`/films`) — server-side search by title or filmmaker, genre/decade-bucket/year/runtime filters and five sort orders, validated URL parameters, pagination, loading skeleton and error boundary. Only approved **and** published films are ever queried.
-- **Film pages** (`/films/[slug]`) — cinematic header, poster, stills, synopsis, credits, content notes, filmmaker link, related films, JSON-LD, canonical/OG/Twitter metadata and **in-page video playback**:
-  - YouTube / Vimeo viewing links and trailers play in privacy-enhanced embedded players on the film page (nothing loads from the provider until the viewer presses play).
-  - Direct `https://` MP4 / WebM / OGV links play with a native HTML5 `<video>` player on the film page.
-  - Non-embeddable URLs (e.g. a film's own website) remain clearly labelled external "Watch film" links. Indie Society does not upload, host or transcode film files.
-- **Filmmakers directory & profiles** (`/filmmakers`, `/filmmakers/[username]`) and **member profiles** (`/members/[username]`).
-- **Policy pages** (draft for owner/legal review): `/about`, `/guidelines`, `/submission-guidelines` (with the **No AI-Generated Visuals** section), `/privacy`, `/terms`, `/contact`.
-- SEO: sitemap (published films + filmmakers with published work only), robots.txt, noindex on private routes, structured data, 404s for unknown or unapproved/unpublished films.
+### Film-first public experience
+- **Homepage (`/`)** — when real published films exist: near-full-width cinematic hero with real film backdrop/still (poster fallback), title, synopsis, year/runtime/genre/filmmaker, **Watch Film / Details / Watchlist**, and selectable featured-film thumbnails + dots when multiple real featured films exist. Below it: compact horizontal poster carousels for **Featured Films, Recently Added, Short Films, Documentaries and real genre collections**, plus a right discovery column with **Staff Picks, Featured Filmmakers and a dismissible Discord community invitation** (verified invite `https://discord.gg/qPZKWvzjXE` with Discord icon; override via `NEXT_PUBLIC_DISCORD_INVITE_URL`). No autoplay, no fake films, ratings, reviews or viewing stats.
+- **Empty catalogue (`/` with zero films)** — audience-first original typographic/CSS/SVG hero (`A screening room for stories outside the mainstream.`), primary **Explore the catalogue** and **Meet the filmmakers** actions, a quiet secondary filmmaker policy link, honest programme panel and real genre links. No nonfunctional Watch buttons, fake artwork or submission-process panel.
+- **Desktop navigation rail (≥1024px)** — compact fixed left sidebar with Indie Society mark, Home, Discover, Films A–Z, Filmmakers, Watchlist, Submit Film and account/dashboard entry; Lucide icons, aria labels, hover/focus tooltips, subtle gold active indicator. Mobile/tablet keep the uncluttered top bar + search + drawer. Route protection unchanged.
+- **Film discovery (`/films`)** — server-side search by title/filmmaker, genre/year/runtime filters, five sorts, validated URL state, pagination, loading skeleton and error boundary; refined global search in the top bar feeds the same catalogue query.
+- **Film pages (`/films/[slug]`)** — cinematic backdrop/poster hero, truthful **Official Selection** (featured only) and **No AI-Generated Visuals** badges, synopsis, genres, runtime, year, cast/crew, filmmaker credits, content notes, stills, related films, watchlist, reviewer report dialog and IMDb-style details sidebar. Playback is preserved: YouTube nocookie / Vimeo click-to-play embeds, direct HTML5 MP4/WebM/OGV, or honest external fallback. JSON-LD uses real media only; unpublished/rejected/unknown slugs return HTTP 404.
+- **Filmmakers directory & profiles** (`/filmmakers`, `/filmmakers/[username]`), member profiles (`/members/[username]`), About, guidelines, submission guidelines, legal drafts and contact notice.
+- **Community** — Discord invite + icon in the homepage sidebar card (dismissible with local persistence) and footer.
 
-### Accounts and roles
-- Email/password **signup, email verification, login, logout, forgot password, password reset** using Supabase Auth SSR (`@supabase/ssr`) with cookie sessions refreshed in `proxy.ts`.
-- Roles: `member` → self-service `filmmaker` activation → `moderator` / `admin` granted only through trusted administrator operations.
-- Dashboard: overview with live counts and profile completion, My films with status filters, filmmaker profile editor/activator, watchlist, notifications, settings (profile, avatar upload, social links, password reset link, sign-out), documented manual account-deletion request process.
+### Filmmaker workflow, moderation and admin
+- Authentication (signup, email verification, login, password reset, sign out), profile settings (including **email notification preference**), filmmaker profile activation, 5-step submission wizard with private uploads, drafts and revisions.
+- Human moderation: queue, film review, decisions, feedback, private notes (staff-only), No AI violation category, revision review, publish/unpublish, featured placement, filmmaker spotlight, reports triage, user roles and append-only audit log.
+- Public trust/policy pages and admin-only `/admin/emails` delivery dashboard (masked recipients, queue/sent/failed counts, requeue failed emails with audit).
 
-### Submissions
-- Five-step wizard at `/submit`: basic information → credits → media & links (poster + up to 8 stills to private `submission-media`) → rights, content & **No AI-Generated Visuals** declarations + optional creative-process notes → review & submit.
-- Drafts persist in Postgres, resume after reload, can be deleted; all uploads validated for MIME, extension, size and image dimensions.
-- State machine: `draft → pending_review → approved | changes_requested | rejected`; `changes_requested → pending_review`; publication is a separate step.
-- Approved films cannot be edited directly. Owners propose **revisions** (`/submit/[id]?revision=1`) which stay private until a moderator approves them.
+### Curated open-licensed films (Phase 1.5)
+- **Curated Open-Licensed Film** records live in the same reviewed/published film catalogue without fake filmmaker accounts or fake submissions. `films.source_type` plus `curated_film_metadata` record creator/studio, exact license/version/URL, required attribution, copyright, exceptions, original source, verified video source, evidence, exact runtime seconds, artwork source/usage notes, No AI evidence and verification date.
+- Administrator-only `/admin/curated` workflow: private drafts → **Submit for review** → staff moderation approval/rejection on `/admin/submissions/[id]` → existing publication action copies poster/stills to public storage → optional featured placement. Every step is audited; publishing is never bypassed.
+- Public curated film pages show a **Curated Open-Licensed Film** badge, creator/studio (no filmmaker profile link), original source/license links, a **Film credits & licensing** section, and structured data with license/credit text. The existing player embeds the official full upload with original credits.
+- **Five verified films are prepared as private drafts (not published yet): Sintel, Tears of Steel, Big Buck Bunny, Spring, Elephants Dream.** Sources/licenses/attribution/artwork/No-AI evidence and real browser playback + end-credit verification are recorded in [docs/CURATED_OPEN_FILMS.md](docs/CURATED_OPEN_FILMS.md). They await a real administrator's human review/publication; no fake staff account or approval was created. Large video files were not self-hosted or uploaded; official Blender/Blender Studio YouTube embeds are used.
 
-### Moderation (`/admin`, staff only)
-- Live counts overview, filterable queue, full review page (private media via short-lived signed URLs, declarations, creative-process notes, links, history, audit trail).
-- Decisions: approve, request changes (feedback required), reject (feedback required) with an optional **violation category** including **AI-generated visual content** (only with rejection).
-- **Publish / unpublish**: publishing copies approved poster/stills to public buckets (`film-posters`, `film-stills`); unpublishing hides the film and removes public copies while keeping the record.
-- **Featured placement** and homepage **filmmaker spotlight** — administrators only.
-- Append-only **audit log** (`/admin/audit`) protected by a DB trigger.
-- **Reports queue** (`/admin/reports`) with status + resolution notes; reporters are notified in-app. Reports never auto-remove content.
+### Transactional email (Phase 1.5)
+- Database outbox (`email_outbox`) fed idempotently by an `AFTER INSERT` trigger on `notifications`; per-profile `email_notifications_enabled` opt-out; private moderation notes never copied.
+- Branded HTML + plain-text templates, escaping, relative-link validation, Resend HTTPS adapter with idempotency key and retryable/permanent classification, retry/backoff state machine, stale-lock recovery.
+- Authenticated worker route `GET/POST /api/cron/email` (requires `Authorization: Bearer $CRON_SECRET`; 503 when unconfigured; no unauthenticated send). `pnpm email:worker [limit]` helper and `vercel.json` cron (`*/5 * * * *`; check Vercel plan limits).
+- **No real email has been sent/verified yet** — provider keys, verified domain, custom Supabase Auth SMTP and a real-inbox test remain owner actions. See [docs/EMAIL_SETUP.md](docs/EMAIL_SETUP.md).
 
-### Community foundation
-- Watchlist (`/dashboard/watchlist`) with toggle buttons on film pages.
-- Reporting films and filmmaker profiles (private to reporter + staff), including reason **Suspected AI-generated visuals**; rate-limited in the database.
-- In-app notifications for submission received, changes requested, approved, rejected, published, unpublished, revision decisions, role changes, report updates.
-- **No ratings/reviews UI** in Phase 1 (a locked-down `ratings` table foundation exists; ratings are private to the rater and staff and never shown publicly).
+### Security, SEO and observability (Phase 1.5)
+- Per-request nonce CSP (`strict-dynamic`, no production `unsafe-eval`, allow-listed Supabase/YouTube nocookie/Vimeo), HSTS on HTTPS, frame/referrer/permissions/COOP/nosniff headers, no `X-Powered-By`.
+- Secret incident remediated: secret-named tracked files removed from local Git history and exposed Supabase default secret key rotated (old key 401, replacement works). No secrets in the repository.
+- Hardened auth redirect origin, open-redirect guards, strict URL validation (HTTPS-only, private-host blocklist), private/public storage separation and verified RLS/column grants/RPC permissions.
+- Public `/api/health` coarse status probe; structured server logger with redaction of keys, tokens, emails and private content.
+- SEO: canonical URLs, metadata, real-media-only film JSON-LD, zero-film safe sitemap/robots, private route noindex, 404 for unpublished films.
+- **Backups are not guaranteed** — hosted project reports WAL on, PITR off, no backups; backup schedule requires Enterprise. Owner must configure provider backups or a manual encrypted dump/restore drill.
 
-### Security
-- RLS enabled on **every** application table; explicit column-level grants keep privileged columns (`profiles.role`, moderation status, publication fields, featured flags, policy metadata) out of ordinary clients' reach.
-- Database triggers enforce invariants (draft-only owner edits, immutable audit logs, policy declaration metadata, ownership).
-- All privileged operations are `SECURITY DEFINER` RPCs that re-check `auth.uid()` and the caller's role, then write audit + notification records atomically.
-- Storage: private `submission-media` (owner + staff only), public `avatars`, `film-posters`, `film-stills` written only by authorised staff.
-- Server-only service credentials are **never** used by the running web app and never prefixed `NEXT_PUBLIC_`.
-- Policies are draft documents requiring owner legal review before public launch.
-
----
-
-## Tech stack
-
-| Layer | Choice |
-| --- | --- |
-| Framework | Next.js 16.5 (App Router, Server Components, Server Actions, Turbopack) |
-| Language | TypeScript 5 (strict) |
-| UI | Tailwind CSS 4, Radix UI primitives (shadcn/ui conventions), Lucide icons |
-| Validation | Zod 4, React Hook Form + `@hookform/resolvers` for auth forms |
-| Backend | Supabase: PostgreSQL 17, Auth (GoTrue), Storage, PostgREST, RLS |
-| Supabase SDK | `@supabase/supabase-js` 2.121, `@supabase/ssr` 0.12 |
-| Tests | Vitest, React Testing Library, Playwright |
-| Package manager | pnpm 12 |
-| Hosting target | Vercel + hosted Supabase |
-
----
-
-## Getting started
+## Quick start (local)
 
 ```bash
 pnpm install
-cp .env.example .env.local
-# fill NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-pnpm dev
+# copy .env.example to .env.local and fill public Supabase keys + server-only values
+pnpm db:push        # apply migrations to linked hosted project (local tooling token)
+pnpm db:seed        # 10 genres + empty settings (safe/reference only)
+pnpm dev            # http://localhost:3000
 ```
 
-Open http://localhost:3000.
+Required `.env.local` groups are documented in [.env.example](.env.example): public Supabase URL/publishable key/site URL; optional public contact/social/Discord; server-only email (`RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET`, Supabase secret key); local tooling (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, legacy service role for scripts/tests). Never commit `.env.local`.
 
-### Environment variables
+## Verification commands
 
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | client | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | client | Publishable API key (`sb_publishable_…`), safe in the browser with RLS |
-| `NEXT_PUBLIC_SITE_URL` | client/server | Canonical origin (`http://localhost:3000` locally) |
-| `NEXT_PUBLIC_CONTACT_EMAIL` | optional | Real operator contact email; `/contact` shows an honest warning while blank |
-| `NEXT_PUBLIC_SOCIAL_*` | optional | Real social URLs only; blank values are not rendered |
-| `SUPABASE_SERVICE_ROLE_KEY` | **server/tooling only** | Used by `admin:grant`, `seed:dev` and the test harness; never used by the running app, never commit |
-| `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` | **tooling only** | Used by `pnpm db:push` and `pnpm db:seed` via the Supabase Management API (alternative to Supabase CLI) |
+| Command | What it checks |
+| --- | --- |
+| `pnpm typecheck` | Strict TypeScript (0 errors) |
+| `pnpm lint` | ESLint (0 errors/warnings) |
+| `pnpm test` | Unit/component tests — 95 tests / 6 files |
+| `pnpm test:db` | RLS, storage, No AI policy, email outbox and curated-film workflow against hosted Supabase — 29 tests / 3 files |
+| `pnpm test:e2e` | Playwright against production server — 12 serial tests incl. curated private drafts, responsive 320–1920 + screenshots |
+| `pnpm build` | Production build |
+| `pnpm email:worker` | Manual authenticated call to `/api/cron/email` (requires `CRON_SECRET`) |
 
-See `.env.example` for the annotated list.
+Test-generated accounts/films/outbox rows are cleaned up by test teardown; audit rows generated by tests are purged via owner SQL maintenance with the immutability trigger re-enabled during final cleanup (not an application feature).
 
----
+## Documentation index
 
-## Supabase setup
+- [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) — PASS/BLOCKED/NOT VERIFIED launch gate
+- [docs/PHASE_1_5_FINAL_REPORT.md](docs/PHASE_1_5_FINAL_REPORT.md) — full Phase 1.5 report
+- [docs/PHASE_1_5_AUDIT.md](docs/PHASE_1_5_AUDIT.md) — baseline audit and remediation record
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Vercel + Supabase + env + cron deployment guide
+- [docs/EMAIL_SETUP.md](docs/EMAIL_SETUP.md) — Resend, DNS, Supabase SMTP, worker verification
+- [docs/CURATED_OPEN_FILMS.md](docs/CURATED_OPEN_FILMS.md) — five open-licensed films: sources, licenses, attribution, artwork, No AI evidence, playback verification and private-draft status
+- [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md) — security controls, incident, backup/recovery
+- [docs/ADMIN_SETUP.md](docs/ADMIN_SETUP.md) — first admin bootstrap, moderation and email admin
+- [docs/DEVELOPMENT_HANDOFF.md](docs/DEVELOPMENT_HANDOFF.md) — developer handoff and current state
+- [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md) — policy details and permitted/prohibited examples
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) / [docs/PHASE_2_ROADMAP.md](docs/PHASE_2_ROADMAP.md) — technical architecture and roadmap
 
-### 1. Project and schema
-Create a Supabase project (or use an existing one) and apply the SQL migrations in `supabase/migrations/` **in filename order**:
+## Ownership & legal notes
 
-- With the Supabase CLI: `supabase link --project-ref <ref>` then `supabase db push`.
-- Or with a Management API access token: set `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF`, then run `pnpm db:push` (applies unapplied migrations and records them in `supabase_migrations.schema_migrations`).
+Filmmakers retain ownership of their work; they grant Indie Society only the permission needed to present it. No rating/review system or fabricated metadata exists. Privacy Policy, Terms of Use and other legal pages are **drafts requiring owner/legal review**; operator legal entity/address/contact details are not yet published (`/contact` states this honestly). Hosting, custom domain, backups and production email are not configured yet.
 
-Then apply the production-safe reference seed (genres + empty editorial settings, no films/users):
-
-```bash
-pnpm db:seed
-```
-
-Migration summary (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details):
-1. `20261223090000_platform_schema.sql` — evolves the original prototype tables into the full schema (profiles, filmmaker_profiles, films, genres, film_genres, credits, film_media, film_revisions, moderation_reviews, moderation_audit_logs, user_favorites, ratings, reports, notifications, site_settings) + views/indexes/constraints.
-2. `20261223090100_functions_and_rpcs.sql` — helpers, triggers and privileged RPCs.
-3. `20261223090200_rls_policies.sql` — grants + RLS policies for every table.
-4. `20261223090300_storage.sql` — buckets (`avatars`, `submission-media` private, `film-posters`, `film-stills`) and storage policies.
-5. `20261223090400_read_views.sql` — public read views (`filmmaker_directory`, `published_film_credits`).
-6. `20261223090500_moderate_report_rpc.sql` — report triage RPC.
-7. `20261223090600_service_role_grants.sql` — service_role privileges for trusted tooling.
-8. `20261223090700_audit_log_fk_fix.sql` — audit log FK-maintenance fix while staying immutable.
-9. `20261223090800_no_ai_visuals_policy.sql` — **No AI-Generated Visuals** policy enforcement, violation category and report reason.
-
-### 2. Authentication settings
-In Supabase Dashboard → Authentication → URL Configuration:
-- **Site URL**: `http://localhost:3000` locally, your production URL in production.
-- **Redirect URLs**: add `http://localhost:3000/**` and `https://your-domain/**` (the app redirects through `/auth/callback?next=…`; only same-origin relative `next` targets are accepted).
-- Keep email confirmation enabled (`mailer_autoconfirm=false`) for real deployments. Password minimum length is 8.
-- Supabase's built-in email sender is heavily rate-limited (2 messages/hour on the hosted default). Configure **custom SMTP** (Authentication → Emails) before inviting real users; otherwise verification/password-reset emails may not arrive.
-- Google OAuth is **not** implemented in Phase 1.
-
-### 3. Storage
-The storage migration creates all four buckets with size/MIME limits (`jpeg/png/webp` only, no SVG). No manual bucket setup is required. Keep `submission-media` **private**.
-
----
-
-## Development data (local only)
-
-- `supabase/seed.sql` — safe reference data only (genres + empty settings). Applied by `pnpm db:seed`.
-- `ALLOW_DEV_SEED=1 pnpm seed:dev` — creates one clearly labelled fictional filmmaker and fictional film (`[DEV SAMPLE] …`) with original geometric placeholder artwork for local UI review. **The script refuses to run unless `NEXT_PUBLIC_SUPABASE_URL` points at localhost/127.0.0.1.** Fictional films are never inserted into the hosted project. Running it again replaces the sample.
-- `pnpm fixtures:generate` — regenerates the original PNG fixtures in `e2e/fixtures/` (pure geometric shapes, no AI-generated art).
-
----
-
-## Admin bootstrap
-
-See [docs/ADMIN_SETUP.md](docs/ADMIN_SETUP.md). Short version: sign up and verify the account, put `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`, then:
-
-```bash
-pnpm admin:grant --email you@example.com --dry-run
-pnpm admin:grant --email you@example.com
-```
-
-The script verifies the target email is confirmed and the profile exists, grants `admin`, writes an audit entry and notification, and never exposes a web endpoint. Moderator role can then be assigned from `/admin/users` (administrators only; self-changes blocked; last administrator protected).
-
----
-
-## Testing
-
-```bash
-pnpm test          # unit + component tests (Vitest + React Testing Library) — no network
-pnpm test:db       # RLS / privilege / storage security tests against the linked Supabase project
-pnpm test:all      # unit + DB tests
-pnpm test:e2e      # Playwright end-to-end workflows against a running production build
-pnpm typecheck
-pnpm lint
-pnpm build
-```
-
-- **Unit/component** (`tests/unit`): validation (auth, profile, film submission, AI declaration, revisions, queries, reports, moderation), URL/embed parsing (YouTube/Vimeo/direct video files), slug/username/runtime/redirect helpers, role & status state machines, rendered UI primitives.
-- **Database security** (`tests/db/rls.test.ts`): real signed-in JWTs against the linked Supabase project. Proves members cannot read other users' drafts/storage, cannot moderate/approve/publish/feature, cannot change their role, cannot insert credits on another filmmaker's film, cannot read private moderation notes; owners cannot bypass moderation; moderators can moderate but not feature; admins can feature/change roles; audit logs are immutable; ratings/favorites/reports are owner/staff-only; AI declaration is required at submit/approval/publish/revision stage; moderators can reject with the AI-generated visuals category; reports for suspected AI-generated visuals work. Test accounts/films are cleaned up in `afterAll`. Because audit logs are append-only, their records remain with null actor/film references after test cleanup (safe; purgeable only by the project owner via SQL maintenance).
-- **End-to-end** (`e2e/phase1.spec.ts`, serial): Workflows A–F (registration + verification + profile edit; filmmaker onboarding; submission wizard with uploads, draft resume and submit including AI declaration gate; moderation request-changes → feedback → resubmit → approve → publish; discovery + watchlist + embedded Vimeo/direct MP4/Trailer playback + reports; security boundary checks) plus a **No AI-Generated Visuals** rejection workflow and responsive overflow checks at 320/390/768/1440/1920 px with screenshots saved to `.local/screenshots/`.
-
-### Notes for running E2E
-- Start the production build first: `pnpm build && pnpm start --port 3000`.
-- E2E accounts use `@indiesociety.test` addresses and are deleted afterwards. The E2E harness creates accounts via the Admin API, then exercises the real `/auth/callback` verification route with a Supabase-generated token, because the hosted project's built-in email sender cannot deliver to arbitrary test inboxes. (Set `E2E_UI_SIGNUP=1` only if custom SMTP/rate limits allow real signup email delivery; the real signUp action is still exercised by the app.)
-- `SUPABASE_SERVICE_ROLE_KEY` is required in `.env.local` for the test harness only.
-
----
-
-## Documentation
-
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — application, auth, DB, permissions, storage, moderation, policy and video embedding design.
-- [docs/ADMIN_SETUP.md](docs/ADMIN_SETUP.md) — first administrator, roles, moderation queue, publishing, featuring, reports, audit.
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Vercel + Supabase production setup and verification.
-- [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md) — policy wording, enforcement points and change procedure.
-- [docs/PHASE_2_ROADMAP.md](docs/PHASE_2_ROADMAP.md) — future enhancements.
-- [docs/DEVELOPMENT_HANDOFF.md](docs/DEVELOPMENT_HANDOFF.md) — current verified state, remaining owner actions and known limitations.
-
----
-
-## Known limitations (Phase 1)
-
-- No video file hosting or transcoding: playback is embedded from YouTube/Vimeo or streamed from a filmmaker-supplied direct MP4/WebM/OGV URL. Arbitrary websites cannot be embedded and remain external links.
-- No transactional email provider for submission notifications (in-app records only). Supabase Auth handles verification/reset emails; configure custom SMTP for reliable delivery.
-- No public ratings/reviews UI, comments, follows, festivals or payments yet.
-- Account deletion is a documented manual request process (no automated self-service).
-- Policy pages are initial drafts requiring legal/owner review; operator legal details and contact email must be supplied before launch.
-- Local Supabase (Docker/WSL) was not available in the build environment, so verification was done against the linked hosted Supabase project; `pnpm seed:dev` is written for local instances and was not executed here.
+Repository is local-only (`main`, no remote) — no push/deploy without owner approval.

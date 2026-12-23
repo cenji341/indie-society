@@ -1,11 +1,13 @@
 # Indie Society — Deployment Guide (Vercel + Supabase)
 
-This guide prepares a production deployment. Deployment itself should only be performed by the project owner (do not deploy without explicit authorisation).
+**Current status (23 December 2026):** the app is production-buildable and verified locally against the hosted Supabase project, but **no Git remote, Vercel project, custom domain or production deployment exists yet**. Deploying or pushing requires explicit owner authorization. This guide is the owner checklist for doing so safely.
 
 ## 1. Supabase production project
 
-1. Create (or use) a Supabase project. Note its **Project URL**, **publishable key** (`sb_publishable_…`) and, for tooling/tests only, its legacy **service_role** key.
-2. **Apply migrations** in order (`supabase/migrations/`):
+1. Use the production Supabase project (currently `indie-society`, ref `npxhpftsogmnwakgfrkz`, region `us-west-2`, PostgreSQL 17.12) or create a new one. Note:
+   - **Project URL** and **Publishable key** (`sb_publishable_…`) — public.
+   - A **server-only secret key** (`sb_secret_…`, preferred) for the transactional email worker, and the legacy `service_role` key for local scripts/tests only if needed.
+2. **Apply migrations in order** (`supabase/migrations/`, 11 migrations including `20261223100000_email_outbox.sql` and `20261223110000_curated_open_films.sql`):
    ```bash
    # Option A — Supabase CLI
    supabase login
@@ -13,79 +15,82 @@ This guide prepares a production deployment. Deployment itself should only be pe
    supabase db push
 
    # Option B — Management API token (local tooling)
-   # .env.local: SUPABASE_ACCESS_TOKEN=sbp_..., SUPABASE_PROJECT_REF=<ref>
+   # .env.local: SUPABASE_ACCESS_TOKEN=sbp_...  SUPABASE_PROJECT_REF=<ref>
    pnpm db:push
    ```
-   `pnpm db:push` records applied migrations in `supabase_migrations.schema_migrations` (same version/name convention as the CLI) and skips already-recorded files.
-3. **Seed reference data** (genres + empty settings; contains no films/users):
+   `pnpm db:push` records applied migrations in `supabase_migrations.schema_migrations` and skips already-applied files.
+3. **Seed reference data** (10 genres + empty `featured_filmmaker` setting; no films/users):
    ```bash
    pnpm db:seed
    ```
-   Never run `pnpm seed:dev` against production — it refuses non-local URLs by design.
-4. **Storage buckets** are created by `20261223090300_storage.sql`: `avatars` (public), `submission-media` (**private**), `film-posters` (public), `film-stills` (public), with MIME limits and storage RLS policies. Verify in Dashboard → Storage that `submission-media` is **not** public.
+   Never run `pnpm seed:dev` against production — it refuses non-local URLs by design. Do not seed fake public films.
+   - **Prepared curated films:** the linked hosted project already contains five private curated drafts (`Sintel`, `Tears of Steel`, `Big Buck Bunny`, `Spring`, `Elephants Dream`) with private poster/stills in `submission-media/curated/...`. To recreate them in another project from the checked-in verified metadata/assets, use `node scripts/prepare-curated-films.mjs` (requires the processed assets in `.local/curated-processed`; does not publish). Publication must be done by a real administrator through `/admin/curated` after human review. See `docs/CURATED_OPEN_FILMS.md`.
+4. **Storage buckets** (created by `20261223090300_storage.sql`): `avatars` public, `submission-media` **private**, `film-posters` public, `film-stills` public, with MIME/size limits and storage RLS. Verify in Dashboard → Storage that `submission-media` is not public.
 5. **Authentication settings** (Dashboard → Authentication):
-   - URL Configuration → **Site URL**: `https://your-domain` (production).
-   - **Redirect URLs**: `https://your-domain/**` and `http://localhost:3000/**` (if local dev uses the same project).
-   - Providers → Email: enabled; **Confirm email** enabled (`mailer_autoconfirm=false` for production so verification/reset emails are required).
-   - Password minimum length: 8 or more.
-   - Emails → **Custom SMTP**: strongly recommended. The built-in sender is rate-limited (2/hour) and not suitable for real users. Configure your SMTP provider (Resend, Postmark, SES, etc.) in Supabase Auth; no SMTP secrets belong in this repository.
-   - Optional: edit the confirmation/reset email templates to mention Indie Society and link to `/verify-email` if desired.
-   - Google/OAuth is not implemented in Phase 1.
-6. **Administrator bootstrap**: after deploying, sign up + verify the first admin account, then run locally `pnpm admin:grant --email you@example.com` against the production project's URL and service-role key in your local `.env.local` (see `docs/ADMIN_SETUP.md`). Remove the service-role key from any deployed environment.
+   - URL Configuration → **Site URL**: `https://your-domain.com`
+   - **Redirect URLs**: `https://your-domain.com/**` (keep `http://localhost:3000/**` only if local dev uses this project).
+   - Email provider: Confirm email enabled (`mailer_autoconfirm=false` in production); password minimum length 8+.
+   - **Custom SMTP**: required for real users (built-in SMTP is limited to ~2 messages/hour). Follow `docs/EMAIL_SETUP.md` §5 (Resend SMTP: `smtp.resend.com`, port 465/587, username `resend`, API key as password, sender on verified domain).
+   - Check the confirmation/reset email templates mention Indie Society and link to `/verify-email` / `/reset-password` if desired.
+6. **Transactional email worker**:
+   - Create Resend account → verify domain (SPF/DKIM/DMARC) → create sending API key.
+   - Set `RESEND_API_KEY`, `EMAIL_FROM`, optional `EMAIL_REPLY_TO`, and `CRON_SECRET` (32+ random bytes).
+   - Set a server-only `SUPABASE_SECRET_KEY` (rotated replacement `indie_society_server` locally) or legacy `SUPABASE_SERVICE_ROLE_KEY` so the worker can call service-role outbox RPCs.
+   - Schedule `/api/cron/email` (Vercel cron in `vercel.json` every 5 min, or external scheduler). See `docs/EMAIL_SETUP.md` for exact verification steps. **Do not claim email delivery until a real inbox test passes.**
+7. **Backups**: Management API currently reports `walg_enabled=true`, `pitr_enabled=false`, `backups=[]`; backup schedule endpoint requires an Enterprise organization plan. Establish provider backups/PITR or a documented encrypted `pg_dump` routine and test a restore before launch. See `docs/SECURITY_CHECKLIST.md` §4.
+8. **Administrator bootstrap**: after deployment, the owner signs up, verifies email, then runs locally `pnpm admin:grant --email you@example.com` against the production project (see `docs/ADMIN_SETUP.md`). No admin is seeded and admin is never auto-granted.
 
-## 2. Vercel project
+## 2. Environment variables
 
-1. Import the repository into Vercel (Framework preset: **Next.js**, Node.js 22 LTS, build `pnpm build`, install `pnpm install --frozen-lockfile`, output auto-detected).
-2. Environment variables (Production + Preview as appropriate):
-   | Name | Value | Notes |
-   | --- | --- | --- |
-   | `NEXT_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` | public |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | public, safe with RLS |
-   | `NEXT_PUBLIC_SITE_URL` | `https://your-domain` | canonical origin for metadata/sitemap/auth redirects |
-   | `NEXT_PUBLIC_CONTACT_EMAIL` | real operator email | optional; `/contact` warns when blank |
-   | `NEXT_PUBLIC_SOCIAL_*` | real URLs | optional; blank is not rendered |
-   **Do not add** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN` or Supabase secret keys to Vercel — the runtime application never uses them and they must never reach the browser.
-3. Supabase redirect URLs must include the Vercel production domain (`https://your-domain/**`). Preview deployments use their own domains; add specific preview domains or test auth on production/one stable preview URL. `NEXT_PUBLIC_SITE_URL` should be the production domain for the production deployment.
-4. Deploy. Vercel builds with Next.js 16/Turbopack; the `proxy.ts` session refresh runs on requests (Node.js runtime).
+### Vercel (Production / Preview as appropriate)
 
-## 3. Post-deployment verification checklist
+| Variable | Required? | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | `https://<ref>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | `sb_publishable_…`; safe with RLS |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Canonical **HTTPS** origin, e.g. `https://indiesociety.example`; used for metadata, sitemap, auth redirects and email links |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Owner | Real monitored operator email for `/contact`; blank shows honest notice |
+| `NEXT_PUBLIC_SOCIAL_INSTAGRAM` / `_YOUTUBE` / `_VIMEO` | Optional | Real HTTPS profiles only; blank values are not rendered |
+| `NEXT_PUBLIC_DISCORD_INVITE_URL` | Optional | Verified Discord invite; defaults to owner-supplied `https://discord.gg/qPZKWvzjXE`; only allow-listed Discord HTTPS invite URLs render |
+| `SUPABASE_SECRET_KEY` | Yes for email worker | Server-only secret key (`sb_secret_…`); never expose to browser or prefix `NEXT_PUBLIC_` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Alternative | Legacy service_role JWT accepted by worker fallback; scripts/tests use it locally |
+| `RESEND_API_KEY` | Yes for email | Server-only Resend sending key |
+| `EMAIL_FROM` | Yes for email | Verified sender, e.g. `Indie Society <notifications@your-domain.com>` |
+| `EMAIL_REPLY_TO` | Optional | Monitored reply address |
+| `CRON_SECRET` | Yes for worker | Long random secret; Vercel Cron sends it as Bearer token |
 
-Run these against the deployed URL with a **fresh test account**, not the production admin account:
+**Do not add** `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` or `E2E_*` to production Vercel env. `SUPABASE_ACCESS_TOKEN` is a Management API personal token for local tooling only. Never prefix server secrets with `NEXT_PUBLIC_`.
 
-- [ ] `/` loads; hero, empty states and footer render without console errors.
-- [ ] `/signup` creates an account and a verification email arrives (with custom SMTP); opening the link reaches `/auth/callback` and signs in. If email is not configured yet, do not invite real users.
-- [ ] `/logout` works; `/dashboard` redirects anonymous users to `/login?next=%2Fdashboard`.
-- [ ] Filmmaker profile activation works (`/dashboard/filmmaker`), profile page `/filmmakers/<username>` loads.
-- [ ] Submit a test film with poster + stills; verify uploads land in private `submission-media` and a direct public URL fails; save draft, reload, resume; submit; verify `/submit` policy notice and mandatory AI declaration cannot be bypassed.
-- [ ] Moderator account: `/admin/submissions`, approve/request changes/reject with AI violation category; filmmaker sees notification and feedback only (not private notes).
-- [ ] Publish an approved film; verify `/films`, `/films/<slug>`, `/filmmakers/<username>`, `/sitemap.xml` include it and poster/stills load through `next/image` (requires `*.supabase.co` remote pattern already configured). Unpublish; verify 404 from `/films/<slug>` and removal from sitemap.
-- [ ] Video embedding: add a YouTube/Vimeo viewing URL and a direct MP4 URL to a test film; verify inline playback on the film page, trailer dialog, and external fallback for other sites.
-- [ ] Feature a film and set spotlight as admin; verify homepage; verify moderator API/RPC calls to feature are rejected.
-- [ ] Reports: submit as a member, triage as moderator, verify reporter notification and target stays live unless separately unpublished.
-- [ ] `robots.txt` disallows `/admin`, `/dashboard`, `/submit`, auth routes; private pages have `noindex`.
-- [ ] Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:db` (with service key locally), `pnpm build`, and E2E against a staging/local instance where possible.
-- [ ] Confirm no server secrets appear in client bundles: e.g. search the deployed JS chunks for `SUPABASE_SERVICE_ROLE_KEY` / the legacy service key value (should never appear). The app only reads `NEXT_PUBLIC_*` in client code.
-- [ ] Confirm legal pages have been reviewed and operator details/contact email inserted before public launch.
+## 3. Vercel setup
 
-## 4. Database migration deployment workflow
+1. Import the repository into Vercel (Framework preset: **Next.js**, Node.js **22 LTS**, install `pnpm install --frozen-lockfile`, build `pnpm build`). Owner approval is required before creating the remote/import.
+2. Add the environment variables in Section 2 for Production (and Preview if using).
+3. `vercel.json` defines a cron for `/api/cron/email` every 5 minutes (`*/5 * * * *`). Vercel Cron sends `Authorization: Bearer $CRON_SECRET` when `CRON_SECRET` is configured. **Check your Vercel plan limits first**: if the plan restricts sub-daily cron frequency, either adjust the schedule in `vercel.json` or disable Vercel cron and call `/api/cron/email` from an external scheduler with the same Bearer header. The endpoint rejects unauthenticated requests (401) and returns 503 if `CRON_SECRET` or email provider config is absent.
+4. Connect the custom domain and configure DNS at the registrar. Set `NEXT_PUBLIC_SITE_URL` to the final `https://` origin and update Supabase Auth Site URL/Redirect URLs to match. If Resend sends from the same domain, ensure its DNS records remain verified.
+5. Security headers/CSP are emitted by `proxy.ts` (per-request nonce) and `next.config.ts`; no extra Vercel header config is required. HSTS is only sent on HTTPS requests. No `X-Powered-By`.
+6. Redeploy after env/domain changes.
 
-- Create changes as new timestamped SQL files in `supabase/migrations/` — never edit migrations already applied to a shared project.
-- Apply forward migrations in order. Do not reset or drop production data. Fetch order is filename sort order.
-- Functions used by the app: `submit_film_for_review(uuid, boolean)`, `moderate_film(uuid,text,text,text,text,text)`, `set_film_publication(uuid,boolean,text,jsonb)`, `set_film_featured(uuid,boolean,integer)`, `set_featured_filmmaker(uuid)`, `review_film_revision(uuid,text,text,text,text,jsonb,text)`, `moderate_report(uuid,text,text)`, `admin_set_user_role(uuid,text)` — all granted to `authenticated` only (except read helpers to anon/authenticated) and guarded internally.
-- Policy changes and RLS changes also go through migrations, so the schema and repository stay in sync.
+## 4. Production verification after deployment
 
-## 5. Vercel-specific notes & limits
+- `GET https://your-domain/api/health` → `200` with `checks.database=ok`, `site_url=configured_https`, `email_provider=configured`, `email_worker_auth=configured`; confirm no secret values in the body.
+- `GET /` → CSP header contains a nonce, `strict-dynamic`, `frame-ancestors 'none'`; `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`; `X-Powered-By` absent; HTTPS response includes HSTS.
+- Signup/login/email verification/password reset with a real inbox (requires custom SMTP); redirect targets stay on the canonical domain.
+- Filmmaker onboarding → draft submission → uploads → submit → moderator request changes → resubmit → approve → publish → public catalogue/film page/player/watchlist/report; No AI declaration unchecked by default and enforced.
+- Admin `/admin/emails` shows queued/sent rows with masked recipients; trigger a real notification and verify the actual email arrives (see `docs/EMAIL_SETUP.md` §8).
+- `GET/POST https://your-domain/api/cron/email` without Authorization → `401`; with wrong secret → `401`; with correct secret → `200` summary (or `503` if intentionally unconfigured during staging).
+- `GET /sitemap.xml` includes static routes and only real published film/filmmaker URLs; zero-film state has no film URLs; `/robots.txt` disallows private routes; unpublished/unknown film slug returns HTTP 404.
+- Run the app's E2E smoke or a manual responsive check at 320/375/390/430/768/1024/1440/1920 px on the deployed domain.
 
-- `next.config.ts` allows remote images only from `*.supabase.co/storage/v1/object/public/**`. If you use a custom Supabase storage domain, add it there.
-- `NEXT_PUBLIC_SITE_URL` must be the public HTTPS origin in production so canonical URLs, sitemap, Open Graph and Supabase auth redirects are correct.
-- Serverless function limits are far below anything the app needs: DB operations are short; media processing is client-side validation only (no server image processing or video transcoding).
-- No video files are stored in Supabase in Phase 1; no large-upload limits need raising (images capped at 10 MB, avatars at 5 MB).
-- Rate limiting for reports is enforced in the database; Supabase Auth handles auth rate limits; consider adding platform-level rate limiting/WAF and CAPTCHA before large public launch.
-- Transactional submission notifications are in-app only; integrating an email provider (e.g. Resend) is a Phase 2 task.
+## 5. Rollback & recovery
 
-## 6. Rollback / incident notes
+- **Application**: redeploy the last known-good commit in Vercel (or promote the previous deployment). Env var changes require a redeploy.
+- **Database**: migrations are additive; take a backup/snapshot before future schema changes. Restore via provider backup/PITR if enabled, or the manual dump procedure. Audit logs are append-only by design.
+- **Email**: if delivery is failing, pause the scheduler, inspect `/admin/emails` failed rows, fix provider/DNS/credentials, then use Requeue; queued rows are safe to leave pending. Never bypass `/api/cron/email` authentication.
+- **Secret compromise**: rotate provider/Supabase keys immediately, update env, redeploy, revoke old keys and review audit logs (`docs/SECURITY_CHECKLIST.md` §5).
 
-- Unpublish any content issue immediately from `/admin/films` or the submission review page (removes public copies and visibility).
-- Demote compromised admin accounts from `/admin/users` with another admin account; rotate service-role/access tokens in Supabase Dashboard if leaked (the running app never needs them).
-- Database changes: apply a new corrective migration; do not rewrite applied migrations. Restore from Supabase backups only when necessary.
-- Audit entries are immutable by design; do not attempt to edit them.
+## 6. What has not been done
+
+- No remote repository created, no push, no Vercel deployment, no domain/DNS change.
+- No Resend/SMTP credentials configured; no outbound email delivered or verified.
+- No production admin account exists; hosted DB contains reference genres/settings only.
+- No automated backups/PITR verified; backup schedule requires Enterprise or manual routine.

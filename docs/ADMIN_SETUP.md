@@ -138,7 +138,7 @@ Approval ≠ publication. Go to `/admin/films` (or use the buttons in the film's
 ## 5. Featuring films & homepage spotlight (administrators only)
 
 - `/admin/films` and the film review page show a **Featured placement** control to administrators: tick Featured, set an integer **Featured order** (0–10000; lower sorts first on the homepage) and **Save placement**. Unpublishing clears featured state. Moderators do not see an editable control and calling the RPC returns permission denied.
-- `/admin/users` contains **Homepage filmmaker spotlight**: select an active filmmaker (or “No spotlight” to show the general filmmaker invitation) and **Save spotlight**. Stored in `site_settings.featured_filmmaker`; validated that the selected user is an active filmmaker. Audited.
+- `/admin/users` contains **Homepage filmmaker spotlight**: select an active filmmaker (or “No spotlight” to hide the homepage spotlight) and **Save spotlight**. Stored in `site_settings.featured_filmmaker`; validated that the selected user is an active filmmaker. Audited.
 
 ---
 
@@ -157,3 +157,34 @@ Approval ≠ publication. Go to `/admin/films` (or use the buttons in the film's
 `/admin/audit` shows timestamp, actor, action, linked film (when still present), previous → new status and reason, newest first, 30 per page. Actions include:
 `submitted`, `approved`, `changes_requested`, `rejected`, `published`, `unpublished`, `featured`, `unfeatured`, `revision_approved`, `revision_rejected`, `report_<status>`, `role_changed`, `spotlight_set`, `spotlight_cleared`, `admin_bootstrapped`.
 Records cannot be updated or deleted through the application, RPCs, service role or SQL by any user (trigger); only FK `ON DELETE SET NULL` maintenance is allowed when referenced users/films are removed.
+
+---
+
+## 8. Transactional email delivery (administrators, Phase 1.5)
+
+- `/admin/emails` (visible to administrators in the admin nav as **Emails**) shows counts for `queued`, `sending`, `sent` and `failed`, plus the latest 100 delivery records.
+- Recipient addresses are **masked** in the UI (e.g. `e******@indiesociety.test`); full addresses are never rendered to staff in this view. Notification title/body snapshots exclude private moderation notes.
+- Warnings appear if `RESEND_API_KEY`/`EMAIL_FROM` or `CRON_SECRET` are not configured. Unconfigured rows stay queued and no send is attempted.
+- A **failed** row shows its last error and a **Requeue** button. Requeue calls `admin_requeue_email` (admin-only, audited as `email_requeued`), resets attempts/status to queued and clears the previous error/sent fields. Only failed rows can be requeued; only an administrator can call the RPC (moderators can view moderation tools but not `/admin/emails`).
+- The worker endpoint `/api/cron/email` is never publicly callable: it requires `Authorization: Bearer $CRON_SECRET`.
+- Full provider/SMTP setup and verification steps are in `docs/EMAIL_SETUP.md`.
+
+---
+
+## 9. Curated open-licensed films (administrators, Phase 1.5)
+
+- `/admin/curated` (admin nav: **Curated open films**) is the administrator-only import workflow for complete, legally reusable open-licensed films. It never creates filmmaker accounts, sets `owner_id NULL`, and labels records **Curated Open-Licensed Film** so they are never presented as filmmaker submissions.
+- **New curated import** / **Edit curated record** records title, synopsis, year/runtime (minutes + exact seconds), country/language/genres, verified full-film viewing URL (YouTube/Vimeo/direct HTTPS), poster/still uploads (private `submission-media`), credits, original creator/studio, exact license name/URL, required attribution, copyright notice, license exceptions, modifications, original source/video source/evidence URLs, No AI visual compliance evidence, verification date, artwork source/usage notes and playback/end-credit notes.
+- Each edit page includes a staff-only private playback preview so staff can verify controls, seeking, audio and the original credits roll before review. Nothing is public while draft.
+- Saving keeps the record private (`draft`, `unpublished`). **Submit for review** (admin only) validates completeness + current No AI policy declaration and moves it to `pending_review`; staff then approve or reject it on `/admin/submissions/[id]` (curated records cannot be sent back via "changes requested"; rejected records are reopened for editing by saving again). **Publish** on the staff review page remains a separate moderator/admin action and copies private poster/stills to public buckets. Admin-only **Featured placement** works after publication.
+- Audit log actions include `curated_created`, `curated_updated`, `curated_reopened`, `curated_submitted`, `approved`/`rejected`, `published`/`unpublished`, `featured`/`unfeatured`. Service-role preparation (trusted local import script) is flagged in metadata; only real staff accounts can submit/approve/publish.
+- Public curated film pages display the **Curated Open-Licensed Film** badge, creator/studio (no fake filmmaker profile link), original source/license links and a **Film credits & licensing** section (attribution, copyright, exceptions, modifications, artwork notes, No AI evidence, verification date).
+- **Current status:** five verified films are prepared as private drafts awaiting a real administrator's review/publication: see `docs/CURATED_OPEN_FILMS.md`.
+
+---
+
+## 10. Current administrator setup status (23 December 2026)
+
+- Hosted database has **0 users / 0 profiles / 0 films**. No administrator account has been created yet; the first real administrator must sign up, verify their email, and be granted admin with `pnpm admin:grant --email …` after deployment.
+- The earlier exposed Supabase default secret key was rotated and deleted; the replacement server key (`indie_society_server`) is stored only in gitignored local config. Legacy `SUPABASE_SERVICE_ROLE_KEY` remains for local scripts/tests; prefer `SUPABASE_SECRET_KEY` for the deployed email worker.
+- `/admin/emails` was verified in E2E: admin can read records, recipients are masked, a simulated failed row can be requeued with audit; moderator access to `/admin/emails` is denied.
