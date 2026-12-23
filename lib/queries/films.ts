@@ -1,0 +1,176 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import type { FilmCredit, FilmMediaRow, Genre, PublishedFilm } from "@/types/domain";
+import type { FilmSort, RuntimeBucket } from "@/lib/validation/queries";
+
+export interface FilmListParams {
+  q?: string;
+  genre?: string;
+  year?: number;
+  runtime?: RuntimeBucket;
+  sort?: FilmSort;
+  page?: number;
+  perPage?: number;
+}
+
+export interface FilmListResult {
+  films: PublishedFilm[];
+  total: number;
+  page: number;
+  pageCount: number;
+}
+
+export async function listPublishedFilms(params: FilmListParams): Promise<FilmListResult> {
+  const supabase = await createClient();
+  const page = Math.max(1, params.page ?? 1);
+  const perPage = Math.min(48, Math.max(1, params.perPage ?? 12));
+  const from = (page - 1) * perPage;
+  const to = from + perPage - 1;
+
+  let query = supabase.from("published_films").select("*", { count: "exact" });
+
+  if (params.q) {
+    const term = params.q;
+    query = query.or(
+      `title.ilike.%${term}%,filmmaker_name.ilike.%${term}%,filmmaker_username.ilike.%${term}%`,
+    );
+  }
+  if (params.genre) query = query.contains("genre_slugs", [params.genre]);
+  if (params.year) query = query.eq("release_year", params.year);
+  if (params.runtime === "short") query = query.lt("runtime_minutes", 20);
+  if (params.runtime === "mid") query = query.gte("runtime_minutes", 20).lt("runtime_minutes", 60);
+  if (params.runtime === "feature") query = query.gte("runtime_minutes", 60);
+
+  switch (params.sort ?? "recent") {
+    case "oldest":
+      query = query.order("published_at", { ascending: true }).order("created_at", { ascending: true });
+      break;
+    case "year_desc":
+      query = query.order("release_year", { ascending: false, nullsFirst: false }).order("published_at", { ascending: false });
+      break;
+    case "year_asc":
+      query = query.order("release_year", { ascending: true, nullsFirst: false }).order("published_at", { ascending: false });
+      break;
+    case "title_asc":
+      query = query.order("title", { ascending: true });
+      break;
+    case "recent":
+    default:
+      query = query.order("published_at", { ascending: false }).order("created_at", { ascending: false });
+      break;
+  }
+
+  const { data, count, error } = await query.order("id", { ascending: true }).range(from, to);
+  if (error) throw new Error("Unable to load the film catalogue right now.");
+
+  const total = count ?? 0;
+  return {
+    films: (data ?? []) as unknown as PublishedFilm[],
+    total,
+    page,
+    pageCount: Math.max(1, Math.ceil(total / perPage)),
+  };
+}
+
+export async function listPublishedYears(): Promise<number[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("published_films")
+    .select("release_year")
+    .not("release_year", "is", null)
+    .order("release_year", { ascending: false })
+    .limit(500);
+  const years = new Set<number>();
+  for (const row of (data ?? []) as Array<{ release_year: number | null }>) {
+    if (typeof row.release_year === "number") years.add(row.release_year);
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
+export async function listGenres(): Promise<Genre[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("genres")
+    .select("id, name, slug, display_order")
+    .order("display_order", { ascending: true });
+  if (error) throw new Error("Unable to load genres right now.");
+  return (data ?? []) as unknown as Genre[];
+}
+
+export interface PublishedFilmDetail {
+  film: PublishedFilm;
+  credits: FilmCredit[];
+  media: FilmMediaRow[];
+}
+
+export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFilmDetail | null> {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return null;
+  const supabase = await createClient();
+  const { data: film, error } = await supabase
+    .from("published_films")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error || !film) return null;
+
+  const typedFilm = film as unknown as PublishedFilm;
+  const [creditsRes, mediaRes] = await Promise.all([
+    supabase
+      .from("credits")
+      .select("id, film_id, profile_id, person_name, credit_type, display_order, created_at")
+      .eq("film_id", typedFilm.id)
+      .order("display_order", { ascending: true }),
+    supabase
+      .from("film_media")
+      .select("id, film_id, storage_path, public_path, media_type, alt_text, display_order, created_at")
+      .eq("film_id", typedFilm.id)
+      .order("display_order", { ascending: true }),
+  ]);
+
+  const credits = ((creditsRes.data ?? []) as unknown as FilmCredit[]).sort((a, b) => {
+    const order = ["director", "writer", "producer", "cast", "other"];
+    const diff = order.indexOf(a.credit_type) - order.indexOf(b.credit_type);
+    return diff !== 0 ? diff : a.display_order - b.display_order;
+  });
+
+  return {
+    film: typedFilm,
+    credits,
+    media: (mediaRes.data ?? []) as unknown as FilmMediaRow[],
+  };
+}
+
+export async function getRelatedPublishedFilms(film: PublishedFilm, limit = 4): Promise<PublishedFilm[]> {
+  if (!film.genre_slugs || film.genre_slugs.length === 0) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("published_films")
+    .select("*")
+    .neq("id", film.id)
+    .overlaps("genre_slugs", film.genre_slugs)
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  return (data ?? []) as unknown as PublishedFilm[];
+}
+
+export async function listFeaturedFilms(limit = 6): Promise<PublishedFilm[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("published_films")
+    .select("*")
+    .eq("is_featured", true)
+    .order("featured_order", { ascending: true, nullsFirst: false })
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  return (data ?? []) as unknown as PublishedFilm[];
+}
+
+export async function listRecentFilms(limit = 8): Promise<PublishedFilm[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("published_films")
+    .select("*")
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  return (data ?? []) as unknown as PublishedFilm[];
+}

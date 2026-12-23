@@ -1,0 +1,171 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import Image from "next/image";
+import { ArrowUpRight, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/misc";
+import { Input } from "@/components/ui/form-controls";
+import { Pagination } from "@/components/shared/pagination";
+import { listFilmmakers } from "@/lib/queries/filmmakers";
+import { parseFilmmakerSearchParams, type RawSearchParams } from "@/lib/validation/queries";
+import { publicStorageUrl } from "@/lib/utils/storage";
+import { getInitials, pluralize, truncate } from "@/lib/utils/format";
+
+export const metadata: Metadata = {
+  title: "Filmmakers",
+  description:
+    "Meet the independent filmmakers of Indie Society — explore their profiles, biographies and published films.",
+  alternates: { canonical: "/filmmakers" },
+};
+
+export default async function FilmmakersPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  const params = parseFilmmakerSearchParams(await searchParams);
+  const result = await listFilmmakers(params.q, params.page);
+  const outOfRange = result.total > 0 && result.filmmakers.length === 0 && params.page > result.pageCount;
+
+  const pageHref = (page: number) => {
+    const sp = new URLSearchParams();
+    if (params.q) sp.set("q", params.q);
+    if (page > 1) sp.set("page", String(page));
+    const query = sp.toString();
+    return query ? `/filmmakers?${query}` : "/filmmakers";
+  };
+
+  return (
+    <div className="container-page py-12 sm:py-16">
+      <header className="max-w-3xl">
+        <div className="mb-4 flex items-center gap-3">
+          <span className="red-dot" aria-hidden="true" />
+          <span className="eyebrow">The people behind the frames</span>
+        </div>
+        <h1 className="display-title text-[clamp(2.4rem,5.5vw,4rem)] text-foreground">Filmmakers</h1>
+        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-secondary sm:text-base">
+          Independent directors, writers, producers and small teams who share their work on Indie Society.
+          Every profile here belongs to an active filmmaker account.
+        </p>
+      </header>
+
+      <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <form method="get" action="/filmmakers" role="search" className="flex w-full max-w-md gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <Input
+              type="search"
+              name="q"
+              defaultValue={params.q}
+              placeholder="Search by name or username"
+              aria-label="Search filmmakers by name or username"
+              className="pl-9"
+              maxLength={80}
+            />
+          </div>
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
+        <p className="text-sm text-secondary" aria-live="polite">
+          {result.total === 0 ? "No filmmakers found" : pluralize(result.total, "filmmaker")}
+          {params.q ? (
+            <>
+              {" "}
+              for <span className="text-foreground">“{params.q}”</span>
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <div className="mt-8">
+        {result.filmmakers.length > 0 ? (
+          <>
+            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {result.filmmakers.map((filmmaker) => {
+                const avatar = publicStorageUrl("avatars", filmmaker.avatar_path);
+                return (
+                  <li key={filmmaker.user_id}>
+                    <article className="group flex h-full flex-col rounded-md border border-border-subtle bg-card p-6 transition-colors hover:border-border">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex min-w-0 items-center gap-4">
+                          {avatar ? (
+                            <Image
+                              src={avatar}
+                              alt=""
+                              width={56}
+                              height={56}
+                              className="h-14 w-14 shrink-0 rounded-full border border-border object-cover"
+                            />
+                          ) : (
+                            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-border bg-elevated font-display text-lg text-secondary">
+                              {getInitials(filmmaker.professional_name)}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <h2 className="truncate font-display text-xl leading-tight text-foreground transition-colors group-hover:text-accent-hover">
+                              <Link href={`/filmmakers/${filmmaker.username}`} className="focus-visible:outline-offset-4">
+                                {filmmaker.professional_name}
+                              </Link>
+                            </h2>
+                            <p className="truncate text-xs text-muted">
+                              @{filmmaker.username}
+                              {filmmaker.public_location ? ` · ${filmmaker.public_location}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-xs border border-border bg-surface px-2 py-0.5 text-[11px] text-secondary">
+                          {filmmaker.publishedCount} {filmmaker.publishedCount === 1 ? "film" : "films"}
+                        </span>
+                      </div>
+                      <p className="mt-4 line-clamp-3 flex-1 text-sm leading-relaxed text-secondary">
+                        {truncate(filmmaker.biography, 220)}
+                      </p>
+                      <Button asChild variant="ghost" size="sm" className="mt-4 self-start px-0 text-foreground">
+                        <Link href={`/filmmakers/${filmmaker.username}`}>
+                          View profile <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+            <Pagination page={result.page} pageCount={result.pageCount} hrefFor={pageHref} className="pt-10" />
+          </>
+        ) : outOfRange ? (
+          <EmptyState
+            title="That page is past the end of the directory"
+            description="There are no more filmmaker profiles on this page."
+            action={
+              <Button asChild>
+                <Link href={pageHref(1)}>Back to the first page</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title={params.q ? "No filmmakers match that search" : "The director's chair is open"}
+            description={
+              params.q
+                ? "Try a different name or username, or clear the search to browse everyone."
+                : "Filmmaker profiles appear here as soon as members activate them. If you make films, you can set up your profile in a couple of minutes."
+            }
+            action={
+              <div className="flex flex-col gap-3 sm:flex-row">
+                {params.q ? (
+                  <Button asChild variant="secondary">
+                    <Link href="/filmmakers">Clear search</Link>
+                  </Button>
+                ) : null}
+                <Button asChild>
+                  <Link href="/dashboard/filmmaker">Activate a filmmaker profile</Link>
+                </Button>
+              </div>
+            }
+          />
+        )}
+      </div>
+    </div>
+  );
+}

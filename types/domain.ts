@@ -1,0 +1,207 @@
+import type { ModerationStatus, PublicationStatus } from "@/lib/permissions/status";
+import type { Role } from "@/lib/permissions/roles";
+
+export type { ModerationStatus, PublicationStatus, Role };
+
+export interface Profile {
+  id: string;
+  username: string;
+  display_name: string;
+  bio: string | null;
+  avatar_path: string | null;
+  location: string | null;
+  website_url: string | null;
+  social_links: Record<string, string>;
+  role: Role;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FilmmakerProfile {
+  user_id: string;
+  professional_name: string;
+  biography: string;
+  public_location: string | null;
+  website_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Genre {
+  id: string;
+  name: string;
+  slug: string;
+  display_order: number;
+}
+
+export interface PublishedFilm {
+  id: string;
+  slug: string;
+  title: string;
+  tagline: string | null;
+  synopsis: string;
+  release_year: number | null;
+  runtime_minutes: number | null;
+  country: string | null;
+  language: string | null;
+  production_company: string | null;
+  release_info: string | null;
+  poster_public_path: string | null;
+  trailer_url: string | null;
+  viewing_url: string | null;
+  official_website_url: string | null;
+  is_featured: boolean;
+  featured_order: number | null;
+  has_mature_content: boolean;
+  has_graphic_violence: boolean;
+  has_sensitive_subject: boolean;
+  genre_slugs: string[];
+  published_at: string | null;
+  created_at: string;
+  primary_genre_id: string | null;
+  filmmaker_id: string;
+  filmmaker_username: string;
+  filmmaker_name: string;
+  filmmaker_avatar_path: string | null;
+  filmmaker_role: Role;
+  primary_genre_name: string | null;
+  primary_genre_slug: string | null;
+}
+
+export interface FilmRow {
+  id: string;
+  owner_id: string;
+  slug: string | null;
+  title: string;
+  tagline: string | null;
+  synopsis: string;
+  release_year: number | null;
+  runtime_minutes: number | null;
+  country: string | null;
+  language: string | null;
+  primary_genre_id: string | null;
+  production_company: string | null;
+  release_info: string | null;
+  poster_path: string | null;
+  poster_public_path: string | null;
+  trailer_url: string | null;
+  viewing_url: string | null;
+  official_website_url: string | null;
+  is_original_work: boolean;
+  has_artwork_permission: boolean;
+  is_publicly_available: boolean;
+  has_mature_content: boolean;
+  has_graphic_violence: boolean;
+  has_sensitive_subject: boolean;
+  guidelines_accepted_at: string | null;
+  moderation_status: ModerationStatus;
+  publication_status: PublicationStatus;
+  is_featured: boolean;
+  featured_order: number | null;
+  submitted_at: string | null;
+  approved_at: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  genre_slugs: string[];
+}
+
+export interface FilmCredit {
+  id: string;
+  film_id: string;
+  profile_id: string | null;
+  person_name: string;
+  credit_type: string;
+  display_order: number;
+  created_at: string;
+}
+
+export interface FilmMediaRow {
+  id: string;
+  film_id: string;
+  storage_path: string;
+  public_path: string | null;
+  media_type: string;
+  alt_text: string | null;
+  display_order: number;
+  created_at: string;
+}
+
+export interface FilmRevisionRow {
+  id: string;
+  film_id: string;
+  proposed_data: Record<string, unknown>;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  submitted_by: string;
+  reviewer_feedback: string | null;
+  reviewed_by: string | null;
+  created_at: string;
+  updated_at: string;
+  reviewed_at: string | null;
+}
+
+export interface ModerationReviewRow {
+  id: string;
+  film_id: string;
+  revision_id: string | null;
+  moderator_id: string;
+  decision: "approved" | "rejected" | "changes_requested";
+  private_notes: string | null;
+  filmmaker_feedback: string | null;
+  created_at: string;
+}
+
+export interface FilmFeedbackRow {
+  id: string;
+  film_id: string;
+  revision_id: string | null;
+  decision: "approved" | "rejected" | "changes_requested";
+  filmmaker_feedback: string | null;
+  created_at: string;
+}
+
+export interface AuditLogRow {
+  id: string;
+  film_id: string | null;
+  actor_id: string | null;
+  action: string;
+  previous_status: string | null;
+  new_status: string | null;
+  reason: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface NotificationRow {
+  id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  body: string;
+  link_path: string | null;
+  metadata: Record<string, unknown>;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface ReportRow {
+  id: string;
+  target_type: "film" | "filmmaker";
+  target_id: string;
+  reporter_id: string;
+  reason: string;
+  details: string | null;
+  status: "open" | "under_review" | "resolved" | "dismissed";
+  resolution_notes: string | null;
+  handled_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActionResult {
+  ok: boolean;
+  message?: string;
+  fieldErrors?: Record<string, string[]>;
+  redirectTo?: string;
+  data?: Record<string, unknown>;
+}

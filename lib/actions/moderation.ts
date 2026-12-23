@@ -1,0 +1,491 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/auth/session";
+import { canAdminister, canModerate } from "@/lib/permissions/roles";
+import {
+  featuredActionSchema,
+  moderationDecisionSchema,
+  revisionDecisionSchema,
+  roleChangeSchema,
+  spotlightSchema,
+} from "@/lib/validation/moderation";
+import { reportUpdateSchema } from "@/lib/validation/community";
+import { revisionProposedDataSchema } from "@/lib/validation/film";
+import { extensionOf } from "@/lib/utils/storage";
+import type { FilmRow, FilmRevisionRow } from "@/types/domain";
+
+type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
+
+export interface ModerationFormState {
+  success?: string;
+  error?: string;
+  fieldErrors?: Record<string, string[]>;
+}
+
+function zodFieldErrors(error: z.ZodError): Record<string, string[]> {
+  const flat = z.flattenError(error) as { fieldErrors: Record<string, string[] | undefined> };
+  const out: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(flat.fieldErrors)) {
+    if (value && value.length > 0) out[key] = value;
+  }
+  return out;
+}
+
+function friendlyError(error: { message?: string; code?: string }, fallback: string): string {
+  const message = (error.message ?? "").trim();
+  if (error.code === "42501") return "You don't have permission to perform that action.";
+  if (
+    message &&
+    !message.toLowerCase().includes("row-level security") &&
+    !message.toLowerCase().includes("duplicate key") &&
+    !message.toLowerCase().includes("violates") &&
+    message.length < 300
+  ) {
+    return message;
+  }
+  return fallback;
+}
+
+function refreshPublicCatalogue(slug?: string | null) {
+  revalidatePath("/", "layout");
+  revalidatePath("/films");
+  revalidatePath("/filmmakers");
+  if (slug) revalidatePath(`/films/${slug}`);
+}
+
+function refreshAdmin(filmId?: string) {
+  revalidatePath("/admin");
+  revalidatePath("/admin/submissions");
+  revalidatePath("/admin/films");
+  revalidatePath("/admin/audit");
+  if (filmId) revalidatePath(`/admin/submissions/${filmId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/films");
+  if (filmId) revalidatePath(`/dashboard/films/${filmId}`);
+}
+
+async function copyToPublicBucket(
+  supabase: ServerSupabase,
+  fromPath: string,
+  destBucket: "film-posters" | "film-stills",
+  destPath: string,
+): Promise<boolean> {
+  const { error } = await supabase.storage
+    .from("submission-media")
+    .copy(fromPath, destPath, { destinationBucket: destBucket });
+  return !error;
+}
+
+async function removePublicObjects(
+  supabase: ServerSupabase,
+  objects: Array<{ bucket: "film-posters" | "film-stills"; path: string }>,
+): Promise<void> {
+  for (const bucket of ["film-posters", "film-stills"] as const) {
+    const paths = objects.filter((object) => object.bucket === bucket).map((object) => object.path);
+    if (paths.length > 0) {
+      try {
+        await supabase.storage.from(bucket).remove(paths);
+      } catch {
+        // Best-effort cleanup; unpublished content is already hidden from all public queries.
+      }
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Review a pending submission                                                */
+/* -------------------------------------------------------------------------- */
+
+export async function moderateFilmAction(
+  _prev: ModerationFormState,
+  formData: FormData,
+): Promise<ModerationFormState> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (!canModerate(ctx.profile.role)) return { error: "Moderator access required." };
+
+  const parsed = moderationDecisionSchema.safeParse({
+    filmId: formData.get("filmId"),
+    decision: formData.get("decision"),
+    filmmakerFeedback: formData.get("filmmakerFeedback") ?? "",
+    privateNotes: formData.get("privateNotes") ?? "",
+    reason: formData.get("reason") ?? "",
+  });
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
+  const data = parsed.data;
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("moderate_film", {
+    p_film_id: data.filmId,
+    p_decision: data.decision,
+    p_private_notes: data.privateNotes || null,
+    p_filmmaker_feedback: data.filmmakerFeedback || null,
+    p_reason: data.reason || null,
+  });
+  if (error) return { error: friendlyError(error, "We couldn't save that moderation decision. Please try again.") };
+
+  refreshAdmin(data.filmId);
+  return {
+    success:
+      data.decision === "approved"
+        ? "Submission approved. It can now be published from the film controls."
+        : data.decision === "changes_requested"
+          ? "Changes requested. Your feedback has been sent to the filmmaker."
+          : "Submission rejected. Your feedback has been sent to the filmmaker.",
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Publish / unpublish approved films (with controlled storage copies)        */
+/* -------------------------------------------------------------------------- */
+
+export async function setPublicationAction(
+  filmId: string,
+  publish: boolean,
+): Promise<{ ok: boolean; message?: string }> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { ok: false, message: "Your session has expired. Please sign in again." };
+  if (!canModerate(ctx.profile.role)) return { ok: false, message: "Moderator access required." };
+  const parsed = z.uuid().safeParse(filmId);
+  if (!parsed.success) return { ok: false, message: "Invalid film." };
+
+  const supabase = await createClient();
+  const { data: row } = await supabase
+    .from("films")
+    .select("id, slug, title, moderation_status, publication_status, poster_path, poster_public_path")
+    .eq("id", parsed.data)
+    .maybeSingle();
+  const film = row as unknown as Pick<
+    FilmRow,
+    "id" | "slug" | "title" | "moderation_status" | "publication_status" | "poster_path" | "poster_public_path"
+  > | null;
+  if (!film) return { ok: false, message: "Film not found." };
+
+  if (publish) {
+    if (film.moderation_status !== "approved") return { ok: false, message: "Only approved films can be published." };
+    if (film.publication_status === "published") return { ok: false, message: "This film is already published." };
+    if (!film.poster_path) return { ok: false, message: "This film needs a poster before it can be published." };
+
+    const { data: mediaRows } = await supabase
+      .from("film_media")
+      .select("id, storage_path")
+      .eq("film_id", film.id)
+      .order("display_order", { ascending: true });
+    const media = (mediaRows ?? []) as Array<{ id: string; storage_path: string }>;
+
+    const stamp = Date.now().toString(36);
+    const copied: Array<{ bucket: "film-posters" | "film-stills"; path: string }> = [];
+    const rollback = async () => removePublicObjects(supabase, copied);
+
+    const posterDest = `${film.id}/poster-${stamp}.${extensionOf(film.poster_path) || "jpg"}`;
+    if (!(await copyToPublicBucket(supabase, film.poster_path, "film-posters", posterDest))) {
+      return { ok: false, message: "We couldn't prepare the public poster copy. Please try again." };
+    }
+    copied.push({ bucket: "film-posters", path: posterDest });
+
+    const mediaPublic: Record<string, string> = {};
+    for (let index = 0; index < media.length; index++) {
+      const item = media[index];
+      const dest = `${film.id}/still-${stamp}-${index}.${extensionOf(item.storage_path) || "jpg"}`;
+      if (!(await copyToPublicBucket(supabase, item.storage_path, "film-stills", dest))) {
+        await rollback();
+        return { ok: false, message: "We couldn't prepare the public still copies. Please try again." };
+      }
+      copied.push({ bucket: "film-stills", path: dest });
+      mediaPublic[item.id] = dest;
+    }
+
+    const { error } = await supabase.rpc("set_film_publication", {
+      p_film_id: film.id,
+      p_publish: true,
+      p_poster_public_path: posterDest,
+      p_media_public: mediaPublic,
+    });
+    if (error) {
+      await rollback();
+      return { ok: false, message: friendlyError(error, "We couldn't publish this film right now. Please try again.") };
+    }
+
+    refreshAdmin(film.id);
+    refreshPublicCatalogue(film.slug);
+    return { ok: true, message: `"${film.title}" is now live in the public catalogue.` };
+  }
+
+  // Unpublish
+  if (film.publication_status !== "published") return { ok: false, message: "This film is not published." };
+  const { data: publicMedia } = await supabase
+    .from("film_media")
+    .select("public_path")
+    .eq("film_id", film.id)
+    .not("public_path", "is", null);
+
+  const { error } = await supabase.rpc("set_film_publication", {
+    p_film_id: film.id,
+    p_publish: false,
+    p_poster_public_path: null,
+    p_media_public: {},
+  });
+  if (error) return { ok: false, message: friendlyError(error, "We couldn't unpublish this film right now. Please try again.") };
+
+  const cleanup: Array<{ bucket: "film-posters" | "film-stills"; path: string }> = [];
+  if (film.poster_public_path) cleanup.push({ bucket: "film-posters", path: film.poster_public_path });
+  for (const item of (publicMedia ?? []) as Array<{ public_path: string | null }>) {
+    if (item.public_path) cleanup.push({ bucket: "film-stills", path: item.public_path });
+  }
+  await removePublicObjects(supabase, cleanup);
+
+  refreshAdmin(film.id);
+  refreshPublicCatalogue(film.slug);
+  return { ok: true, message: `"${film.title}" has been unpublished and removed from public view.` };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Featured placement and homepage spotlight (administrators only)            */
+/* -------------------------------------------------------------------------- */
+
+export async function setFeaturedFilmAction(
+  filmId: string,
+  featured: boolean,
+  order: number | null,
+): Promise<{ ok: boolean; message?: string }> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { ok: false, message: "Your session has expired. Please sign in again." };
+  if (!canAdminister(ctx.profile.role)) return { ok: false, message: "Administrator access required." };
+
+  const parsed = featuredActionSchema.safeParse({ filmId, featured, order });
+  if (!parsed.success) return { ok: false, message: "Enter a featured order between 0 and 10000." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_film_featured", {
+    p_film_id: parsed.data.filmId,
+    p_featured: parsed.data.featured,
+    p_order: parsed.data.order,
+  });
+  if (error) return { ok: false, message: friendlyError(error, "We couldn't update featured placement right now.") };
+
+  refreshAdmin(parsed.data.filmId);
+  refreshPublicCatalogue(null);
+  return { ok: true, message: featured ? "Featured placement updated." : "Film removed from featured selections." };
+}
+
+export async function setSpotlightAction(
+  _prev: ModerationFormState,
+  formData: FormData,
+): Promise<ModerationFormState> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (!canAdminister(ctx.profile.role)) return { error: "Administrator access required." };
+
+  const parsed = spotlightSchema.safeParse({ userId: formData.get("userId") ?? "" });
+  if (!parsed.success) return { error: "Choose a filmmaker to spotlight, or clear the spotlight." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_featured_filmmaker", {
+    p_user_id: parsed.data.userId === "" ? null : parsed.data.userId,
+  });
+  if (error) return { error: friendlyError(error, "We couldn't update the homepage spotlight right now.") };
+
+  revalidatePath("/");
+  revalidatePath("/admin/users");
+  return {
+    success: parsed.data.userId === "" ? "Homepage spotlight cleared." : "Homepage filmmaker spotlight updated.",
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Role management (administrators only)                                      */
+/* -------------------------------------------------------------------------- */
+
+export async function changeUserRoleAction(
+  _prev: ModerationFormState,
+  formData: FormData,
+): Promise<ModerationFormState> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (!canAdminister(ctx.profile.role)) return { error: "Administrator access required." };
+
+  const parsed = roleChangeSchema.safeParse({
+    userId: formData.get("userId"),
+    role: formData.get("role"),
+  });
+  if (!parsed.success) return { error: "Choose a valid role." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_user_role", {
+    p_user_id: parsed.data.userId,
+    p_role: parsed.data.role,
+  });
+  if (error) return { error: friendlyError(error, "We couldn't update that role right now.") };
+
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/audit");
+  revalidatePath("/", "layout");
+  return { success: `Role updated to ${parsed.data.role}.` };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Revision review                                                            */
+/* -------------------------------------------------------------------------- */
+
+export async function reviewRevisionAction(
+  _prev: ModerationFormState,
+  formData: FormData,
+): Promise<ModerationFormState> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (!canModerate(ctx.profile.role)) return { error: "Moderator access required." };
+
+  const parsed = revisionDecisionSchema.safeParse({
+    revisionId: formData.get("revisionId"),
+    decision: formData.get("decision"),
+    feedback: formData.get("feedback") ?? "",
+    privateNotes: formData.get("privateNotes") ?? "",
+  });
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
+  const { revisionId, decision, feedback, privateNotes } = parsed.data;
+
+  const supabase = await createClient();
+  const { data: revisionRow } = await supabase
+    .from("film_revisions")
+    .select("id, film_id, proposed_data, status, submitted_by")
+    .eq("id", revisionId)
+    .maybeSingle();
+  const revision = revisionRow as unknown as Pick<
+    FilmRevisionRow,
+    "id" | "film_id" | "proposed_data" | "status" | "submitted_by"
+  > | null;
+  if (!revision) return { error: "Revision not found." };
+  if (revision.status !== "pending") return { error: "This revision has already been reviewed." };
+
+  const { data: filmRow } = await supabase
+    .from("films")
+    .select("id, slug, title, publication_status, moderation_status, poster_path, poster_public_path")
+    .eq("id", revision.film_id)
+    .maybeSingle();
+  const film = filmRow as unknown as Pick<
+    FilmRow,
+    "id" | "slug" | "title" | "publication_status" | "moderation_status" | "poster_path" | "poster_public_path"
+  > | null;
+  if (!film) return { error: "The film for this revision no longer exists." };
+
+  const copied: Array<{ bucket: "film-posters" | "film-stills"; path: string }> = [];
+  let posterPublic: string | null = null;
+  const mediaPublic: Record<string, string> = {};
+  const existingPublicMedia = new Map<string, string>();
+  const stalePublicMedia: Array<{ bucket: "film-stills"; path: string }> = [];
+  let oldPosterPublic: string | null = null;
+
+  if (decision === "approved") {
+    const proposed = revisionProposedDataSchema.safeParse(revision.proposed_data);
+    if (!proposed.success) {
+      return { error: "This proposal is not valid and cannot be approved. Ask the filmmaker to submit a new revision." };
+    }
+    const data = proposed.data;
+
+    if (film.publication_status === "published") {
+      const { data: existingMedia } = await supabase
+        .from("film_media")
+        .select("storage_path, public_path")
+        .eq("film_id", film.id);
+      for (const row of (existingMedia ?? []) as Array<{ storage_path: string; public_path: string | null }>) {
+        if (row.public_path) existingPublicMedia.set(row.storage_path, row.public_path);
+      }
+      const stamp = Date.now().toString(36);
+      const rollback = async () => removePublicObjects(supabase, copied);
+
+      if (data.poster_path !== film.poster_path) {
+        const dest = `${film.id}/poster-${stamp}.${extensionOf(data.poster_path) || "jpg"}`;
+        if (!(await copyToPublicBucket(supabase, data.poster_path, "film-posters", dest))) {
+          return { error: "We couldn't prepare the new public poster copy. Please try again." };
+        }
+        posterPublic = dest;
+        oldPosterPublic = film.poster_public_path;
+        copied.push({ bucket: "film-posters", path: dest });
+      }
+
+      let index = 0;
+      for (const item of data.media) {
+        if (existingPublicMedia.has(item.storage_path)) continue;
+        const dest = `${film.id}/still-${stamp}-${index}.${extensionOf(item.storage_path) || "jpg"}`;
+        if (!(await copyToPublicBucket(supabase, item.storage_path, "film-stills", dest))) {
+          await rollback();
+          return { error: "We couldn't prepare the new public still copies. Please try again." };
+        }
+        mediaPublic[item.storage_path] = dest;
+        copied.push({ bucket: "film-stills", path: dest });
+        index++;
+      }
+
+      const keep = new Set(data.media.map((item) => item.storage_path));
+      for (const [storagePath, publicPath] of existingPublicMedia) {
+        if (!keep.has(storagePath)) stalePublicMedia.push({ bucket: "film-stills", path: publicPath });
+      }
+    }
+  }
+
+  const { error } = await supabase.rpc("review_film_revision", {
+    p_revision_id: revisionId,
+    p_decision: decision,
+    p_feedback: feedback || null,
+    p_private_notes: privateNotes || null,
+    p_poster_public_path: posterPublic,
+    p_media_public: mediaPublic,
+  });
+  if (error) {
+    await removePublicObjects(supabase, copied);
+    return { error: friendlyError(error, "We couldn't save that revision decision. Please try again.") };
+  }
+
+  // Clean up public copies that the approved revision replaced or removed.
+  if (decision === "approved") {
+    const stale: Array<{ bucket: "film-posters" | "film-stills"; path: string }> = [...stalePublicMedia];
+    if (posterPublic && oldPosterPublic) stale.push({ bucket: "film-posters", path: oldPosterPublic });
+    if (stale.length > 0) await removePublicObjects(supabase, stale);
+  }
+
+  refreshAdmin(film.id);
+  refreshPublicCatalogue(film.slug);
+  return {
+    success:
+      decision === "approved"
+        ? "Proposed changes approved and applied to the film."
+        : "Proposed changes rejected. Feedback has been sent to the filmmaker.",
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reports                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export async function updateReportAction(
+  _prev: ModerationFormState,
+  formData: FormData,
+): Promise<ModerationFormState> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { error: "Your session has expired. Please sign in again." };
+  if (!canModerate(ctx.profile.role)) return { error: "Moderator access required." };
+
+  const parsed = reportUpdateSchema.safeParse({
+    reportId: formData.get("reportId"),
+    status: formData.get("status"),
+    resolutionNotes: formData.get("resolutionNotes") ?? "",
+  });
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("moderate_report", {
+    p_report_id: parsed.data.reportId,
+    p_status: parsed.data.status,
+    p_notes: parsed.data.resolutionNotes || null,
+  });
+  if (error) return { error: friendlyError(error, "We couldn't update that report right now. Please try again.") };
+
+  revalidatePath("/admin/reports");
+  revalidatePath("/admin/audit");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/notifications");
+  return { success: "Report updated and the reporter has been notified." };
+}

@@ -1,0 +1,406 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowUpRight, ExternalLink, Lock, MessageSquare, ShieldAlert } from "lucide-react";
+import { Alert, Card } from "@/components/ui/misc";
+import { ModerationBadge, PublicationBadge } from "@/components/films/status-badge";
+import {
+  FeaturedControls,
+  ModerationDecisionForm,
+  PublicationControls,
+  RevisionReviewForm,
+} from "@/components/moderation/moderation-controls";
+import { requireStaff } from "@/lib/auth/session";
+import { getAdminSubmissionDetail } from "@/lib/queries/admin";
+import { canAdminister } from "@/lib/permissions/roles";
+import { formatDateTime, formatRuntime, hostnameOf } from "@/lib/utils/format";
+import { CREDIT_TYPE_LABELS, revisionProposedDataSchema, type CreditType } from "@/lib/validation/film";
+
+export const metadata: Metadata = { title: "Review submission" };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function AdminSubmissionReviewPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
+  const { profile } = await requireStaff();
+  const detail = await getAdminSubmissionDetail(id);
+  if (!detail) notFound();
+
+  const { film, credits, media, genres, genreIds, reviews, auditLogs, pendingRevision, signedUrls } = detail;
+  const proposedParsed = pendingRevision ? revisionProposedDataSchema.safeParse(pendingRevision.proposed_data) : null;
+  const proposed = proposedParsed?.success ? proposedParsed.data : null;
+
+  const genreNames = genreIds
+    .map((genreId) => genres.find((genre) => genre.id === genreId)?.name)
+    .filter((name): name is string => Boolean(name));
+
+  const proposedGenreNames = proposed
+    ? proposed.genre_ids.map((genreId) => genres.find((genre) => genre.id === genreId)?.name).filter(Boolean).join(", ")
+    : "";
+
+  const creditGroups = (["director", "writer", "producer", "cast", "other"] as CreditType[])
+    .map((type) => ({
+      label: CREDIT_TYPE_LABELS[type],
+      names: credits.filter((credit) => credit.credit_type === type).map((credit) => credit.person_name),
+    }))
+    .filter((group) => group.names.length > 0);
+
+  const posterSigned = film.poster_path ? signedUrls[film.poster_path] : null;
+  const proposedPosterSigned = proposed ? signedUrls[proposed.poster_path] ?? null : null;
+
+  const declarations: Array<[string, boolean]> = [
+    ["Original work or authorised", film.is_original_work],
+    ["Artwork permission", film.has_artwork_permission],
+    ["Publicly available elsewhere", film.is_publicly_available],
+    ["Mature content", film.has_mature_content],
+    ["Graphic violence", film.has_graphic_violence],
+    ["Sensitive subject matter", film.has_sensitive_subject],
+  ];
+
+  const filmmakerHref =
+    film.owner_username ? `/members/${film.owner_username}` : undefined;
+
+  return (
+    <div className="space-y-6">
+      <Link href="/admin/submissions" className="inline-flex items-center gap-2 rounded-sm text-sm text-secondary transition-colors hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the queue
+      </Link>
+
+      {/* Header */}
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <ModerationBadge status={film.moderation_status} />
+              {film.moderation_status === "approved" ? <PublicationBadge status={film.publication_status} /> : null}
+              {film.is_featured ? (
+                <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-accent-hover">Featured</span>
+              ) : null}
+              {pendingRevision ? (
+                <span className="rounded-xs border border-info/40 bg-info/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-info">Revision pending</span>
+              ) : null}
+            </div>
+            <h2 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">{film.title}</h2>
+            {film.tagline ? <p className="mt-1.5 text-sm italic text-secondary">{film.tagline}</p> : null}
+            <p className="mt-2 text-xs text-muted">
+              Submitted by{" "}
+              {filmmakerHref ? (
+                <Link href={filmmakerHref} className="text-secondary underline-offset-4 hover:text-foreground hover:underline">@{film.owner_username}</Link>
+              ) : (
+                film.owner_display_name
+              )}{" "}
+              · Submitted {film.submitted_at ? formatDateTime(film.submitted_at) : "—"} · Created {formatDateTime(film.created_at)}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              {film.release_year ?? "Year TBA"} · {formatRuntime(film.runtime_minutes)} · {genreNames.join(", ") || "No genres"} · {[film.country, film.language].filter(Boolean).join(" · ") || "—"}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-col gap-3 lg:items-end">
+            <div className="flex flex-wrap gap-2 lg:justify-end">
+              {film.publication_status === "published" && film.slug ? (
+                <Link href={`/films/${film.slug}`} target="_blank" className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-border px-3.5 text-[13px] text-foreground transition-colors hover:bg-elevated">
+                  View public page <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              ) : null}
+            </div>
+            <PublicationControls
+              filmId={film.id}
+              title={film.title}
+              moderationStatus={film.moderation_status}
+              publicationStatus={film.publication_status}
+            />
+            {canAdminister(profile.role) ? (
+              <div className="rounded-sm border border-border-subtle bg-surface/60 p-3">
+                <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-muted">Featured placement (admin)</p>
+                <FeaturedControls
+                  filmId={film.id}
+                  isFeatured={film.is_featured}
+                  featuredOrder={film.featured_order}
+                  published={film.publication_status === "published"}
+                />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        {/* Left column: submission content */}
+        <div className="space-y-6">
+          <Card className="p-5 sm:p-6">
+            <h3 className="font-display text-xl text-foreground">Synopsis</h3>
+            <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-[#d2cfc8]">{film.synopsis || "No synopsis provided."}</p>
+          </Card>
+
+          <Card className="p-5 sm:p-6">
+            <h3 className="font-display text-xl text-foreground">Artwork submitted</h3>
+            <p className="mt-1 text-xs text-muted">Private uploads served through short-lived signed URLs for authorised staff.</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <figure>
+                <figcaption className="mb-2 text-[11px] uppercase tracking-[0.14em] text-muted">Poster</figcaption>
+                {posterSigned ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={posterSigned} alt={`${film.title} poster`} className="aspect-[2/3] w-full max-w-[220px] rounded-xs border border-border object-cover" />
+                ) : (
+                  <p className="rounded-sm border border-dashed border-border p-4 text-xs text-muted">No poster uploaded.</p>
+                )}
+              </figure>
+              <div>
+                <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-muted">Stills ({media.length})</p>
+                {media.length === 0 ? (
+                  <p className="rounded-sm border border-dashed border-border p-4 text-xs text-muted">No stills uploaded.</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {media.map((item, index) => {
+                      const url = signedUrls[item.storage_path];
+                      return url ? (
+                        <figure key={item.id}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt={item.alt_text || `${film.title} still ${index + 1}`} className="aspect-video w-full rounded-xs border border-border object-cover" />
+                          {item.alt_text ? <figcaption className="mt-1 line-clamp-2 text-[11px] text-muted">{item.alt_text}</figcaption> : null}
+                        </figure>
+                      ) : null;
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          <div className="grid gap-6 sm:grid-cols-2">
+            <Card className="p-5 sm:p-6">
+              <h3 className="font-display text-xl text-foreground">Credits</h3>
+              {creditGroups.length > 0 ? (
+                <dl className="mt-4 space-y-3 text-sm">
+                  {creditGroups.map((group) => (
+                    <div key={group.label}>
+                      <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">{group.label}</dt>
+                      <dd className="mt-0.5 text-foreground">{group.names.join(", ")}</dd>
+                    </div>
+                  ))}
+                  {film.production_company ? (
+                    <div>
+                      <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Production company</dt>
+                      <dd className="mt-0.5 text-foreground">{film.production_company}</dd>
+                    </div>
+                  ) : null}
+                  {film.release_info ? (
+                    <div>
+                      <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Release information</dt>
+                      <dd className="mt-0.5 text-foreground">{film.release_info}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ) : (
+                <p className="mt-3 text-sm text-muted">No credits recorded.</p>
+              )}
+            </Card>
+
+            <Card className="p-5 sm:p-6">
+              <h3 className="font-display text-xl text-foreground">Declarations &amp; links</h3>
+              <ul className="mt-4 space-y-2 text-sm">
+                {declarations.map(([label, value]) => (
+                  <li key={label} className="flex items-center justify-between gap-3">
+                    <span className="text-secondary">{label}</span>
+                    <span className={value ? "text-foreground" : "text-muted"}>{value ? "Yes" : "No"}</span>
+                  </li>
+                ))}
+              </ul>
+              <ul className="mt-4 space-y-2 border-t border-border-subtle pt-4 text-sm">
+                {(
+                  [
+                    ["Viewing link", film.viewing_url],
+                    ["Trailer link", film.trailer_url],
+                    ["Official website", film.official_website_url],
+                  ] as Array<[string, string | null]>
+                ).map(([label, url]) => (
+                  <li key={label} className="flex items-center justify-between gap-3">
+                    <span className="text-secondary">{label}</span>
+                    {url ? (
+                      <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 text-foreground underline-offset-4 hover:underline">
+                        {hostnameOf(url)} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="text-muted">Not provided</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-xs text-muted">Guidelines accepted: {film.guidelines_accepted_at ? formatDateTime(film.guidelines_accepted_at) : "No"}</p>
+            </Card>
+          </div>
+
+          {/* Pending revision */}
+          {pendingRevision ? (
+            <Card className="border-info/30 p-5 sm:p-6">
+              <div className="flex items-center gap-2.5">
+                <ShieldAlert className="h-4 w-4 text-info" aria-hidden="true" />
+                <h3 className="font-display text-xl text-foreground">Proposed revision</h3>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                Submitted {formatDateTime(pendingRevision.created_at)}. The public film page stays unchanged
+                until this proposal is approved.
+              </p>
+
+              {proposed ? (
+                <div className="mt-4 space-y-4">
+                  <div className="flex flex-col gap-4 sm:flex-row">
+                    <div className="w-[112px] shrink-0">
+                      {proposedPosterSigned ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={proposedPosterSigned} alt="Proposed poster" className="aspect-[2/3] w-full rounded-xs border border-border object-cover" />
+                      ) : (
+                        <div className="flex aspect-[2/3] items-center justify-center rounded-xs border border-dashed border-border text-[11px] text-muted">No poster</div>
+                      )}
+                      {proposed.poster_path !== film.poster_path ? <p className="mt-1 text-[11px] text-info">New poster</p> : null}
+                    </div>
+                    <dl className="min-w-0 flex-1 space-y-2.5 text-sm">
+                      <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Title</dt><dd className="mt-0.5 text-foreground">{proposed.title}</dd></div>
+                      <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Tagline</dt><dd className="mt-0.5 text-foreground">{proposed.tagline || "—"}</dd></div>
+                      <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Synopsis</dt><dd className="mt-0.5 whitespace-pre-line text-[13px] leading-relaxed text-secondary">{proposed.synopsis}</dd></div>
+                      <div className="grid grid-cols-2 gap-3 text-[13px]">
+                        <div><dt className="text-muted">Year / runtime</dt><dd className="text-foreground">{proposed.release_year} · {formatRuntime(proposed.runtime_minutes)}</dd></div>
+                        <div><dt className="text-muted">Genres</dt><dd className="text-foreground">{proposedGenreNames || "—"}</dd></div>
+                        <div><dt className="text-muted">Country / language</dt><dd className="text-foreground">{proposed.country} · {proposed.language}</dd></div>
+                        <div><dt className="text-muted">Production company</dt><dd className="text-foreground">{proposed.production_company || "—"}</dd></div>
+                      </div>
+                      <div className="text-[13px]">
+                        <dt className="text-muted">Links</dt>
+                        <dd className="mt-0.5 break-all text-secondary">
+                          Viewing: {proposed.viewing_url || "—"} · Trailer: {proposed.trailer_url || "—"} · Website: {proposed.official_website_url || "—"}
+                        </dd>
+                      </div>
+                      <div className="text-[13px]">
+                        <dt className="text-muted">Credits</dt>
+                        <dd className="mt-0.5 text-secondary">
+                          {proposed.credits.map((credit) => `${credit.person_name} (${CREDIT_TYPE_LABELS[credit.credit_type] ?? credit.credit_type})`).join(", ") || "—"}
+                        </dd>
+                      </div>
+                      <div className="text-[13px]">
+                        <dt className="text-muted">Content labels</dt>
+                        <dd className="mt-0.5 text-secondary">
+                          {[
+                            proposed.has_mature_content ? "Mature content" : null,
+                            proposed.has_graphic_violence ? "Graphic violence" : null,
+                            proposed.has_sensitive_subject ? "Sensitive subject" : null,
+                            proposed.is_publicly_available ? "Publicly available elsewhere" : null,
+                          ].filter(Boolean).join(" · ") || "None"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  {proposed.media.length > 0 ? (
+                    <div>
+                      <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Stills in proposal ({proposed.media.length})</p>
+                      <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        {proposed.media.map((item, index) => {
+                          const url = signedUrls[item.storage_path];
+                          return url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img key={`${item.storage_path}-${index}`} src={url} alt={item.alt_text || `Proposed still ${index + 1}`} className="aspect-video w-full rounded-xs border border-border object-cover" />
+                          ) : null;
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <Alert tone="error" className="mt-4">This proposal could not be parsed and cannot be approved. Reject it and ask the filmmaker to resubmit.</Alert>
+              )}
+
+              <RevisionReviewForm revisionId={pendingRevision.id} />
+            </Card>
+          ) : null}
+        </div>
+
+        {/* Right column: actions and history */}
+        <div className="space-y-6">
+          {film.moderation_status === "pending_review" ? (
+            <Card className="p-5 sm:p-6 lg:sticky lg:top-24">
+              <h3 className="font-display text-xl text-foreground">Moderation review</h3>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Approving clears the film for publication. Publishing is a separate, explicit action.
+              </p>
+              <div className="mt-5">
+                <ModerationDecisionForm filmId={film.id} />
+              </div>
+            </Card>
+          ) : (
+            <Card className="p-5 sm:p-6">
+              <h3 className="font-display text-xl text-foreground">Current state</h3>
+              <p className="mt-2 text-sm leading-relaxed text-secondary">
+                {film.moderation_status === "approved"
+                  ? film.publication_status === "published"
+                    ? "This film is approved and published. Use the header controls to unpublish it or manage featured placement."
+                    : "This film is approved but not yet published. Use Publish in the header to copy its approved artwork to public storage and make it visible in the catalogue."
+                  : film.moderation_status === "draft"
+                    ? "This is an unsubmitted draft. It cannot be moderated or published until the filmmaker submits it."
+                    : film.moderation_status === "changes_requested"
+                      ? "Changes were requested from the filmmaker. It returns to the queue automatically when they resubmit."
+                      : "This submission was rejected. It stays on record with its feedback and audit history."}
+              </p>
+            </Card>
+          )}
+
+          <Card className="p-5 sm:p-6">
+            <div className="flex items-center gap-2.5">
+              <MessageSquare className="h-4 w-4 text-muted" aria-hidden="true" />
+              <h3 className="font-display text-xl text-foreground">Moderation history</h3>
+            </div>
+            {reviews.length === 0 ? (
+              <p className="mt-3 text-sm text-secondary">No moderation reviews have been recorded for this film yet.</p>
+            ) : (
+              <ul className="mt-4 space-y-3.5">
+                {reviews.map((review) => (
+                  <li key={review.id} className="rounded-sm border border-border-subtle bg-surface/60 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-foreground">
+                        {review.revision_id ? "Revision " : ""}
+                        {review.decision.replace("_", " ")}
+                      </span>
+                      <span className="text-muted">{formatDateTime(review.created_at)} · {review.moderator_name}</span>
+                    </div>
+                    {review.filmmaker_feedback ? (
+                      <p className="mt-2 text-[13px] leading-relaxed text-secondary">
+                        <span className="text-muted">Public feedback: </span>{review.filmmaker_feedback}
+                      </p>
+                    ) : null}
+                    {review.private_notes ? (
+                      <p className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-relaxed text-secondary">
+                        <Lock className="mt-0.5 h-3 w-3 shrink-0 text-muted" aria-hidden="true" />
+                        <span><span className="text-muted">Private notes: </span>{review.private_notes}</span>
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card className="p-5 sm:p-6">
+            <h3 className="font-display text-xl text-foreground">Audit trail</h3>
+            {auditLogs.length === 0 ? (
+              <p className="mt-3 text-sm text-secondary">No audit entries yet.</p>
+            ) : (
+              <ol className="mt-4 space-y-3">
+                {auditLogs.map((log) => (
+                  <li key={log.id} className="border-l border-border-subtle pl-3.5 text-xs">
+                    <p className="text-foreground">
+                      <span className="font-medium">{log.action.replace(/_/g, " ")}</span>{" "}
+                      <span className="text-muted">({log.previous_status ?? "—"} → {log.new_status ?? "—"})</span>
+                    </p>
+                    <p className="mt-0.5 text-muted">{formatDateTime(log.created_at)}</p>
+                    {log.reason ? <p className="mt-1 italic leading-relaxed text-secondary">“{log.reason}”</p> : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

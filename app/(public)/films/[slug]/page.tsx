@@ -1,0 +1,514 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowUpRight, Calendar, Clock, ExternalLink, Globe, MapPin, Play } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SectionHeading } from "@/components/ui/misc";
+import { FilmGrid } from "@/components/films/film-card";
+import { FilmPoster } from "@/components/films/film-poster";
+import { ContentLabel } from "@/components/films/status-badge";
+import { FavoriteButton } from "@/components/films/favorite-button";
+import { TrailerPlayer } from "@/components/films/trailer-player";
+import { ReportDialog } from "@/components/films/report-dialog";
+import { getAuthContext } from "@/lib/auth/session";
+import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
+import { getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
+import { publicStorageUrl } from "@/lib/utils/storage";
+import { formatRuntime, getInitials, hostnameOf, toIsoDuration, truncate } from "@/lib/utils/format";
+import { parseVideoEmbed } from "@/lib/validation/urls";
+import { getSiteUrl } from "@/lib/supabase/env";
+import type { FilmCredit } from "@/types/domain";
+
+type PageProps = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const detail = await getPublishedFilmBySlug(slug);
+  if (!detail) {
+    return { title: "Film not found", robots: { index: false, follow: false } };
+  }
+  const { film } = detail;
+  const poster = publicStorageUrl("film-posters", film.poster_public_path);
+  const description = truncate(film.tagline?.trim() || film.synopsis.trim(), 180);
+  const title = `${film.title}${film.release_year ? ` (${film.release_year})` : ""}`;
+  const url = `/films/${film.slug}`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "video.movie",
+      title,
+      description,
+      url,
+      images: poster ? [{ url: poster, alt: `${film.title} poster` }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: poster ? [poster] : undefined,
+    },
+  };
+}
+
+function groupCredits(credits: FilmCredit[]) {
+  const groups: Record<string, string[]> = { director: [], writer: [], producer: [], cast: [], other: [] };
+  for (const credit of credits) {
+    if (!groups[credit.credit_type]) groups[credit.credit_type] = [];
+    groups[credit.credit_type].push(credit.person_name);
+  }
+  return groups;
+}
+
+export default async function FilmDetailPage({ params }: PageProps) {
+  const { slug } = await params;
+  const detail = await getPublishedFilmBySlug(slug);
+  if (!detail) notFound();
+
+  const { film, credits, media } = detail;
+  const ctx = await getAuthContext();
+  const [related, genres, favoriteIds] = await Promise.all([
+    getRelatedPublishedFilms(film, 4),
+    listGenres(),
+    ctx ? getFavoriteFilmIds(ctx.user.id) : Promise.resolve(new Set<string>()),
+  ]);
+
+  const genreNames = film.genre_slugs
+    .map((genreSlug) => genres.find((genre) => genre.slug === genreSlug)?.name)
+    .filter((name): name is string => Boolean(name));
+
+  const posterUrl = publicStorageUrl("film-posters", film.poster_public_path);
+  const stills = media.filter((item) => item.public_path);
+  const backdropUrl = stills[0] ? publicStorageUrl("film-stills", stills[0].public_path) : null;
+  const avatarUrl = publicStorageUrl("avatars", film.filmmaker_avatar_path);
+  const embed = film.trailer_url ? parseVideoEmbed(film.trailer_url) : null;
+  const isFilmmaker = film.filmmaker_role === "filmmaker";
+  const filmmakerHref = isFilmmaker ? `/filmmakers/${film.filmmaker_username}` : `/members/${film.filmmaker_username}`;
+  const viewingHost = hostnameOf(film.viewing_url);
+  const websiteHost = hostnameOf(film.official_website_url);
+  const grouped = groupCredits(credits);
+  const contentLabels = [
+    film.has_mature_content ? "Mature content" : null,
+    film.has_graphic_violence ? "Graphic violence" : null,
+    film.has_sensitive_subject ? "Sensitive subject matter" : null,
+  ].filter((label): label is string => Boolean(label));
+
+  const directors = grouped.director ?? [];
+
+  const siteUrl = getSiteUrl();
+  const jsonLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Movie",
+    name: film.title,
+    description: film.tagline?.trim() || truncate(film.synopsis.trim(), 300),
+    url: `${siteUrl}/films/${film.slug}`,
+    ...(posterUrl ? { image: posterUrl } : {}),
+    ...(film.release_year ? { datePublished: String(film.release_year) } : {}),
+    ...(film.runtime_minutes ? { duration: toIsoDuration(film.runtime_minutes) } : {}),
+    ...(genreNames.length > 0 ? { genre: genreNames } : {}),
+    ...(directors.length > 0
+      ? { director: directors.map((name) => ({ "@type": "Person", name })) }
+      : { director: { "@type": "Person", name: film.filmmaker_name } }),
+    ...(film.country ? { countryOfOrigin: { "@type": "Country", name: film.country } } : {}),
+  };
+
+  const creditSections: Array<{ label: string; names: string[] }> = [
+    { label: "Director", names: grouped.director ?? [] },
+    { label: "Writer", names: grouped.writer ?? [] },
+    { label: "Producer", names: grouped.producer ?? [] },
+    { label: "Cast", names: grouped.cast ?? [] },
+  ].filter((section) => section.names.length > 0);
+
+  return (
+    <article>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+
+      {/* Cinematic header ----------------------------------------------------- */}
+      <header className="relative overflow-hidden border-b border-border-subtle">
+        {backdropUrl ? (
+          <div className="absolute inset-0" aria-hidden="true">
+            <Image
+              src={backdropUrl}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover opacity-35"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/85 to-background/45" />
+          </div>
+        ) : (
+          <div className="absolute inset-0" aria-hidden="true">
+            <div className="darkroom-grid absolute inset-0 opacity-25" />
+            <div className="absolute -right-32 top-[-140px] h-[420px] w-[420px] rounded-full bg-accent/[0.08] blur-3xl" />
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
+          </div>
+        )}
+
+        <div className="container-page relative pb-10 pt-6 sm:pb-12 lg:pb-16">
+          <Link
+            href="/films"
+            className="inline-flex items-center gap-2 rounded-sm text-sm text-secondary transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the catalogue
+          </Link>
+
+          <div className="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-[190px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:items-end lg:gap-12">
+            <div className="relative mx-auto w-[168px] sm:mx-0 sm:w-full">
+              <div className="absolute -inset-2 rounded-xs border border-border-subtle" aria-hidden="true" />
+              <div className="relative rounded-xs shadow-2xl">
+                <FilmPoster
+                  src={posterUrl}
+                  alt={posterUrl ? `${film.title} poster` : ""}
+                  title={film.title}
+                  priority
+                  sizes="(min-width: 1024px) 280px, (min-width: 640px) 190px, 168px"
+                />
+              </div>
+            </div>
+
+            <div className="min-w-0 text-center sm:text-left">
+              <p className="flex items-center justify-center gap-2 text-[11px] uppercase tracking-[0.2em] text-secondary sm:justify-start">
+                <span className="red-dot" aria-hidden="true" />
+                {directors.length > 0 ? `A film by ${directors.join(", ")}` : `A film by ${film.filmmaker_name}`}
+              </p>
+              <h1 className="display-title mt-3 text-[clamp(2.3rem,5.5vw,4.6rem)] text-foreground text-shadow-cinema">
+                {film.title}
+              </h1>
+              {film.tagline ? (
+                <p className="mt-3 text-lg italic leading-snug text-secondary sm:text-xl">{film.tagline}</p>
+              ) : null}
+
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-secondary sm:justify-start">
+                {film.release_year ? <span>{film.release_year}</span> : null}
+                {film.runtime_minutes ? (
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-muted" aria-hidden="true">·</span> {formatRuntime(film.runtime_minutes)}
+                  </span>
+                ) : null}
+                {film.country ? (
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-muted" aria-hidden="true">·</span> {film.country}
+                  </span>
+                ) : null}
+                {film.language ? (
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-muted" aria-hidden="true">·</span> {film.language}
+                  </span>
+                ) : null}
+              </div>
+
+              {film.primary_genre_name ? (
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                  {genreNames.map((name) => (
+                    <Link
+                      key={name}
+                      href={`/films?genre=${encodeURIComponent(genres.find((g) => g.name === name)?.slug ?? "")}`}
+                      className="rounded-full border border-border bg-background/60 px-3 py-1 text-xs text-secondary transition-colors hover:border-secondary/60 hover:text-foreground"
+                    >
+                      {name}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+
+              {contentLabels.length > 0 ? (
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                  <span className="text-[11px] uppercase tracking-[0.16em] text-muted">Content notes:</span>
+                  {contentLabels.map((label) => (
+                    <ContentLabel key={label}>{label}</ContentLabel>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+                {film.viewing_url ? (
+                  <Button asChild size="lg">
+                    <a
+                      href={film.viewing_url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      aria-label={`Watch film${viewingHost ? ` on ${viewingHost}` : ""} (opens in a new tab)`}
+                    >
+                      <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                      Watch film{viewingHost ? <span className="font-normal opacity-85">· {viewingHost}</span> : null}
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </Button>
+                ) : null}
+                {embed ? (
+                  <TrailerPlayer embedUrl={embed.embedUrl} title={film.title} providerLabel={embed.label} />
+                ) : film.trailer_url ? (
+                  <Button asChild variant="secondary">
+                    <a href={film.trailer_url} target="_blank" rel="noopener noreferrer nofollow">
+                      <Play className="h-4 w-4" aria-hidden="true" /> Watch trailer
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </Button>
+                ) : null}
+                {film.official_website_url ? (
+                  <Button asChild variant="outline">
+                    <a href={film.official_website_url} target="_blank" rel="noopener noreferrer nofollow">
+                      <Globe className="h-4 w-4" aria-hidden="true" />
+                      Official website{websiteHost ? <span className="font-normal text-muted">· {websiteHost}</span> : null}
+                    </a>
+                  </Button>
+                ) : null}
+                <FavoriteButton
+                  filmId={film.id}
+                  slug={film.slug}
+                  initialSaved={favoriteIds.has(film.id)}
+                  isAuthenticated={Boolean(ctx)}
+                  loginHref={`/login?next=${encodeURIComponent(`/films/${film.slug}`)}`}
+                />
+              </div>
+              {!film.viewing_url ? (
+                <p className="mt-4 text-xs text-muted">
+                  No external viewing link has been provided for this film.
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Body ----------------------------------------------------------------- */}
+      <div className="container-page grid gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16">
+        <div className="min-w-0 space-y-12">
+          <section aria-labelledby="synopsis-heading">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="red-dot" aria-hidden="true" />
+              <h2 id="synopsis-heading" className="eyebrow text-secondary">
+                Synopsis
+              </h2>
+            </div>
+            <p className="max-w-3xl whitespace-pre-line text-[17px] leading-[1.8] text-[#d2cfc8]">
+              {film.synopsis}
+            </p>
+          </section>
+
+          {creditSections.length > 0 || film.production_company || film.release_info ? (
+            <section aria-labelledby="credits-heading" className="border-t border-border-subtle pt-10">
+              <div className="mb-5 flex items-center gap-3">
+                <span className="red-dot" aria-hidden="true" />
+                <h2 id="credits-heading" className="eyebrow text-secondary">
+                  Credits &amp; release
+                </h2>
+              </div>
+              <dl className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+                {creditSections.map((section) => (
+                  <div key={section.label} className={section.label === "Cast" ? "sm:col-span-2" : undefined}>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">{section.label}</dt>
+                    <dd className="mt-1.5 text-[15px] leading-relaxed text-foreground">
+                      {section.names.join(", ")}
+                    </dd>
+                  </div>
+                ))}
+                {film.production_company ? (
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Production company</dt>
+                    <dd className="mt-1.5 text-[15px] leading-relaxed text-foreground">{film.production_company}</dd>
+                  </div>
+                ) : null}
+                {film.release_info ? (
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Release information</dt>
+                    <dd className="mt-1.5 text-[15px] leading-relaxed text-foreground">{film.release_info}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </section>
+          ) : null}
+
+          {stills.length > 0 ? (
+            <section aria-labelledby="stills-heading" className="border-t border-border-subtle pt-10">
+              <div className="mb-5 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="red-dot" aria-hidden="true" />
+                  <h2 id="stills-heading" className="eyebrow text-secondary">
+                    Film stills
+                  </h2>
+                </div>
+                <span className="text-xs text-muted">{stills.length} {stills.length === 1 ? "image" : "images"}</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {stills.map((still, index) => {
+                  const url = publicStorageUrl("film-stills", still.public_path);
+                  if (!url) return null;
+                  return (
+                    <figure
+                      key={still.id}
+                      className={cnFigure(index === 0 && stills.length > 2)}
+                    >
+                      <div className="relative aspect-video overflow-hidden rounded-xs border border-border-subtle bg-elevated">
+                        <Image
+                          src={url}
+                          alt={still.alt_text || `${film.title} still ${index + 1}`}
+                          fill
+                          sizes="(min-width: 1024px) 720px, 100vw"
+                          className="object-cover"
+                          loading="lazy"
+                        />
+                      </div>
+                    </figure>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        {/* Sidebar ------------------------------------------------------------ */}
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-md border border-border-subtle bg-card p-5">
+            <p className="eyebrow">Filmmaker</p>
+            <div className="mt-4 flex items-center gap-3.5">
+              {avatarUrl ? (
+                <Image
+                  src={avatarUrl}
+                  alt=""
+                  width={52}
+                  height={52}
+                  className="h-[52px] w-[52px] rounded-full border border-border object-cover"
+                />
+              ) : (
+                <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border border-border bg-elevated font-display text-lg text-secondary">
+                  {getInitials(film.filmmaker_name)}
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="truncate font-medium text-foreground">{film.filmmaker_name}</p>
+                <p className="truncate text-xs text-muted">@{film.filmmaker_username}</p>
+              </div>
+            </div>
+            <Button asChild variant="secondary" size="sm" className="mt-4 w-full">
+              <Link href={filmmakerHref}>
+                {isFilmmaker ? "View filmmaker profile" : "View member profile"}
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+
+          <div className="rounded-md border border-border-subtle bg-card p-5">
+            <p className="eyebrow">Film details</p>
+            <dl className="mt-4 space-y-3.5 text-sm">
+              <div className="flex items-start justify-between gap-4">
+                <dt className="flex items-center gap-2 text-muted"><Calendar className="h-3.5 w-3.5" aria-hidden="true" /> Release year</dt>
+                <dd className="text-right text-foreground">{film.release_year ?? "—"}</dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="flex items-center gap-2 text-muted"><Clock className="h-3.5 w-3.5" aria-hidden="true" /> Runtime</dt>
+                <dd className="text-right text-foreground">{formatRuntime(film.runtime_minutes)}</dd>
+              </div>
+              {film.country ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="flex items-center gap-2 text-muted"><MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Country</dt>
+                  <dd className="text-right text-foreground">{film.country}</dd>
+                </div>
+              ) : null}
+              {film.language ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-muted">Language</dt>
+                  <dd className="text-right text-foreground">{film.language}</dd>
+                </div>
+              ) : null}
+              {genreNames.length > 0 ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-muted">Genres</dt>
+                  <dd className="text-right text-foreground">{genreNames.join(", ")}</dd>
+                </div>
+              ) : null}
+              {film.published_at ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-muted">Added to catalogue</dt>
+                  <dd className="text-right text-foreground">
+                    {new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).format(new Date(film.published_at))}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </div>
+
+          {film.viewing_url || embed || film.official_website_url ? (
+            <div className="rounded-md border border-border-subtle bg-card p-5">
+              <p className="eyebrow">Where to watch</p>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                {film.viewing_url ? (
+                  <li>
+                    <a href={film.viewing_url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-between gap-2 rounded-sm px-2 py-2 text-foreground transition-colors hover:bg-elevated">
+                      <span className="flex items-center gap-2"><Play className="h-3.5 w-3.5 text-accent-hover" aria-hidden="true" /> Watch film</span>
+                      <span className="flex items-center gap-1.5 text-xs text-muted">{viewingHost || "External"} <ExternalLink className="h-3 w-3" aria-hidden="true" /></span>
+                    </a>
+                  </li>
+                ) : null}
+                {film.trailer_url ? (
+                  <li>
+                    <a href={film.trailer_url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-between gap-2 rounded-sm px-2 py-2 text-foreground transition-colors hover:bg-elevated">
+                      <span className="flex items-center gap-2"><Play className="h-3.5 w-3.5 text-muted" aria-hidden="true" /> Watch trailer</span>
+                      <span className="flex items-center gap-1.5 text-xs text-muted">{embed?.label ?? hostnameOf(film.trailer_url)} <ExternalLink className="h-3 w-3" aria-hidden="true" /></span>
+                    </a>
+                  </li>
+                ) : null}
+                {film.official_website_url ? (
+                  <li>
+                    <a href={film.official_website_url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-between gap-2 rounded-sm px-2 py-2 text-foreground transition-colors hover:bg-elevated">
+                      <span className="flex items-center gap-2"><Globe className="h-3.5 w-3.5 text-muted" aria-hidden="true" /> Official website</span>
+                      <span className="flex items-center gap-1.5 text-xs text-muted">{websiteHost || "External"} <ExternalLink className="h-3 w-3" aria-hidden="true" /></span>
+                    </a>
+                  </li>
+                ) : null}
+              </ul>
+              <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
+                External links open on the filmmaker&apos;s chosen platform. Indie Society does not host or
+                stream full-length films.
+              </p>
+            </div>
+          ) : null}
+
+          <div className="flex items-center justify-between gap-3 px-1">
+            <span className="text-xs text-muted">Something wrong with this page?</span>
+            <ReportDialog
+              targetType="film"
+              targetId={film.id}
+              targetLabel={film.title}
+              isAuthenticated={Boolean(ctx)}
+              loginHref={`/login?next=${encodeURIComponent(`/films/${film.slug}`)}`}
+            />
+          </div>
+        </aside>
+      </div>
+
+      {related.length > 0 ? (
+        <section className="border-t border-border-subtle bg-surface/40 py-14 sm:py-16">
+          <div className="container-page">
+            <SectionHeading
+              index="Keep watching"
+              title="Related films"
+              description="Approved films that share a genre with this one."
+              action={
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/films">
+                    Browse all films <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+              }
+            />
+            <div className="mt-9">
+              <FilmGrid films={related} />
+            </div>
+          </div>
+        </section>
+      ) : null}
+    </article>
+  );
+}
+
+function cnFigure(span: boolean): string {
+  return span ? "sm:col-span-2" : "";
+}

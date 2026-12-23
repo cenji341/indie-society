@@ -1,0 +1,298 @@
+@import "tailwindcss";
+
+/* Indie Society — "The Digital Darkroom" design tokens */
+:root {
+  --bg: #0b0b0d;
+  --bg-surface: #131316;
+  --bg-card: #19191d;
+  --bg-elevated: #222227;
+  --text-primary: #f4f1ea;
+  --text-secondary: #a5a3a0;
+  --text-muted: #85838a;
+  --border: #303035;
+  --border-subtle: #242428;
+  --accent: #d64a43;
+  --accent-hover: #eb6057;
+  --accent-strong: #c4423b;
+  --accent-strong-hover: #b23a34;
+  --ring: #eb6057;
+  --success: #7fb38a;
+  --warning: #d9a85b;
+  --info: #7ea2c9;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-surface: var(--bg-surface);
+  --color-card: var(--bg-card);
+  --color-elevated: var(--bg-elevated);
+  --color-foreground: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-strong-hover: var(--accent-strong-hover);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    background-color: var(--bg);
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: rgba(214, 74, 67, 0.4);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-muted);
+  }
+
+  button,
+  [role="button"],
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .container-page {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1360px;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .container-page {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .container-page {
+      padding-inline: 2.5rem;
+    }
+  }
+
+  .eyebrow {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .display-title {
+    font-family: var(--font-fraunces), Georgia, serif;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
+    font-variation-settings: "opsz" 92, "SOFT" 20;
+  }
+
+  .hairline {
+    height: 1px;
+    width: 100%;
+    background-color: var(--border-subtle);
+  }
+
+  .poster-frame {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .film-perforation {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 10px,
+      var(--border) 10px,
+      var(--border) 22px
+    );
+    width: 1px;
+  }
+
+  .darkroom-grid {
+    background-image:
+      linear-gradient(to right, rgba(48, 48, 53, 0.35) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(48, 48, 53, 0.35) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+
+  .red-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background-color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .prose-editorial {
+    color: var(--text-secondary);
+    font-size: 0.9875rem;
+    line-height: 1.75;
+  }
+
+  .prose-editorial h2 {
+    font-family: var(--font-fraunces), Georgia, serif;
+    color: var(--text-primary);
+    font-size: 1.5rem;
+    line-height: 1.2;
+    margin-top: 2.25rem;
+    margin-bottom: 0.75rem;
+    font-weight: 500;
+  }
+
+  .prose-editorial h3 {
+    color: var(--text-primary);
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .prose-editorial p {
+    margin-bottom: 1rem;
+  }
+
+  .prose-editorial ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .prose-editorial li {
+    margin-bottom: 0.4rem;
+  }
+
+  .prose-editorial a {
+    color: var(--text-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--border);
+  }
+
+  .prose-editorial a:hover {
+    text-decoration-color: var(--accent);
+  }
+
+  .prose-editorial strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .text-shadow-cinema {
+    text-shadow: 0 2px 30px rgba(0, 0, 0, 0.65);
+  }
+
+  .animate-fade-up {
+    animation: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-shimmer {
+    background: linear-gradient(
+      90deg,
+      var(--bg-card) 0%,
+      var(--bg-elevated) 50%,
+      var(--bg-card) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s infinite linear;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}

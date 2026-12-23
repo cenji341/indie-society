@@ -1,0 +1,137 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LegalPage } from "@/components/shared/legal-page";
+
+export const metadata: Metadata = {
+  title: "Submission guidelines",
+  description:
+    "How to prepare, submit and update a film on Indie Society: required details, artwork limits, rights declarations and the moderation workflow.",
+  alternates: { canonical: "/submission-guidelines" },
+};
+
+export default function SubmissionGuidelinesPage() {
+  return (
+    <LegalPage
+      eyebrow="For filmmakers"
+      title="Submission guidelines"
+      description="Everything you need to prepare a strong submission — and exactly what happens after you press submit."
+      draftNotice={false}
+    >
+      <h2>Before you start</h2>
+      <ul>
+        <li>
+          You need an Indie Society account with an active filmmaker profile. You can activate one from your{" "}
+          <Link href="/dashboard/filmmaker">filmmaker dashboard</Link>; it takes a minute and does not need
+          administrator approval.
+        </li>
+        <li>You keep full ownership of your film. See the <Link href="/terms">Terms of Use</Link> for the limited permission you give us to display your submission materials.</li>
+        <li>Indie Society does not host or transcode films. You will provide a link to where audiences can watch the film externally.</li>
+      </ul>
+
+      <h2>What you will need</h2>
+      <h3>1. Film information</h3>
+      <ul>
+        <li>Title, a short tagline, and a synopsis of at least 20 characters (up to 5,000).</li>
+        <li>Release year (1888 to two years from now) and runtime in minutes (1–600).</li>
+        <li>One primary genre and up to four additional genres from our data-driven list.</li>
+        <li>Country of production and primary language.</li>
+      </ul>
+
+      <h3>2. Credits</h3>
+      <ul>
+        <li>At least one director is required. Writers, producers and cast are optional — add as many or as few as are accurate.</li>
+        <li>An optional production company and release information field.</li>
+      </ul>
+
+      <h3>3. Media</h3>
+      <ul>
+        <li>
+          <strong>Poster:</strong> required at submission. JPEG, PNG or WebP, up to 10 MB. A 2:3 portrait ratio
+          (e.g. 1000 × 1500 px) works best across the catalogue.
+        </li>
+        <li>
+          <strong>Stills:</strong> up to 8 images, JPEG, PNG or WebP, up to 10 MB each. 16:9 landscape stills
+          look best; the first still is used as the backdrop on your film page.
+        </li>
+        <li>SVG files are not accepted for artwork. Uploads are stored privately in a submission bucket until your film is approved and published.</li>
+        <li>
+          <strong>Trailer (optional):</strong> a YouTube or Vimeo link. We embed trailers only from those two
+          providers using privacy-friendly players.
+        </li>
+        <li>
+          <strong>Viewing link (optional):</strong> a public <code>https://</code> link where audiences can
+          watch the film (Vimeo, YouTube, your own website, etc.).
+        </li>
+        <li>
+          <strong>Official website (optional):</strong> a public <code>https://</code> link.
+        </li>
+      </ul>
+
+      <h3>4. Declarations</h3>
+      <p>You will be asked to confirm, honestly:</p>
+      <ul>
+        <li>that the film is your original work or you are authorised to submit it;</li>
+        <li>that you have permission to use the supplied artwork;</li>
+        <li>whether the film is already publicly available;</li>
+        <li>whether it contains mature content, graphic violence or sensitive subject matter.</li>
+      </ul>
+      <p>
+        The first two confirmations are required before submission. Content flags are shown on the public film
+        page as content notes so audiences can choose responsibly.
+      </p>
+
+      <h2>Drafts and editing</h2>
+      <p>
+        You can save a draft at any point from any step of the submission form and resume it later from{" "}
+        <Link href="/dashboard/films">My films</Link>. While a film is a draft or has changes requested, you
+        can edit its details, credits, artwork and links freely. Once submitted, it is locked for review.
+      </p>
+
+      <h2>The review process</h2>
+      <ol>
+        <li>
+          <strong>Draft → Pending review.</strong> When you submit, we check that the required information,
+          poster, rights declarations and credits are present. The film receives a permanent URL slug and
+          enters the moderation queue.
+        </li>
+        <li>
+          <strong>Pending review.</strong> A moderator reads the submission, checks the artwork and links, and
+          reviews your declarations. We do not promise a specific turnaround time.
+        </li>
+        <li>
+          <strong>Outcomes.</strong> A moderator can approve the film, request changes with written feedback
+          (which you can see in your dashboard before resubmitting), or reject it with a reason. You are
+          notified in-app for each outcome.
+        </li>
+        <li>
+          <strong>Approval → Published.</strong> Approval does not publish a film automatically. A moderator
+          publishes approved films to the catalogue; only then do the film and its approved artwork copies
+          become publicly visible. Moderators may also unpublish a film later — the record stays in your
+          dashboard.
+        </li>
+      </ol>
+
+      <h2>Changing an approved film</h2>
+      <p>
+        Approved and published films cannot be edited directly, so the public catalogue always reflects what a
+        moderator reviewed. Instead, you can propose a revision from your film&apos;s dashboard page. Your
+        proposal (details, credits, links, artwork) is reviewed by a moderator and applied only if approved.
+        While a proposal is pending, the existing published version stays unchanged.
+      </p>
+
+      <h2>Rights and ownership</h2>
+      <p>
+        Filmmakers retain ownership of their films and artwork. By submitting, you confirm you have the rights
+        to share the materials and grant Indie Society a limited, non-exclusive licence to store, resize and
+        display the submission materials for the purpose of operating and promoting the platform. Full
+        wording is in the <Link href="/terms">Terms of Use</Link>.
+      </p>
+
+      <h2>Need help?</h2>
+      <p>
+        Review the <Link href="/guidelines">community guidelines</Link> or visit the{" "}
+        <Link href="/contact">contact page</Link>.
+      </p>
+    </LegalPage>
+  );
+}

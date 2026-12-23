@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LegalPage } from "@/components/shared/legal-page";
+
+export const metadata: Metadata = {
+  title: "Terms of use",
+  description:
+    "The terms that govern your use of Indie Society in Phase 1, including filmmaker ownership and the limited licence to display submissions. Draft for legal review.",
+  alternates: { canonical: "/terms" },
+};
+
+export default function TermsPage() {
+  return (
+    <LegalPage
+      eyebrow="Legal"
+      title="Terms of use"
+      description="The agreement between you and Indie Society when you use the platform, create an account or submit a film."
+    >
+      <h2>1. About these terms</h2>
+      <p>
+        These Terms of Use govern access to Indie Society (the &ldquo;platform&rdquo;). The operator&apos;s legal
+        name, entity details and formal notice address have not yet been finalised and must be completed here
+        before public launch (owner review required). By creating an account or using the platform, you agree
+        to these terms and to the <Link href="/privacy">Privacy Policy</Link> and{" "}
+        <Link href="/guidelines">Community Guidelines</Link>.
+      </p>
+
+      <h2>2. Accounts and roles</h2>
+      <ul>
+        <li>You must provide accurate registration information and keep your password secure. You are responsible for activity through your account.</li>
+        <li>New accounts start as <strong>members</strong>. Any member can activate a filmmaker profile, which changes the account role to <strong>filmmaker</strong>. Filmmaker activation does not require approval, but every film does.</li>
+        <li><strong>Moderator</strong> and <strong>administrator</strong> roles are granted only by trusted administrative operations. You must never attempt to assign yourself a privileged role.</li>
+        <li>You must meet the minimum age required in your jurisdiction to use the platform; age requirements must be confirmed by the owner before launch.</li>
+      </ul>
+
+      <h2>3. Filmmaker ownership and licence</h2>
+      <p>
+        <strong>You retain all ownership and intellectual property rights in your films, artwork, credits and
+        other materials you submit.</strong> Indie Society does not acquire ownership of your work.
+      </p>
+      <p>
+        By submitting a film, you grant Indie Society a non-exclusive, worldwide, royalty-free licence to
+        store, copy, resize, cache and display the submission materials you authorise — including your
+        poster, stills, synopsis, credits, trailer link, viewing link and film information — solely to
+        operate, present and promote the platform and your film on it. This licence ends for public display
+        when your film is unpublished or removed, except for copies retained in backups for a reasonable
+        period and records kept for moderation integrity. Nothing in this licence permits Indie Society to
+        sell your film, claim authorship, or use your materials outside the platform.
+      </p>
+
+      <h2>4. Your responsibilities</h2>
+      <ul>
+        <li>You confirm that each film is your original work or that you are authorised to submit it, and that you have permission to use all supplied artwork and links.</li>
+        <li>You are responsible for the accuracy of your synopsis, credits, declarations and content labels.</li>
+        <li>You will not upload malicious files, attempt to access another person&apos;s account or private uploads, bypass security controls, or disrupt the platform.</li>
+        <li>You will follow the <Link href="/guidelines">Community Guidelines</Link>.</li>
+      </ul>
+
+      <h2>5. Submissions, moderation and publication</h2>
+      <ul>
+        <li>Submitting a film places it in the moderation queue. It is not public until it is both approved and published by a moderator. We do not guarantee that any film will be approved or published, and we do not promise a review turnaround time.</li>
+        <li>Moderators may approve, request changes, reject, publish, feature or unpublish any submission, and record feedback, private notes and audit records.</li>
+        <li>Approved films cannot be edited directly. Changes are proposed as revisions and take effect only when a moderator approves them. Unpublishing keeps the film record in your dashboard.</li>
+        <li>Indie Society does not host full-length films. Viewing links and trailers point to external services; we do not control and are not responsible for third-party content or availability.</li>
+      </ul>
+
+      <h2>6. Reports and enforcement</h2>
+      <p>
+        Members can privately report a published film or filmmaker profile. Reports are reviewed by moderators
+        and do not automatically remove content. We may unpublish content, remove profiles, restrict
+        features or change roles where these terms or the Community Guidelines are breached or where we are
+        required to do so by law.
+      </p>
+
+      <h2>7. Third-party services</h2>
+      <p>
+        Authentication, database and storage services are provided by Supabase. Embedded trailers are served
+        by YouTube or Vimeo. Follow-up links lead to filmmaker-selected websites. Your use of those services
+        may be subject to their own terms and privacy policies.
+      </p>
+
+      <h2>8. Disclaimers and liability</h2>
+      <p>
+        The platform is provided on an &ldquo;as available&rdquo; basis. To the extent permitted by law, Indie
+        Society disclaims implied warranties and is not liable for indirect or consequential loss arising from
+        your use of the platform. Nothing in these terms limits liability that cannot be limited by law.
+        Mandatory consumer protections in your jurisdiction may apply; the enforceability and exact wording of
+        this section require owner legal review before launch.
+      </p>
+
+      <h2>9. Termination</h2>
+      <p>
+        You may stop using the platform at any time and request account deletion through the{" "}
+        <Link href="/contact">contact page</Link> (deletion is handled by the operator in Phase 1; automated
+        self-service deletion is not yet available). We may suspend or terminate accounts that breach these
+        terms.
+      </p>
+
+      <h2>10. Changes</h2>
+      <p>
+        We may update these terms as the platform evolves. We will update the &ldquo;last updated&rdquo; date and
+        notify members of material changes on the platform. Continued use after changes take effect means you
+        accept the updated terms.
+      </p>
+
+      <h2>11. Contact</h2>
+      <p>
+        Questions about these terms can be sent through the <Link href="/contact">contact page</Link>.
+      </p>
+    </LegalPage>
+  );
+}
