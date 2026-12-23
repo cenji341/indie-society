@@ -596,5 +596,113 @@
     "playback_notes": "Verified 2026-12-23 in Chromium (native HTML5 video, direct WebM from Wikimedia Commons): metadata loaded, duration 574.22s (matches 9:34), video 854x481 VP9 transcode, playback started and advanced, seeked to 542.46s and continued playing; captured end-credit frames confirm Gary Mirabelle credits and Non Stop Stop Motion Production. Screenshot saved at .local/research/app-policy-the-day-i-helped-save-the-world-seek.png.",
     "ai_visual_use": "none",
     "ai_visual_use_explanation": ""
+  },
+  {
+    "key": "breakfast-at-the-bodega",
+    "title": "Breakfast at the Bodega",
+    "slug": "breakfast-at-the-bodega",
+    "tagline": "A Brooklyn fairytale of sorts.",
+    "synopsis": "Behind the counter of his family's Brooklyn bodega, Basil dreams of becoming a French pastry chef, whatever his father thinks of it. A Brooklyn fairy tale of sorts, written by Cameron Strittmatter and Marina Elise Barham and directed by Barham.",
+    "release_year": 2022,
+    "runtime_minutes": 14,
+    "runtime_seconds": 864,
+    "country": "United States",
+    "language": "English",
+    "primary_genre_slug": "drama",
+    "genre_slugs": [
+      "drama",
+      "comedy"
+    ],
+    "production_company": "Marina Elise Barham (independent)",
+    "release_info": "Live-action short directed by Marina Elise Barham; released on Vimeo on 23 October 2022 and imported to Wikimedia Commons on 30 July 2025. Selected as Wikimedia Commons Media of the Day in August 2025; Art of Brooklyn Film Festival 2022 Outstanding Cinematography winner.",
+    "viewing_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/02/Breakfast_at_the_Bodega.webm/Breakfast_at_the_Bodega.webm.480p.vp9.webm",
+    "trailer_url": "",
+    "official_website_url": "https://www.marinaelise.com/narrative",
+    "credits": [
+      {
+        "person_name": "Marina Elise Barham",
+        "credit_type": "director"
+      },
+      {
+        "person_name": "Cameron Strittmatter",
+        "credit_type": "writer"
+      },
+      {
+        "person_name": "Marina Elise Barham",
+        "credit_type": "writer"
+      },
+      {
+        "person_name": "Cameron Strittmatter",
+        "credit_type": "producer"
+      },
+      {
+        "person_name": "Troy Tripicchio",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Steven Alonte",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Yasmine Al-Bustami",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Mika Wurf",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Kareem Rahma",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Hannah Jane McMurray",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Kendahl Landreth",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Katherine Leidlein",
+        "credit_type": "cast"
+      }
+    ],
+    "creator_name": "Marina Elise (Marina Elise Barham)",
+    "production_studio": "Marina Elise / Marina Elise Barham (independent short film)",
+    "license_name": "Creative Commons Attribution 3.0 Unported (CC BY 3.0)",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "required_attribution": "Credit: Marina Elise (Marina Elise Barham), \"Breakfast at the Bodega\" (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). Poster and stills are cropped/resized frames from the original film; link the license and indicate these modifications.",
+    "copyright_notice": "© 2022 Marina Elise (Marina Elise Barham)",
+    "license_exceptions": "No license exceptions are listed on the Wikimedia Commons file page; the license was human-reviewed by King of Hearts on 9 August 2025. Music is the original score composed by Bradley Thomas Turner (credited); VFX by Jesse Threatt; no third-party songs, footage or artwork credits appear. Brand/product packaging visible in the bodega set dressing is incidental and excluded from the CC BY license.",
+    "modifications": "The complete film is streamed unmodified through the official Wikimedia Commons 480p VP9 WebM transcode of the 4K upload, preserving the original credits and end titles. The poster and stills are real frames extracted from the original Wikimedia Commons film at the timestamps recorded below, cropped and resized for web presentation; no generative AI was used to create any artwork.",
+    "original_source_url": "https://commons.wikimedia.org/wiki/File:Breakfast_at_the_Bodega.webm",
+    "video_source_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/02/Breakfast_at_the_Bodega.webm/Breakfast_at_the_Bodega.webm.480p.vp9.webm",
+    "video_source_label": "Wikimedia Commons 480p VP9 WebM transcode (4K source)",
+    "evidence_url": "https://vimeo.com/763150738",
+    "evidence_notes": "Wikimedia Commons file page (https://commons.wikimedia.org/wiki/File:Breakfast_at_the_Bodega.webm) records CC BY 3.0, attribution Marina Elise, date 23 October 2022 and source Vimeo 763150738 (https://vimeo.com/763150738). Commons uploader imported it on 30 July 2025; human license reviewer King of Hearts confirmed the license on 9 August 2025. On 23 December 2026 the original Vimeo video remained live and embeddable (Vimeo API/oEmbed: author Marina Elise, title \"Breakfast at the Bodega\", duration 864s, uploaded 23 October 2022; description lists full cast and crew including Composer Bradley Thomas Turner and VFX Jesse Threatt). Creator site https://www.marinaelise.com/narrative embeds the film. End credits verified in the film at ~14:05: writers Cameron Strittmatter & Marina Elise, DP Jacob Wilson, Production Designer Meg Venkatesh, Editor Kevin Tadge, Assistant Editors Laura Lamp & Eowyn Innes, Visual Effects Jesse Threatt, Composer Bradley Thomas Turner. The Indie Film Network film page classifies it as live action filmed with a camera, actors and real locations; no third-party music, footage or artwork credits found. CC BY 3.0 permits redistribution and public streaming with attribution, a link to the license and indication of modifications.",
+    "no_ai_evidence": "Verified human-created live-action: the Wikimedia Commons/Vimeo credits and The Indie Film Network page describe a live-action short shot in 4K in Brooklyn with a cast and crew, directed by Marina Elise Barham, written by Cameron Strittmatter and Marina Elise Barham, with an original score by Bradley Thomas Turner and VFX by Jesse Threatt. Every visual/audio role is credited to named humans; production dates from 2021–2022. No generative AI tools or AI-generated visual content are listed or indicated. Traditional live-action cinematography, practical effects and conventional VFX are permitted by the policy.",
+    "ai_visual_use": "none",
+    "ai_visual_use_explanation": "",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://commons.wikimedia.org/wiki/File:Breakfast_at_the_Bodega.webm",
+    "poster_usage_notes": "Poster derived by Indie Society from the original Wikimedia Commons CC BY 3.0 WebM file (File:Breakfast at the Bodega.webm): real film frame at 10:25 (625s), cropped to 2:3 and resized to 600x900. No generative AI used. Attribution: Marina Elise (CC BY 3.0).",
+    "still_sources": [
+      {
+        "source_url": "https://commons.wikimedia.org/wiki/File:Breakfast_at_the_Bodega.webm",
+        "usage_notes": "Real film frame at 10:25 (625s) extracted from the Wikimedia Commons CC BY 3.0 film and resized/cropped to 1600x900. No generative AI used. Attribution: Marina Elise (CC BY 3.0)."
+      },
+      {
+        "source_url": "https://commons.wikimedia.org/wiki/File:Breakfast_at_the_Bodega.webm",
+        "usage_notes": "Real film frame at 03:20 (200s) extracted from the Wikimedia Commons CC BY 3.0 film and resized/cropped to 1600x900. No generative AI used. Attribution: Marina Elise (CC BY 3.0)."
+      }
+    ],
+    "poster_file": "breakfast-at-the-bodega/poster.jpg",
+    "still_files": [
+      "breakfast-at-the-bodega/still-1.jpg",
+      "breakfast-at-the-bodega/still-2.jpg"
+    ],
+    "end_credits_notes": "Full 14:24 WebM inspected: end credits at ~14:05 list Writers Cameron Strittmatter & Marina Elise, Dir. of Photography Jacob Wilson, Production Designer Meg Venkatesh, Editor Kevin Tadge, Assistant Editors Laura Lamp & Eowyn Innes, Visual Effects Jesse Threatt, Composer Bradley Thomas Turner; \"fin\" title at ~14:20. Original credits retained.",
+    "playback_notes": "Verified 2026-12-23 in Chromium (native HTML5 video, official Wikimedia Commons 480p VP9 WebM transcode of the 4K upload): metadata loaded, duration 864.54s (matches 14:24), playback started and advanced with audio decoded (120s -> 122.94s in 3s), seeked to 842s near the end credits; full credit frame inspected at ~845s (writers, DP, production designer, editor, assistant editors, VFX, composer). Admin preview mobile 390px and desktop 1440px layouts: no horizontal overflow; poster loaded."
   }
 ]

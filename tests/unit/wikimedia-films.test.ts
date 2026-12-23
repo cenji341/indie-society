@@ -25,28 +25,30 @@ interface WikimediaFilm {
 }
 
 const dataFile = path.resolve(process.cwd(), "scripts", "data", "curated-films.json");
-const wikimediaKeys = new Set(["hands", "travelling-light", "the-day-i-helped-save-the-world"]);
+const wikimediaKeys = new Set(["hands", "travelling-light", "the-day-i-helped-save-the-world", "breakfast-at-the-bodega"]);
+const wikimediaOrder = ["hands", "travelling-light", "the-day-i-helped-save-the-world", "breakfast-at-the-bodega"];
 const allFilms = JSON.parse(fs.readFileSync(dataFile, "utf8")) as WikimediaFilm[];
 const films = allFilms
   .filter((film) => wikimediaKeys.has(film.key))
-  .sort((a, b) => ["hands", "travelling-light", "the-day-i-helped-save-the-world"].indexOf(a.key) - ["hands", "travelling-light", "the-day-i-helped-save-the-world"].indexOf(b.key));
+  .sort((a, b) => wikimediaOrder.indexOf(a.key) - wikimediaOrder.indexOf(b.key));
 
 describe("Wikimedia Commons film import records", () => {
-  it("contains the three requested films with unique slugs", () => {
+  it("contains the four requested Wikimedia Commons films with unique slugs", () => {
     expect(films.map((film) => film.slug)).toEqual([
       "hands",
       "travelling-light",
       "the-day-i-helped-save-the-world",
+      "breakfast-at-the-bodega",
     ]);
     expect(new Set(films.map((film) => film.slug)).size).toBe(films.length);
   });
 
-  it("uses the original Wikimedia Commons WebM files for playback and records CC BY 3.0", () => {
+  it("uses Wikimedia Commons WebM files for playback and records CC BY 3.0", () => {
     for (const film of films) {
       expect(film.original_source_url).toContain("commons.wikimedia.org/wiki/File:");
       expect(film.viewing_url).toBe(film.video_source_url);
       expect(film.viewing_url).toMatch(
-        /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/.+\.webm$/,
+        /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(transcoded\/)?[^\s]+\.webm$/,
       );
       expect(film.license_name).toBe("Creative Commons Attribution 3.0 Unported (CC BY 3.0)");
       expect(film.license_url).toBe("https://creativecommons.org/licenses/by/3.0/");
@@ -66,7 +68,7 @@ describe("Wikimedia Commons film import records", () => {
     }
   });
 
-  it("does not mark the unverified Hands record as AI-disclosure cleared", () => {
+  it("verified films all record available human-created visual evidence", () => {
     const hands = films.find((film) => film.slug === "hands")!;
     expect(hands.ai_visual_use).toBeNull();
     expect(hands.no_ai_evidence).toContain("NOT VERIFIED");
@@ -75,7 +77,10 @@ describe("Wikimedia Commons film import records", () => {
     const verified = films.filter((film) => film.slug !== "hands");
     for (const film of verified) {
       expect(film.ai_visual_use).toBe("none");
-      expect(film.no_ai_evidence).toContain("Verified human-created stop-motion");
+      expect(film.no_ai_evidence.length).toBeGreaterThan(100);
     }
+    const bodega = films.find((film) => film.slug === "breakfast-at-the-bodega")!;
+    expect(bodega.no_ai_evidence).toContain("live-action");
+    expect(bodega.evidence_notes).toContain("King of Hearts");
   });
 });

@@ -106,7 +106,7 @@ test("Public catalogue — film-first homepage, published curated films and hone
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: /Elephants Dream|Spring|Big Buck Bunny|Tears of Steel|Sintel/,
+      name: /Elephants Dream|Spring|Big Buck Bunny|Tears of Steel|Sintel|Travelling Light|The Day I Helped Save the World|Breakfast at the Bodega/,
     }),
   ).toBeVisible();
   await expect(page.getByText("Curated Open-Licensed Film").first()).toBeVisible();
@@ -1355,13 +1355,16 @@ test("Curated open-licensed films — published licensing pages, verified metada
     { slug: "big-buck-bunny", title: "Big Buck Bunny", creator: "Sacha Goedegebure", license: "Creative Commons Attribution 3.0 Unported (CC BY 3.0)" },
     { slug: "spring", title: "Spring", creator: "Andy Goralczyk", license: "Creative Commons Attribution 4.0 International (CC BY 4.0)" },
     { slug: "elephants-dream", title: "Elephants Dream", creator: "Bassam Kurdali", license: "Creative Commons Attribution 2.5 (CC BY 2.5)" },
+    { slug: "travelling-light", title: "Travelling Light", creator: "Alok Utsav", license: "Creative Commons Attribution 3.0 Unported (CC BY 3.0)" },
+    { slug: "the-day-i-helped-save-the-world", title: "The Day I Helped Save the World", creator: "Gary Mirabelle", license: "Creative Commons Attribution 3.0 Unported (CC BY 3.0)" },
+    { slug: "breakfast-at-the-bodega", title: "Breakfast at the Bodega", creator: "Marina Elise", license: "Creative Commons Attribution 3.0 Unported (CC BY 3.0)" },
   ];
   for (const film of curatedFilms) {
     const response = await fetch(`${BASE}/films/${film.slug}`);
     expect(response.status).toBe(200);
   }
-  // Three further curated imports prepared under the Human-Created Film Policy remain private drafts.
-  for (const slug of ["hands", "travelling-light", "the-day-i-helped-save-the-world"]) {
+  // Hands remains a private draft pending missing soundtrack/credits/visual-origin evidence.
+  for (const slug of ["hands"]) {
     const response = await fetch(`${BASE}/films/${slug}`);
     expect(response.status).toBe(404);
   }
@@ -1381,6 +1384,19 @@ test("Curated open-licensed films — published licensing pages, verified metada
   await expect(publicPage.getByRole("link", { name: /View filmmaker profile/i })).toHaveCount(0);
   await expect(publicPage.getByRole("button", { name: "Play Sintel on this page" })).toBeVisible();
 
+  // Newly published Wikimedia Commons curated films expose the direct player and full licensing.
+  for (const film of curatedFilms.slice(5)) {
+    await publicPage.goto(`/films/${film.slug}`);
+    await expect(publicPage.getByRole("heading", { level: 1, name: film.title })).toBeVisible();
+    await expect(publicPage.getByText("Curated Open-Licensed Film").first()).toBeVisible();
+    await expect(publicPage.getByRole("heading", { name: "Film credits & licensing" })).toBeVisible();
+    await expect(publicPage.getByText(film.license).first()).toBeVisible();
+    await expect(publicPage.getByText(film.creator).first()).toBeVisible();
+    await expect(publicPage.getByRole("link", { name: /Open source file/ })).toBeVisible();
+    await expect(publicPage.getByText(/Visual authorship & AI disclosure notes/)).toBeVisible();
+    await expect(publicPage.locator("#watch-film video source")).toHaveAttribute("src", /upload\.wikimedia\.org\/.*\.webm$/);
+  }
+
   const adminCtx = await newSignedInContext(browser, adminUser.email, adminUser.password);
   const adminPage = adminCtx.page;
   await adminPage.goto("/admin/curated");
@@ -1390,11 +1406,25 @@ test("Curated open-licensed films — published licensing pages, verified metada
   for (const film of curatedFilms) {
     await expect(adminPage.getByRole("heading", { name: film.title, exact: true })).toBeVisible();
   }
-  for (const draftTitle of ["Hands", "Travelling Light", "The Day I Helped Save the World"]) {
-    await expect(adminPage.getByRole("heading", { name: draftTitle, exact: true })).toBeVisible();
+  for (const title of ["Hands", "Breakfast at the Bodega"]) {
+    await expect(adminPage.getByRole("heading", { name: title, exact: true })).toBeVisible();
   }
-  await expect(adminPage.getByRole("link", { name: "Edit curated record" })).toHaveCount(8);
-  await expect(adminPage.getByRole("button", { name: "Submit for review" })).toHaveCount(3);
+  await expect(adminPage.getByRole("link", { name: "Edit curated record" })).toHaveCount(9);
+  await expect(adminPage.getByRole("button", { name: "Submit for review" })).toHaveCount(1);
+
+  for (const [slug, label] of [
+    ["travelling-light", "Travelling Light"],
+    ["the-day-i-helped-save-the-world", "The Day I Helped Save the World"],
+    ["breakfast-at-the-bodega", "Breakfast at the Bodega"],
+  ]) {
+    const card = adminPage.locator("li", { hasText: label }).filter({ hasText: "Curated Open-Licensed Film" }).first();
+    await expect(card).toContainText("Approved");
+    await expect(card).toContainText("Published");
+    await expect(card.getByRole("link", { name: "View public page" })).toHaveAttribute("href", `/films/${slug}`);
+  }
+  const handsCard = adminPage.locator("li", { hasText: "Hands" }).filter({ hasText: "Curated Open-Licensed Film" }).first();
+  await expect(handsCard).toContainText("Draft");
+  await expect(handsCard).toContainText("Unpublished");
 
   const sintelCard = adminPage.locator("li", { hasText: "Sintel" }).filter({ hasText: "Curated Open-Licensed Film" }).first();
   await expect(sintelCard).toContainText("Approved");

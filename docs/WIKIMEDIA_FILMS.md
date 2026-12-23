@@ -2,14 +2,24 @@
 
 Date verified: **23 December 2026**
 
-This record covers three independent short films imported from their original
-Wikimedia Commons WebM files. All three were imported as **unpublished private
-curated drafts** awaiting human staff review; **none of the three has been
-published**. Each record uses `source_type = curated_open_license` with
+This record covers four independent short films imported from their original
+Wikimedia Commons WebM files. **Travelling Light**, **The Day I Helped Save
+the World** and **Breakfast at the Bodega** completed available license,
+attribution, third-party-rights and visual-origin/AI checks and were approved
+and published through the existing staff review/publication workflow on 23
+December 2026. **Hands** remains an unpublished private curated draft awaiting
+human review because significant soundtrack/credits and visual-origin evidence
+is missing. Each record uses `source_type = curated_open_license` with
 `owner_id NULL` — never fake filmmaker accounts or filmmaker submissions.
-Verification findings and exact missing evidence are also stored in Supabase
-`curated_film_metadata` for staff review. Publication remains a separate
-audited staff action after human review.
+Verification findings and exact missing evidence are stored in Supabase
+`curated_film_metadata` and reviewed by staff.
+
+## Published film pages
+
+- `/films/travelling-light` — Travelling Light (2017)
+- `/films/the-day-i-helped-save-the-world` — The Day I Helped Save the World (2012)
+- `/films/breakfast-at-the-bodega` — Breakfast at the Bodega (2022)
+- `/films/hands` — returns 404 (unpublished draft; do not publish until missing evidence is resolved)
 
 ## Shared playback and artwork rules
 
@@ -88,10 +98,12 @@ audited staff action after human review.
 
 ## 2. Travelling Light (2017)
 
-- **Status:** **Unpublished private curated draft — awaiting human staff
-  review/publication.** Available license, credits, third-party music/artwork
-  and visual-origin checks passed; the record is ready for the existing staff
-  approval/publication workflow. It has not been approved or published yet.
+- **Status:** **APPROVED & PUBLISHED** (23 December 2026) through the existing
+  staff review/publication workflow using the project's real administrator.
+  Available license, credits, third-party music/artwork and visual-origin
+  checks passed; public page `/films/travelling-light` returns 200 with the
+  in-page player and licensing/attribution section. Record ID:
+  `7315cf9a-d468-4c2f-ae75-101f5da4f8cf`.
 - **Official title:** Travelling Light (YouTube/Commons title: *Travelling
   Light - Stopmotion Film*)
 - **Director / creator / credits:** Alok Utsav. End credits verified in the
@@ -141,10 +153,12 @@ audited staff action after human review.
 
 ## 3. The Day I Helped Save the World (2012)
 
-- **Status:** **Unpublished private curated draft — awaiting human staff
-  review/publication.** Available license, credits, third-party music/artwork
-  and visual-origin checks passed; the record is ready for the existing staff
-  approval/publication workflow. It has not been approved or published yet.
+- **Status:** **APPROVED & PUBLISHED** (23 December 2026) through the existing
+  staff review/publication workflow using the project's real administrator.
+  Available license, credits, third-party music/artwork and visual-origin
+  checks passed; public page `/films/the-day-i-helped-save-the-world` returns
+  200 with the in-page player and licensing/attribution section. Record ID:
+  `a856e143-95f2-4c3c-ad80-ee7245602bb3`.
 - **Official title:** The Day I Helped Save the World (Wikimedia Commons
   filename capitalises "The World": `The_Day_I_Helped_Save_The_World.webm`;
   Vimeo title has a double space: "The Day  I Helped Save The World")
@@ -193,6 +207,62 @@ audited staff action after human review.
   Mirabelle, plus "NON STOP STOP MOTION PRODUCTION". Original credits retained
   in the embedded film.
 
+## 4. Breakfast at the Bodega (2022)
+
+- **Status:** **APPROVED & PUBLISHED** (23 December 2026) through the existing
+  staff review/publication workflow using the project's real administrator.
+  License, attribution, credits and visual-origin/AI checks passed; public page
+  `/films/breakfast-at-the-bodega` returns 200 with the in-page player and
+  licensing/attribution section. Record ID:
+  `8b33dd89-e87e-4bdc-938a-9610b66108d6`.
+- **Official title:** Breakfast at the Bodega
+- **Director / creator / credits:** Marina Elise Barham (credited on Commons
+  and Vimeo as Marina Elise). Writers Cameron Strittmatter and Marina Elise
+  Barham; producer Cameron Strittmatter; director of photography Jacob Wilson;
+  editor Kevin Tadge; production designer Meg Venkatesh; VFX Jesse Threatt;
+  composer Bradley Thomas Turner; cast Troy Tripicchio, Steven Alonte, Yasmine
+  Al-Bustami, Mika Wurf, Kareem Rahma, Hannah Jane McMurray, Kendahl Landreth,
+  Katherine Leidlein (full cast/crew listed on the Commons page).
+- **Release year / runtime:** 2022 (Vimeo upload 23 October 2022); **14:24**
+  (864.541 s; stored `runtime_minutes = 14`, `runtime_seconds = 864`).
+- **Genre / metadata:** Drama (primary), Comedy; United States; English;
+  tagline "A Brooklyn fairytale of sorts."
+- **Wikimedia Commons source:** https://commons.wikimedia.org/wiki/File:Breakfast_at_the_Bodega.webm
+  - Uploaded 30 July 2025 by Yeeno from Vimeo 763150738; selected as Wikimedia
+    Commons Media of the Day in August 2025.
+- **Original source / creator page:**
+  - https://vimeo.com/763150738 (still live and embeddable on 23 December
+    2026; Vimeo oEmbed/API: author Marina Elise, duration 864 s, uploaded 23
+    October 2022; full cast/crew credits).
+  - https://www.marinaelise.com/narrative (creator site embedding the film).
+- **License & attribution:** **CC BY 3.0**; attribution **Marina Elise**.
+  Commons records a **human LicenseReview by King of Hearts on 9 August 2025**
+  confirming the Vimeo license. CC BY 3.0 permits redistribution and public
+  streaming with credit, license link and modification disclosure.
+- **Third-party music / artwork / footage:** No third-party songs, footage or
+  artwork credits appear. The score is credited as original music by composer
+  Bradley Thomas Turner; VFX by Jesse Threatt; no separate music publisher or
+  stock-footage credit is listed. Brand/product packaging visible in the bodega
+  set dressing is incidental and noted as excluded trademark material.
+- **Evidence of visual creation / No AI:** Live-action short filmed in 4K in
+  Brooklyn with named actors and crew (IFN: "Filmed with a camera, with actors
+  and real locations"); directed by Marina Elise Barham, with conventional VFX
+  by Jesse Threatt and an original score. Production dates 2021–2022; no
+  generative AI tools or AI-generated visual content are listed or indicated.
+  Traditional live-action cinematography and conventional VFX are permitted by
+  the policy; `ai_visual_use = 'none'` recorded with this evidence.
+- **Poster / stills:** real frames from the Commons film at 10:25 (poster crop
+  and still 1) and 03:20 (still 2); extracted from the official 1080p Commons
+  transcode of the 4K upload, cropped/resized; no generative AI.
+- **Playback source:** https://upload.wikimedia.org/wikipedia/commons/transcoded/0/02/Breakfast_at_the_Bodega.webm/Breakfast_at_the_Bodega.webm.480p.vp9.webm
+  (official Wikimedia Commons 480p VP9 transcode of the 4K original; runtime
+  verified as 864.54 s in the published page).
+- **End credits verified:** final credits at ~14:05 list Writers Cameron
+  Strittmatter & Marina Elise, Dir. of Photography Jacob Wilson, Production
+  Designer Meg Venkatesh, Editor Kevin Tadge, Assistant Editors Laura Lamp &
+  Eowyn Innes, Visual Effects Jesse Threatt, Composer Bradley Thomas Turner;
+  "fin" card at ~14:20. Original credits retained in the embedded film.
+
 ## Import implementation
 
 - `scripts/data/curated-films.json` stores the verified film records (the
@@ -207,16 +277,51 @@ audited staff action after human review.
 - Publication of verified records uses the existing staff workflow:
   submit for review → human approval (`moderate_film`) → explicit
   publication (`set_film_publication`) with private-to-public storage copies.
-  Hands remains unpublished and cannot be submitted while its AI disclosure is
-  unanswered; Travelling Light and The Day I Helped Save the World are
-  unpublished drafts ready for human staff approval/publication.
+  Travelling Light, The Day I Helped Save the World and Breakfast at the Bodega
+  completed that workflow on 23 December 2026 and are live with public
+  poster/still copies. Hands remains an unpublished draft and cannot be
+  submitted while its AI disclosure is unanswered, pending the missing evidence
+  listed above.
 
 ## Publication status
 
-- **Imported:** Hands, Travelling Light, The Day I Helped Save the World.
-- **Published:** none (all three remain unpublished private drafts awaiting
-  human staff review/publication).
-- **Awaiting review / missing evidence:** Hands is blocked pending the missing
-  soundtrack/credits/visual-origin evidence listed above. Travelling Light and
-  The Day I Helped Save the World have completed available verification and
-  await the real administrator's human approval and publication action.
+- **Imported:** Hands, Travelling Light, The Day I Helped Save the World,
+  Breakfast at the Bodega.
+- **Published:** Travelling Light (`/films/travelling-light`), The Day I
+  Helped Save the World (`/films/the-day-i-helped-save-the-world`) and
+  Breakfast at the Bodega (`/films/breakfast-at-the-bodega`).
+- **Awaiting review / missing evidence:** Hands remains an unpublished private
+  draft blocked on soundtrack/music rights, credits/performer releases,
+  third-party asset confirmation and documented visual-creation evidence.
+
+## Playback, layout and integration verification (23 December 2026)
+
+- **Published film playback (Playwright Chromium, public pages):** Travelling
+  Light (duration 388.423 s; played and advanced from 10s to ~12.95s; audio
+  decoded; seeked to 378s), The Day I Helped Save the World (duration 574.222 s;
+  played and advanced from 120s to ~123s; audio decoded; seeked to 542.5s) and
+  Breakfast at the Bodega (duration 864.541 s; played and advanced from 120s to
+  ~122.95s; audio decoded; seeked to 842s near the end credits) all stream from
+  their official Wikimedia Commons WebM transcode URLs with original end-credit
+  frames retained.
+- **Hands playback (staff-only admin preview, still private):** original
+  Commons 240p WebM loaded (duration 310.05 s), played with audio decoding and
+  seeked to 308 s; it is not exposed publicly.
+- **Public page content checks:** all three published film pages show the
+  title, creator/director, runtime, synopsis, credits, Curated Open-Licensed
+  Film and Human-Created Film badges, license name/link, required attribution
+  and visual-authorship/AI notes; no horizontal overflow at 1440px or 390px.
+- **Homepage integration:** at 1920px and 390px the existing film-first hero
+  and rows populate with the newly published films (Recently Added, Short
+  Films, Drama/Comedy/Animation films); all 30 poster images loaded; no
+  horizontal overflow; Hands is absent from the homepage, catalogue, sitemap
+  and returns 404.
+- **Source/link checks:** all Commons file pages, CC BY 3.0 license URL,
+  original YouTube/Vimeo evidence pages, creator pages and IFN/Bodega source
+  pages returned HTTP 200 (the old breakfastatthebodega.com site is dead and is
+  not linked); sitemap includes all three published film URLs and excludes
+  Hands.
+- **Poster/still provenance:** all nine images (three films × poster + two
+  stills) are real frames from the original Commons WebM files, cropped and
+  resized locally; no generative-AI artwork or thumbnails were created or
+  used. Hands' private draft also has three real-frame assets.
