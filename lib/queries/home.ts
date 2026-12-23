@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { listFeaturedFilms, listGenres, listRecentFilms } from "./films";
+import { listFeaturedFilms, listGenres } from "./films";
 import type { FilmmakerDirectoryEntry, FilmmakerListItem } from "./filmmakers";
 import type { Genre, PublishedFilm } from "@/types/domain";
 
@@ -29,35 +29,56 @@ export interface HomeData {
 export async function getHomeData(): Promise<HomeData> {
   const supabase = await createClient();
 
-  const [featured, recent, genres, shortRes] = await Promise.all([
+  const [featured, genres, allRes, filmmakerRowsRes, ownerRowsRes] = await Promise.all([
     listFeaturedFilms(12),
-    listRecentFilms(12),
     listGenres(),
     supabase
       .from("published_films")
       .select("*")
-      .not("runtime_minutes", "is", null)
-      .lt("runtime_minutes", 20)
       .order("published_at", { ascending: false })
-      .limit(12),
+      .order("created_at", { ascending: false })
+      .limit(80),
+    supabase.from("filmmaker_directory").select("*").order("created_at", { ascending: false }).limit(100),
+    supabase.from("published_films").select("filmmaker_username"),
   ]);
-  const shortFilms = (shortRes.data ?? []) as unknown as PublishedFilm[];
 
-  // Populate genre rows only from real published films. A genre without any
-  // published films is omitted (never rendered as an empty/fake shelf).
-  const { data: genreFilms } = await supabase
-    .from("published_films")
-    .select("*")
-    .order("published_at", { ascending: false })
-    .limit(80);
-  const allFilms = (genreFilms ?? []) as unknown as PublishedFilm[];
-  const genreRows: GenreFilmRow[] = genres
-    .map((genre) => ({
-      genre,
-      films: allFilms.filter((film) => film.genre_slugs?.includes(genre.slug)).slice(0, 12),
-    }))
-    .filter((row) => row.films.length > 0)
-    .slice(0, 5);
+  const allFilms = (allRes.data ?? []) as unknown as PublishedFilm[];
+  const recent = allFilms.slice(0, 8);
+
+  // Short Films row: only render when it adds real value. If every published
+  // film is already a short and the catalogue is small, this row would simply
+  // duplicate "Recently Added", so omit it instead of repeating the catalogue.
+  const allShort = allFilms.filter(
+    (film) => typeof film.runtime_minutes === "number" && film.runtime_minutes < 20,
+  );
+  const allAreShort = allFilms.length > 0 && allShort.length === allFilms.length;
+  const shortFilms =
+    allShort.length < 2 || (allAreShort && allFilms.length <= 12) ? [] : allShort.slice(0, 12);
+
+  // Genre rows only from real published films; omit genres that cover (almost)
+  // the whole catalogue, require at least two titles, avoid duplicate sets and
+  // cap the number of rows for a small catalogue.
+  const seenGenreSets = new Set<string>();
+  const recentSetKey = recent
+    .map((film) => film.id)
+    .sort()
+    .join(",");
+  const genreRows: GenreFilmRow[] = [];
+  for (const genre of genres) {
+    const films = allFilms
+      .filter((film) => film.genre_slugs?.includes(genre.slug))
+      .slice(0, 12);
+    if (films.length < 2) continue;
+    if (allFilms.length >= 4 && films.length >= Math.ceil(allFilms.length * 0.75)) continue;
+    const setKey = films
+      .map((film) => film.id)
+      .sort()
+      .join(",");
+    if (setKey === recentSetKey || seenGenreSets.has(setKey)) continue;
+    seenGenreSets.add(setKey);
+    genreRows.push({ genre, films });
+    if (genreRows.length >= 3) break;
+  }
 
   // Real still artwork for the first hero slides (falls back to the poster).
   const heroCandidates = (featured.length > 0 ? featured : recent).slice(0, 4);
@@ -79,17 +100,13 @@ export async function getHomeData(): Promise<HomeData> {
 
   // Featured filmmakers are real active filmmaker profiles with published work,
   // ordered by published film count (no invented rankings/labels).
-  const [{ data: filmmakerRows }, { data: ownerRows }] = await Promise.all([
-    supabase.from("filmmaker_directory").select("*").order("created_at", { ascending: false }).limit(100),
-    supabase.from("published_films").select("filmmaker_username"),
-  ]);
   const counts = new Map<string, number>();
-  for (const row of (ownerRows ?? []) as Array<{ filmmaker_username: string | null }>) {
+  for (const row of (ownerRowsRes.data ?? []) as Array<{ filmmaker_username: string | null }>) {
     if (!row.filmmaker_username) continue;
     counts.set(row.filmmaker_username, (counts.get(row.filmmaker_username) ?? 0) + 1);
   }
   const featuredFilmmakers: FilmmakerListItem[] = (
-    ((filmmakerRows ?? []) as unknown as FilmmakerDirectoryEntry[]).map((entry) => ({
+    ((filmmakerRowsRes.data ?? []) as unknown as FilmmakerDirectoryEntry[]).map((entry) => ({
       ...entry,
       publishedCount: counts.get(entry.username) ?? 0,
     }))

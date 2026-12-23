@@ -47,7 +47,7 @@ export async function SiteHeader({ unreadCount: providedUnread }: { unreadCount?
                 type="search"
                 name="q"
                 maxLength={80}
-                placeholder="Search films, genres, filmmakers"
+                placeholder="Search films, people, genres"
                 className="h-full w-full rounded-full bg-transparent pl-4 pr-10 text-[13px] text-foreground outline-none placeholder:text-muted focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
               <button

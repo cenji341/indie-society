@@ -52,6 +52,11 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
   const ctx = await getAuthContext();
   const avatar = publicStorageUrl("avatars", filmmaker.avatar_path);
   const siteUrl = getSiteUrl();
+  const sameAs = [
+    filmmaker.website_url,
+    filmmaker.imdb_url,
+    ...Object.values(profile.social_links ?? {}),
+  ].filter((value): value is string => Boolean(value && value.startsWith("https://")));
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Person",
@@ -61,7 +66,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
     url: `${siteUrl}/filmmakers/${filmmaker.username}`,
     ...(avatar ? { image: avatar } : {}),
     ...(filmmaker.public_location ? { homeLocation: { "@type": "Place", name: filmmaker.public_location } } : {}),
-    ...(filmmaker.website_url ? { sameAs: [filmmaker.website_url] } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
   };
 
   const displayNameDiffers =
@@ -132,7 +137,13 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
               </p>
 
               <div className="mt-5">
-                <SocialLinks links={profile.social_links} websiteUrl={filmmaker.website_url || profile.website_url} />
+                <SocialLinks
+                  links={{
+                    ...(profile.social_links ?? {}),
+                    ...(filmmaker.imdb_url ? { imdb: filmmaker.imdb_url } : {}),
+                  }}
+                  websiteUrl={filmmaker.website_url || profile.website_url}
+                />
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-2">

@@ -31,6 +31,20 @@ export const RUNTIME_BUCKET_LABELS: Record<RuntimeBucket, string> = {
 
 export const FILMS_PAGE_SIZE = 12;
 
+const filterText = (maxLength = 80) =>
+  z
+    .string()
+    .optional()
+    .transform((value) => {
+      const cleaned = (value ?? "")
+        .normalize("NFKC")
+        .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, maxLength);
+      return cleaned || undefined;
+    });
+
 export const filmSearchParamsSchema = z.object({
   q: z
     .string()
@@ -40,6 +54,8 @@ export const filmSearchParamsSchema = z.object({
     .string()
     .optional()
     .transform((value) => (value && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) ? value : undefined)),
+  country: filterText(80),
+  language: filterText(80),
   year: z
     .string()
     .optional()
@@ -71,6 +87,8 @@ export function parseFilmSearchParams(raw: RawSearchParams): FilmSearchParams {
   return filmSearchParamsSchema.parse({
     q: firstParam(raw.q),
     genre: firstParam(raw.genre),
+    country: firstParam(raw.country),
+    language: firstParam(raw.language),
     year: firstParam(raw.year),
     runtime: firstParam(raw.runtime),
     sort: firstParam(raw.sort),
@@ -131,6 +149,8 @@ export function buildFilmsHref(
   const params = new URLSearchParams();
   if (merged.q) params.set("q", String(merged.q));
   if (merged.genre) params.set("genre", String(merged.genre));
+  if (merged.country) params.set("country", String(merged.country));
+  if (merged.language) params.set("language", String(merged.language));
   if (merged.year) params.set("year", String(merged.year));
   if (merged.runtime) params.set("runtime", String(merged.runtime));
   if (merged.sort && merged.sort !== "recent") params.set("sort", String(merged.sort));

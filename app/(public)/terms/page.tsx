@@ -90,12 +90,17 @@ export default function TermsPage() {
         </li>
       </ul>
 
-      <h2>6. Reports and enforcement</h2>
+      <h2>6. Reports, copyright and enforcement</h2>
       <p>
-        Members can privately report a published film or filmmaker profile. Reports are reviewed by moderators
-        and do not automatically remove content. We may unpublish content, remove profiles, restrict
+        Members can privately report a published film or filmmaker profile, and anyone can send a report
+        through the <Link href="/feedback">feedback and reporting page</Link> without creating an account —
+        including copyright/takedown concerns, incorrect attribution, unauthorized uploads, misleading
+        creator claims and policy violations. Reports are reviewed by people and do not automatically remove
+        content. We may unpublish disputed content while reviewing a report, remove profiles, restrict
         features or change roles where these terms or the Community Guidelines are breached or where we are
-        required to do so by law.
+        required to do so by law. Moderation and audit history is retained when content is unpublished. We
+        are not a legal arbiter of ownership disputes and may ask reporters and uploaders for further
+        information.
       </p>
 
       <h2>7. Third-party services</h2>
@@ -114,12 +119,14 @@ export default function TermsPage() {
         this section require owner legal review before launch.
       </p>
 
-      <h2>9. Termination</h2>
+      <h2>9. Termination and account deletion</h2>
       <p>
-        You may stop using the platform at any time and request account deletion through the{" "}
-        <Link href="/contact">contact page</Link> (deletion is handled by the operator in Phase 1; automated
-        self-service deletion is not yet available). We may suspend or terminate accounts that breach these
-        terms.
+        You may stop using the platform at any time. Signed-in members can submit an account deletion request
+        directly from <Link href="/dashboard/settings">Account settings</Link>; the request is reviewed by
+        staff, who verify identity before removing the account and associated personal data as described in
+        the <Link href="/privacy">Privacy Policy</Link>. This is a request workflow rather than instant
+        self-service deletion, and moderation, audit and licensing records may be retained where necessary.
+        We may suspend or terminate accounts that breach these terms.
       </p>
 
       <h2>10. Changes</h2>
@@ -131,7 +138,8 @@ export default function TermsPage() {
 
       <h2>11. Contact</h2>
       <p>
-        Questions about these terms can be sent through the <Link href="/contact">contact page</Link>.
+        Questions about these terms can be sent through the <Link href="/contact">contact page</Link> or the{" "}
+        <Link href="/feedback">feedback and reporting page</Link>.
       </p>
     </LegalPage>
   );

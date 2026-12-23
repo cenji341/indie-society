@@ -12,6 +12,8 @@ import type { FilmSort, RuntimeBucket } from "@/lib/validation/queries";
 export interface FilmListParams {
   q?: string;
   genre?: string;
+  country?: string;
+  language?: string;
   year?: number;
   runtime?: RuntimeBucket;
   sort?: FilmSort;
@@ -36,12 +38,13 @@ export async function listPublishedFilms(params: FilmListParams): Promise<FilmLi
   let query = supabase.from("published_films").select("*", { count: "exact" });
 
   if (params.q) {
-    const term = params.q;
-    query = query.or(
-      `title.ilike.%${term}%,filmmaker_name.ilike.%${term}%,filmmaker_username.ilike.%${term}%`,
-    );
+    // search_text (published_films view) contains title, tagline, synopsis,
+    // creator/filmmaker names, credits/cast, country, language and studio.
+    query = query.ilike("search_text", `%${params.q}%`);
   }
   if (params.genre) query = query.contains("genre_slugs", [params.genre]);
+  if (params.country) query = query.eq("country", params.country);
+  if (params.language) query = query.eq("language", params.language);
   if (params.year) query = query.eq("release_year", params.year);
   if (params.runtime === "short") query = query.lt("runtime_minutes", 20);
   if (params.runtime === "mid") query = query.gte("runtime_minutes", 20).lt("runtime_minutes", 60);
@@ -91,6 +94,38 @@ export async function listPublishedYears(): Promise<number[]> {
     if (typeof row.release_year === "number") years.add(row.release_year);
   }
   return [...years].sort((a, b) => b - a);
+}
+
+export async function listPublishedCountries(): Promise<string[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("published_films")
+    .select("country")
+    .not("country", "is", null)
+    .order("country", { ascending: true })
+    .limit(1000);
+  const values = new Set<string>();
+  for (const row of (data ?? []) as Array<{ country: string | null }>) {
+    const value = row.country?.trim();
+    if (value) values.add(value);
+  }
+  return [...values].sort((a, b) => a.localeCompare(b));
+}
+
+export async function listPublishedLanguages(): Promise<string[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("published_films")
+    .select("language")
+    .not("language", "is", null)
+    .order("language", { ascending: true })
+    .limit(1000);
+  const values = new Set<string>();
+  for (const row of (data ?? []) as Array<{ language: string | null }>) {
+    const value = row.language?.trim();
+    if (value) values.add(value);
+  }
+  return [...values].sort((a, b) => a.localeCompare(b));
 }
 
 export async function listGenres(): Promise<Genre[]> {

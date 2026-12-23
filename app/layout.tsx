@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
+import { SiteAnalytics } from "@/components/analytics/analytics";
 import { getSiteUrl } from "@/lib/supabase/env";
 
 const inter = Inter({
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
+        <SiteAnalytics />
       </body>
     </html>
   );

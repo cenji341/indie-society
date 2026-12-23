@@ -16,8 +16,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Alert, EmptyState } from "@/components/ui/misc";
 import { ModerationBadge, PublicationBadge } from "@/components/films/status-badge";
+import { FilmRow } from "@/components/films/film-row";
 import { requireUser } from "@/lib/auth/session";
 import { getDashboardOverview } from "@/lib/queries/dashboard";
+import { listContinueWatching } from "@/lib/queries/engagement";
 import { canSubmitFilms, isStaff } from "@/lib/permissions/roles";
 import { formatDate, pluralize } from "@/lib/utils/format";
 import { firstParam } from "@/lib/validation/queries";
@@ -32,7 +34,14 @@ export default async function DashboardPage({
   const { profile, user } = await requireUser("/dashboard");
   const params = await searchParams;
   const error = firstParam(params.error);
-  const overview = await getDashboardOverview(user.id, profile);
+  const [overview, continueWatching] = await Promise.all([
+    getDashboardOverview(user.id, profile),
+    listContinueWatching(user.id, 8),
+  ]);
+  const continueFilms = continueWatching.map((item) => item.film);
+  const continueProgress = Object.fromEntries(
+    continueWatching.map((item) => [item.film.id, item.percent]),
+  ) as Record<string, number>;
   const canSubmit = canSubmitFilms(profile.role);
   const firstName = profile.display_name.split(/\s+/)[0] ?? profile.display_name;
 
@@ -107,6 +116,23 @@ export default async function DashboardPage({
               </Link>
             </Button>
           </div>
+        </section>
+      ) : null}
+
+      {continueFilms.length > 0 ? (
+        <section aria-labelledby="dashboard-continue-heading">
+          <h2 id="dashboard-continue-heading" className="sr-only">
+            Continue watching
+          </h2>
+          <FilmRow
+            id="dashboard-continue-watching"
+            eyebrow="Saved viewing progress"
+            title="Continue Watching"
+            films={continueFilms}
+            progressByFilmId={continueProgress}
+            viewAllHref="/films"
+            viewAllLabel="Browse films"
+          />
         </section>
       ) : null}
 

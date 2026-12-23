@@ -10,10 +10,13 @@ export function FilmCard({
   film,
   priority = false,
   className,
+  progressPercent,
 }: {
   film: PublishedFilm;
   priority?: boolean;
   className?: string;
+  /** 0-100 watched percentage for continue-watching rows. */
+  progressPercent?: number;
 }) {
   const poster = publicStorageUrl("film-posters", film.poster_public_path);
 
@@ -28,6 +31,21 @@ export function FilmCard({
             priority={priority}
             sizes="(min-width: 1280px) 190px, (min-width: 1024px) 170px, (min-width: 640px) 150px, 42vw"
           />
+          {typeof progressPercent === "number" && progressPercent > 0 ? (
+            <span
+              className="absolute inset-x-0 bottom-0 h-1.5 overflow-hidden bg-black/70"
+              role="progressbar"
+              aria-label={`${film.title} watched progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.min(100, Math.max(0, Math.round(progressPercent)))}
+            >
+              <span
+                className="block h-full bg-accent"
+                style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
+              />
+            </span>
+          ) : null}
           {film.is_featured ? (
             <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-xs border border-accent/40 bg-background/90 px-1.5 py-0.5 text-[8.5px] font-medium uppercase leading-3 tracking-[0.1em] text-accent-hover backdrop-blur-sm">
               <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />

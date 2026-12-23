@@ -1,5 +1,6 @@
 import type { ModerationStatus, PublicationStatus } from "@/lib/permissions/status";
 import type { Role } from "@/lib/permissions/roles";
+import type { FeedbackCategory, FeedbackStatus } from "@/lib/validation/engagement";
 
 export type { ModerationStatus, PublicationStatus, Role };
 
@@ -45,6 +46,7 @@ export interface FilmmakerProfile {
   biography: string;
   public_location: string | null;
   website_url: string | null;
+  imdb_url?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -89,6 +91,46 @@ export interface PublishedFilm {
   filmmaker_role: Role | null;
   primary_genre_name: string | null;
   primary_genre_slug: string | null;
+  credit_names?: string[];
+  search_text?: string;
+}
+
+export interface PlaybackProgress {
+  user_id: string;
+  film_id: string;
+  position_seconds: number;
+  duration_seconds: number;
+  completed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FeedbackSubmissionRow {
+  id: string;
+  user_id: string | null;
+  category: FeedbackCategory;
+  subject: string;
+  message: string;
+  reply_email: string | null;
+  page_path: string | null;
+  film_id: string | null;
+  status: FeedbackStatus;
+  resolution_notes: string | null;
+  handled_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AccountDeletionRequestRow {
+  id: string;
+  user_id: string;
+  reason: string | null;
+  status: "pending" | "completed" | "declined";
+  resolution_notes: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface CuratedFilmMetadata {

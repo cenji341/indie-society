@@ -12,7 +12,20 @@ export default function AppError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Application error:", error);
+    try {
+      void fetch("/api/client-errors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: error.message || "Application error",
+          digest: error.digest,
+          path: window.location.pathname,
+        }),
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {
+      // Error reporting is best-effort only.
+    }
   }, [error]);
 
   return (

@@ -26,7 +26,7 @@ export default async function FilmmakerDashboardPage({
   const supabase = await createClient();
   const { data } = await supabase
     .from("filmmaker_profiles")
-    .select("user_id, professional_name, biography, public_location, website_url, created_at, updated_at")
+    .select("user_id, professional_name, biography, public_location, website_url, imdb_url, created_at, updated_at")
     .eq("user_id", user.id)
     .maybeSingle();
   const filmmaker = data as unknown as FilmmakerProfile | null;
@@ -97,6 +97,7 @@ export default async function FilmmakerDashboardPage({
                 biography: filmmaker?.biography ?? "",
                 publicLocation: filmmaker?.public_location ?? profile.location ?? "",
                 websiteUrl: filmmaker?.website_url ?? profile.website_url ?? "",
+                imdbUrl: filmmaker?.imdb_url ?? "",
               }}
               displayName={profile.display_name}
               websiteUrl={profile.website_url ?? ""}

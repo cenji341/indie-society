@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 export default function GlobalError({
   error,
   reset,
@@ -7,7 +9,23 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  console.error("Global error:", error);
+  useEffect(() => {
+    try {
+      void fetch("/api/client-errors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: error.message || "Global application error",
+          digest: error.digest,
+          path: window.location.pathname,
+        }),
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {
+      // Error reporting is best-effort only.
+    }
+  }, [error]);
+
   return (
     <html lang="en">
       <body

@@ -13,6 +13,7 @@ import {
   updateProfileAction,
   type SettingsFormState,
 } from "@/lib/actions/community";
+import { verifyUploadedImageAction } from "@/lib/actions/uploads";
 import { requestPasswordResetAction } from "@/lib/actions/auth";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -239,6 +240,13 @@ export function AvatarUploadForm({
         if (uploadError) {
           URL.revokeObjectURL(objectUrl);
           setError("We couldn't upload that image right now. Please try again.");
+          return;
+        }
+
+        const verified = await verifyUploadedImageAction("avatars", path);
+        if (!verified.ok) {
+          URL.revokeObjectURL(objectUrl);
+          setError(verified.error ?? "That file is not a valid image.");
           return;
         }
 

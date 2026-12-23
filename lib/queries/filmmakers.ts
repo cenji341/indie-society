@@ -12,6 +12,7 @@ export interface FilmmakerDirectoryEntry {
   biography: string;
   public_location: string | null;
   website_url: string | null;
+  imdb_url?: string | null;
   created_at: string;
 }
 

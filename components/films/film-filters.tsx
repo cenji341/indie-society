@@ -25,18 +25,26 @@ export function FilmFilters({
   params,
   genres,
   years,
+  countries = [],
+  languages = [],
 }: {
   params: FilmSearchParams;
   genres: Genre[];
   years: number[];
+  countries?: string[];
+  languages?: string[];
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const activeGenre = genres.find((genre) => genre.slug === params.genre);
-  const hasFilters = Boolean(params.q || params.genre || params.year || params.runtime);
+  const hasFilters = Boolean(
+    params.q || params.genre || params.country || params.language || params.year || params.runtime,
+  );
 
   const chips: Array<{ key: string; label: string; href: string }> = [];
   if (params.q) chips.push({ key: "q", label: `“${params.q}”`, href: buildFilmsHref(params, { q: undefined, page: undefined }) });
   if (activeGenre) chips.push({ key: "genre", label: activeGenre.name, href: buildFilmsHref(params, { genre: undefined, page: undefined }) });
+  if (params.country) chips.push({ key: "country", label: params.country, href: buildFilmsHref(params, { country: undefined, page: undefined }) });
+  if (params.language) chips.push({ key: "language", label: params.language, href: buildFilmsHref(params, { language: undefined, page: undefined }) });
   if (params.year) chips.push({ key: "year", label: String(params.year), href: buildFilmsHref(params, { year: undefined, page: undefined }) });
   if (params.runtime) chips.push({ key: "runtime", label: RUNTIME_BUCKET_LABELS[params.runtime], href: buildFilmsHref(params, { runtime: undefined, page: undefined }) });
 
@@ -85,8 +93,8 @@ export function FilmFilters({
             type="search"
             name="q"
             defaultValue={params.q}
-            placeholder="Search titles or filmmakers"
-            aria-label="Search by title or filmmaker"
+            placeholder="Search titles, people, genres…"
+            aria-label="Search films by title, director, cast, synopsis, country or language"
             className="h-9 pl-8 text-[13px]"
             maxLength={80}
           />
@@ -106,6 +114,40 @@ export function FilmFilters({
             </option>
           ))}
         </NativeSelect>
+
+        {countries.length > 0 ? (
+          <NativeSelect
+            name="country"
+            defaultValue={params.country ?? ""}
+            aria-label="Country"
+            onChange={submitOnChange}
+            className="h-9 w-auto min-w-[124px] text-[13px]"
+          >
+            <option value="">Any country</option>
+            {countries.map((country) => (
+              <option key={country} value={country}>
+                {country}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : null}
+
+        {languages.length > 0 ? (
+          <NativeSelect
+            name="language"
+            defaultValue={params.language ?? ""}
+            aria-label="Language"
+            onChange={submitOnChange}
+            className="h-9 w-auto min-w-[124px] text-[13px]"
+          >
+            <option value="">Any language</option>
+            {languages.map((language) => (
+              <option key={language} value={language}>
+                {language}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : null}
 
         <NativeSelect
           name="year"

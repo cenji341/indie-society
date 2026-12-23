@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { optionalHttpsUrlSchema, socialLinksSchema } from "./urls";
+import { isHttpsUrl, optionalHttpsUrlSchema, socialLinksSchema } from "./urls";
 
 export const RESERVED_USERNAMES = new Set([
   "admin",
@@ -64,6 +64,17 @@ export const avatarUpdateSchema = z.object({
 });
 export type AvatarUpdateInput = z.infer<typeof avatarUpdateSchema>;
 
+export function isImdbUrl(value: string): boolean {
+  if (!isHttpsUrl(value)) return false;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+    return host === "imdb.com" || host.endsWith(".imdb.com");
+  } catch {
+    return false;
+  }
+}
+
 export const filmmakerProfileSchema = z.object({
   professionalName: z
     .string()
@@ -77,5 +88,12 @@ export const filmmakerProfileSchema = z.object({
     .max(1500, "Biography must be 1500 characters or fewer"),
   publicLocation: locationSchema,
   websiteUrl: optionalHttpsUrlSchema(),
+  imdbUrl: z
+    .string()
+    .trim()
+    .max(2048, "URL is too long")
+    .refine((value) => value === "" || isImdbUrl(value), "Enter a valid https://www.imdb.com/ profile link")
+    .optional()
+    .default(""),
 });
 export type FilmmakerProfileInput = z.infer<typeof filmmakerProfileSchema>;

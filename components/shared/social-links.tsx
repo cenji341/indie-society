@@ -4,6 +4,7 @@ const LABELS: Record<string, string> = {
   letterboxd: "Letterboxd",
   youtube: "YouTube",
   vimeo: "Vimeo",
+  imdb: "IMDb",
 };
 
 export function SocialLinks({

@@ -27,6 +27,8 @@ import {
   submitRevisionAction,
   type DraftPayload,
 } from "@/lib/actions/films";
+import { verifyUploadedImageAction } from "@/lib/actions/uploads";
+import { trackClientEvent } from "@/lib/analytics/client";
 import {
   basicInfoSchema,
   creditsSchema,
@@ -383,6 +385,10 @@ export function SubmissionWizard({
   const busy = saving || submitting || uploadingPoster || uploadingStill;
 
   useEffect(() => {
+    if (mode === "new") trackClientEvent({ type: "submission_start", path: "/submit" });
+  }, [mode]);
+
+  useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
       if (dirty && !savedAt) {
         event.preventDefault();
@@ -550,6 +556,11 @@ export function SubmissionWizard({
         setErrors(["The poster upload failed. Check your connection and try again."]);
         return;
       }
+      const verified = await verifyUploadedImageAction("submission-media", path);
+      if (!verified.ok) {
+        setErrors([verified.error ?? "That file is not a valid JPEG, PNG or WebP image."]);
+        return;
+      }
       const objectUrl = URL.createObjectURL(file);
       filesToRevoke.current.push(objectUrl);
       update((prev) => ({ ...prev, media: { ...prev.media, posterPath: path } }));
@@ -606,6 +617,11 @@ export function SubmissionWizard({
         .upload(path, file, { contentType: file.type, upsert: false });
       if (error) {
         setErrors(["The still upload failed. Check your connection and try again."]);
+        return;
+      }
+      const verified = await verifyUploadedImageAction("submission-media", path);
+      if (!verified.ok) {
+        setErrors([verified.error ?? "That file is not a valid JPEG, PNG or WebP image."]);
         return;
       }
       const objectUrl = URL.createObjectURL(file);
@@ -692,6 +708,7 @@ export function SubmissionWizard({
           setGlobalError(result.message ?? "We couldn't submit your proposed changes right now. Please try again.");
           return;
         }
+        trackClientEvent({ type: "submission_complete", path: "/dashboard/films" });
         router.push(`/dashboard/films/${filmId}?revision_submitted=1`);
         return;
       }
@@ -706,6 +723,7 @@ export function SubmissionWizard({
         setGlobalError(result.message ?? "We couldn't submit your film right now. Please try again.");
         return;
       }
+      trackClientEvent({ type: "submission_complete", path: "/submit" });
       router.push(`/dashboard/films/${savedId}?submitted=1`);
     } catch {
       setGlobalError("We couldn't submit your film right now. Check your connection and try again.");

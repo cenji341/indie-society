@@ -24,46 +24,45 @@ export default function ContactPage() {
         <p>
           The operator can be reached by email at{" "}
           <a href={`mailto:${contactEmail}`}>{contactEmail}</a>. This address is configured for this
-          deployment.
+          deployment. You can also use the <Link href="/feedback">feedback and reporting page</Link> at any
+          time.
         </p>
       ) : (
-        <Alert tone="warning">
-          <strong className="font-medium">Operator contact details are not published yet.</strong> No contact
-          email has been configured for this deployment. The site owner must configure{" "}
-          <code>NEXT_PUBLIC_CONTACT_EMAIL</code> (and confirm the operator&apos;s legal details) before public
-          launch.
-        </Alert>
+        <>
+          <p>
+            The monitored contact channel is the <Link href="/feedback">feedback and reporting page</Link>,
+            which works without an account and reaches staff privately. A public operator email address has
+            not been published yet; the site owner must still confirm the operator&apos;s legal details.
+          </p>
+        </>
       )}
 
       <h2>Reporting a film or profile</h2>
       <p>
         If you are signed in, the fastest way to flag a published film or a filmmaker profile is the{" "}
-        <strong>Report</strong> button on that page. Reports go privately to the moderation queue and are
-        reviewed by a person. You can track only your own reports; they are never shown publicly.
+        <strong>Report</strong> button on that page. Anyone (signed in or not) can use the{" "}
+        <Link href="/feedback">feedback and reporting page</Link>. Reports go privately to the staff queue and
+        are reviewed by a person. You can track only your own signed-in reports; they are never shown
+        publicly.
       </p>
 
       <h2>Account deletion requests</h2>
       <p>
-        Automated self-service account deletion is not available in Phase 1. To request deletion of your
-        account and associated content, contact the operator using the details above and include:
-      </p>
-      <ul>
-        <li>the email address associated with your account and your username;</li>
-        <li>a clear statement that you are requesting account deletion.</li>
-      </ul>
-      <p>
-        Once your identity is confirmed, the operator will remove your account and profile, drafts, submitted
-        records that are not needed for moderation integrity, uploads, watchlist and notifications, and will
-        confirm when the request has been completed. Audit and moderation records may be retained where
-        necessary to protect the community or meet legal obligations, as described in the{" "}
-        <Link href="/privacy">Privacy Policy</Link>.
+        Signed-in members can request account deletion directly from{" "}
+        <Link href="/dashboard/settings">Account settings</Link>. You can also use the{" "}
+        <Link href="/feedback">feedback page</Link>. Staff verify your identity before removing your account
+        and associated data. Published films are unpublished first so attribution and moderation history are
+        not silently destroyed; audit and moderation records may be retained where necessary, as described in
+        the <Link href="/privacy">Privacy Policy</Link>.
       </p>
 
       <h2>Copyright concerns</h2>
       <p>
-        If you believe content on Indie Society infringes your rights, report the film or filmmaker profile
-        and include the film or profile link, the material you own, and a description of the issue. Reports
-        are reviewed before any action is taken — submitting a report does not automatically remove content.
+        If you believe content on Indie Society infringes your rights, use the{" "}
+        <Link href="/feedback?category=copyright">copyright reporting topic</Link> and include the film or
+        profile link, the material you own, and a description of the issue. Reports are reviewed before any
+        action is taken — submitting a report does not automatically remove content, though staff may
+        unpublish disputed material while it is reviewed.
       </p>
 
       <h2>Submissions and moderation</h2>
@@ -84,7 +83,8 @@ export default function ContactPage() {
       <Alert tone="warning" className="mt-8">
         <strong className="font-medium">Note for the site owner:</strong> Indie Society does not invent a
         company address, legal entity or contact email. Add the real operator details (legal name, address,
-        contact email) and have these drafts reviewed by a qualified legal professional before public launch.
+        contact email) and have these drafts reviewed by a qualified legal professional before commercial
+        launch.
       </Alert>
     </LegalPage>
   );

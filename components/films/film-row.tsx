@@ -21,6 +21,7 @@ export function FilmRow({
   viewAllLabel = "See all",
   priorityCount = 0,
   className,
+  progressByFilmId,
 }: {
   id: string;
   title: string;
@@ -31,6 +32,7 @@ export function FilmRow({
   viewAllLabel?: string;
   priorityCount?: number;
   className?: string;
+  progressByFilmId?: Record<string, number>;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -126,7 +128,12 @@ export function FilmRow({
             data-row-card
             className="w-[136px] shrink-0 snap-start sm:w-[148px] lg:w-[160px] xl:w-[172px]"
           >
-            <FilmCard film={film} priority={index < priorityCount} className="h-full" />
+            <FilmCard
+              film={film}
+              priority={index < priorityCount}
+              className="h-full"
+              progressPercent={progressByFilmId?.[film.id]}
+            />
           </div>
         ))}
       </div>

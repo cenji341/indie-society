@@ -5,7 +5,7 @@ import { LegalPage } from "@/components/shared/legal-page";
 export const metadata: Metadata = {
   title: "Privacy policy",
   description:
-    "How Indie Society collects, uses, stores and protects personal data in Phase 1. Draft for legal review.",
+    "How Indie Society collects, uses, stores and protects personal data in its public beta. Draft for legal review.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -18,9 +18,11 @@ export default function PrivacyPage() {
     >
       <h2>1. Who is responsible for your data</h2>
       <p>
-        Indie Society is an independent film platform currently in its Phase 1 launch stage. The legal entity,
+        Indie Society is an independent film platform currently operating as a public beta. The legal entity,
         registered address and formal privacy contact that will act as data controller have not yet been
-        finalised by the site owner and must be inserted here before public launch (owner review required).
+        finalised by the site owner and must be inserted here before commercial launch (owner/legal review
+        required). Until then, privacy requests can be sent through the{" "}
+        <Link href="/feedback">feedback and reporting page</Link>.
       </p>
 
       <h2>2. Data we collect</h2>
@@ -48,13 +50,45 @@ export default function PrivacyPage() {
       <h3>Community data</h3>
       <ul>
         <li>Watchlist entries, notifications and their read status.</li>
-        <li>Reports you submit (reason, details, target and timestamp). Reports are visible to you and moderators, never publicly.</li>
-        <li>If the ratings foundation is enabled in a future phase, ratings you submit. No ratings feature is exposed in Phase 1.</li>
+        <li>
+          Viewing progress for signed-in members on direct HTML5 video streams: film identifier, last
+          position, duration, completion flag and timestamps. Progress is saved in visits of roughly 10–15
+          seconds while playing, on pause and when leaving the page. It is used only to resume films and
+          show your Continue Watching row. Anonymous visitors&apos; progress is not stored on our servers.
+        </li>
+        <li>
+          Reports you submit while signed in (reason, details, target and timestamp). Reports are visible to
+          you and staff, never publicly.
+        </li>
+        <li>
+          Feedback or takedown reports submitted through the public form: topic, subject, message, any page
+          or film you reference, optional reply email (only if you provide one), your account id if signed
+          in, and a one-way salted hash derived from your IP address used solely to throttle spam for one
+          hour. The raw IP address is not stored with the message. Messages are visible to staff only.
+        </li>
+        <li>
+          Account deletion requests: your account id, optional reason, request status and staff resolution
+          notes. Visible to you and staff only.
+        </li>
+        <li>If the ratings foundation is enabled in a future phase, ratings you submit. No ratings feature is exposed in the public beta.</li>
       </ul>
-      <h3>Technical data</h3>
+      <h3>Technical data and aggregate analytics</h3>
       <ul>
         <li>Our infrastructure providers process standard request logs (such as IP address, browser type, timestamps and requested URLs) to deliver and secure the service.</li>
-        <li>Phase 1 does not configure advertising trackers or third-party analytics. If analytics are added later, this policy will be updated first.</li>
+        <li>
+          Indie Society records first-party, cookieless aggregate product events (page views, film page
+          views, playback starts/errors/completions, search length and result count, submission starts and
+          completions). Events store an event name, optional public film id, site-relative page path and
+          small numeric/technical metadata. They do not store IP addresses, account identifiers, raw search
+          text, advertising identifiers or cookies, and private areas (dashboard, submission wizard, admin,
+          authentication) are excluded. Third-party video providers are only contacted when you choose to
+          play an embedded film or trailer.
+        </li>
+        <li>
+          Application errors are logged in redacted structured form (error message, route, request path
+          without query string, timestamp) so staff can diagnose failures. Passwords, tokens, cookies, email
+          addresses and private notes are never logged.
+        </li>
       </ul>
 
       <h2>3. Why we use it</h2>
@@ -62,7 +96,8 @@ export default function PrivacyPage() {
         <li>To create and secure your account, verify your email and let you reset your password.</li>
         <li>To display your public profile, filmmaker page and published films.</li>
         <li>To run the submission and moderation workflow, including feedback, notifications and audit records.</li>
-        <li>To provide your watchlist and handle reports about content.</li>
+        <li>To provide your watchlist, viewing progress and Continue Watching row, and handle feedback and reports about content.</li>
+        <li>To measure aggregate product usage and reliability without tracking individuals.</li>
         <li>To protect the platform against abuse, fraud and security threats.</li>
       </ul>
       <p>
@@ -75,14 +110,15 @@ export default function PrivacyPage() {
       <h2>4. Where your data is stored and who processes it</h2>
       <ul>
         <li><strong>Supabase</strong> provides authentication, the PostgreSQL database, file storage and APIs. Data is hosted in the Supabase project region (currently US West / Oregon).</li>
-        <li><strong>Vercel</strong> is the intended application hosting provider when deployed; server logs and request metadata are processed there.</li>
+        <li><strong>Vercel</strong> provides application hosting and processes server logs and request metadata there.</li>
         <li>
           <strong>YouTube and Vimeo</strong> receive requests when you play an embedded film or trailer on
           Indie Society (embedded players load only after you choose to play). If a filmmaker supplies a direct
           MP4/WebM/OGV file link, your browser requests the video from that file&apos;s host, and an explicit
           link lets you open the provider&apos;s own page. Those providers&apos; own privacy policies apply.
         </li>
-        <li>No transactional email provider is currently configured for submission notifications; those notifications are stored in-app only. If an email provider is added, this policy will be updated.</li>
+        <li>Submission notifications are stored in-app; a transactional email provider (Resend) is used for notification emails only when the operator configures it. Supabase Auth sends verification and password-reset emails through the configured SMTP provider.</li>
+        <li>Wikimedia Commons, YouTube and Vimeo host or embed the films themselves; request metadata is processed by those hosts when you load or play a film from them.</li>
       </ul>
       <p>
         Depending on where you live, these providers may process data outside your country. Appropriate
@@ -93,10 +129,16 @@ export default function PrivacyPage() {
       <h2>5. How long we keep data</h2>
       <p>
         Account, profile and submission data are kept while your account exists. Published films remain until
-        unpublished or removed. Moderation and audit records may be retained after content is removed to
-        protect the community and demonstrate fair process. Uploaded objects removed through the app are
-        deleted from active storage; backup copies expire on the provider&apos;s backup cycle. Specific
-        retention periods must be finalised before launch (owner review required).
+        unpublished or removed. Viewing progress can be cleared by finishing the film or asking staff to
+        remove it; it is deleted when your account or the film is deleted. Feedback, reports and account
+        deletion requests are kept while staff review them and for a reasonable period afterwards to
+        document decisions and prevent abuse. Aggregate analytics events contain no account identifiers and
+        are kept for operational reporting (target: no longer than 13 months; old rows may be cleared in
+        bulk). Moderation and audit records may be retained after content is removed to protect the
+        community and demonstrate fair process. Uploaded objects removed through the app are deleted from
+        active storage; backup copies expire on the provider&apos;s backup cycle. Automated backups are not
+        currently guaranteed — see the operator notes. Specific retention periods must be finalised before
+        commercial launch (owner/legal review required).
       </p>
 
       <h2>6. Your choices and rights</h2>
@@ -104,11 +146,17 @@ export default function PrivacyPage() {
         <li>You can view and update your profile, filmmaker profile, submissions, watchlist and notifications from your dashboard.</li>
         <li>You can request a copy of your personal data or ask for corrections by contacting the operator through the <Link href="/contact">contact page</Link>.</li>
         <li>
-          <strong>Account deletion:</strong> Phase 1 does not offer automated self-service deletion. To request
-          deletion of your account and associated content, contact the operator via the{" "}
-          <Link href="/contact">contact page</Link>. Once your identity is confirmed, the operator will arrange
-          deletion of your account, profile, drafts, uploads, watchlist and notifications, while retaining
-          records that are necessary for moderation integrity or legal obligations.
+          <strong>Account deletion:</strong> Signed-in members can submit a deletion request from{" "}
+          <Link href="/dashboard/settings">Account settings</Link>. Staff verify your identity first, then
+          remove your account, profile, drafts, unused uploads, watchlist, viewing progress and
+          notifications. Published films are unpublished before account removal so attribution and
+          moderation history are not silently destroyed; moderation, audit and licensing records may be
+          retained where necessary for community protection or legal obligations. This is a recorded request
+          workflow, not instant automated deletion.
+        </li>
+        <li>
+          <strong>Feedback and reports:</strong> You can contact staff without an account through the{" "}
+          <Link href="/feedback">feedback and reporting page</Link>. Providing a reply email is optional.
         </li>
         <li>You may have additional rights under local law (for example access, rectification, erasure, restriction, portability or objection). Indie Society does not claim certification under any particular privacy framework.</li>
       </ul>
@@ -116,9 +164,11 @@ export default function PrivacyPage() {
       <h2>7. Security</h2>
       <p>
         Access to application tables is controlled with Row Level Security, privileged actions run through
-        server-side checks and database functions, private uploads require authorised access, and service
-        credentials are never shipped to the browser. No system is perfectly secure; if you believe you have
-        found a vulnerability, please report it privately through the <Link href="/contact">contact page</Link>.
+        server-side checks and database functions, private uploads require authorised access, uploaded
+        images are verified server-side by file signature, and service credentials are never shipped to the
+        browser. No system is perfectly secure; if you believe you have found a vulnerability, please report
+        it privately through the <Link href="/feedback?category=security">feedback page</Link> and avoid
+        testing against other people&apos;s data.
       </p>
 
       <h2>8. Children</h2>
@@ -136,9 +186,9 @@ export default function PrivacyPage() {
 
       <h2>10. Contact</h2>
       <p>
-        Privacy questions and requests can be sent through the <Link href="/contact">contact page</Link>. The
-        responsible legal entity and formal contact details will be published here once confirmed by the site
-        owner.
+        Privacy questions and requests can be sent through the <Link href="/feedback">feedback and reporting
+        page</Link> or the <Link href="/contact">contact page</Link>. The responsible legal entity and formal
+        contact details will be published here once confirmed by the site owner.
       </p>
     </LegalPage>
   );

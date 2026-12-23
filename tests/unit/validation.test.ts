@@ -510,6 +510,8 @@ describe("query parameter parsing", () => {
     expect(parseFilmSearchParams({})).toEqual({
       q: "",
       genre: undefined,
+      country: undefined,
+      language: undefined,
       year: undefined,
       runtime: undefined,
       sort: "recent",

@@ -8,8 +8,10 @@ import {
   ChangePasswordForm,
   ProfileSettingsForm,
 } from "@/components/dashboard/settings-forms";
+import { AccountDeletionRequestForm } from "@/components/moderation/engagement-controls";
 import { requireUser } from "@/lib/auth/session";
 import { signOutAction } from "@/lib/actions/auth";
+import { getUserDeletionRequest } from "@/lib/queries/engagement";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate } from "@/lib/utils/format";
@@ -20,6 +22,7 @@ export default async function SettingsPage() {
   const { profile, user } = await requireUser("/dashboard/settings");
   const avatarUrl = publicStorageUrl("avatars", profile.avatar_path);
   const email = user.email ?? "";
+  const deletionRequest = await getUserDeletionRequest(user.id);
 
   return (
     <div className="space-y-7">
@@ -111,18 +114,19 @@ export default async function SettingsPage() {
 
       <Card className="p-5 sm:p-6">
         <h2 className="font-display text-xl text-foreground">Account deletion</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-secondary">
-          Automated self-service account deletion is not available in Phase 1. To request deletion of your
-          account and associated content, contact the site operator through the{" "}
-          <Link href="/contact" className="text-foreground underline underline-offset-2">
-            contact page
-          </Link>
-          . The operator will confirm your identity and let you know when the request is complete. Some
-          moderation and audit records may be retained as described in the{" "}
+        <div className="mt-3">
+          <AccountDeletionRequestForm existingRequest={deletionRequest} />
+        </div>
+        <p className="mt-4 text-xs leading-relaxed text-muted">
+          See the{" "}
           <Link href="/privacy" className="text-foreground underline underline-offset-2">
             Privacy Policy
-          </Link>
-          .
+          </Link>{" "}
+          and{" "}
+          <Link href="/contact" className="text-foreground underline underline-offset-2">
+            contact page
+          </Link>{" "}
+          for data retention details.
         </p>
       </Card>
     </div>

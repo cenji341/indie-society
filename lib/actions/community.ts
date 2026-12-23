@@ -302,6 +302,7 @@ export async function saveFilmmakerProfileAction(
     biography: formData.get("biography"),
     publicLocation: formData.get("publicLocation") ?? "",
     websiteUrl: formData.get("websiteUrl") ?? "",
+    imdbUrl: formData.get("imdbUrl") ?? "",
   });
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
 
@@ -311,6 +312,7 @@ export async function saveFilmmakerProfileAction(
     biography: parsed.data.biography,
     public_location: emptyToNull(parsed.data.publicLocation),
     website_url: emptyToNull(parsed.data.websiteUrl),
+    imdb_url: emptyToNull(parsed.data.imdbUrl),
   };
 
   // Insert and update are separate so column-level UPDATE privileges stay narrow

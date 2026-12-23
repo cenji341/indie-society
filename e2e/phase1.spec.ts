@@ -81,6 +81,7 @@ test.beforeAll(async () => {
   admin = createAdminClient();
   // Start from a clean slate if an earlier interrupted run left test accounts.
   await cleanupOrphanTestUsers(admin);
+  await admin.from("feedback_submissions").delete().like("subject", "E2E feedback %");
   memberE = await createTestUser(admin, "membere", "member");
   moderatorUser = await createTestUser(admin, "e2emod", "moderator");
   adminUser = await createTestUser(admin, "e2eadmin", "admin");
@@ -96,6 +97,8 @@ test.afterAll(async () => {
   }
   if (admin) {
     await admin.from("site_settings").update({ value: {} }).eq("key", "featured_filmmaker");
+    await admin.from("feedback_submissions").delete().like("subject", `E2E feedback ${STAMP}%`);
+    if (filmSlug) await admin.from("platform_events").delete().like("path", `/films/${filmSlug}%`);
     if (createdUserIds.length > 0) await cleanupTestUsers(admin, [...new Set(createdUserIds)]).catch(() => undefined);
     await cleanupOrphanTestUsers(admin).catch(() => undefined);
   }
@@ -114,8 +117,11 @@ test("Public catalogue — film-first homepage, published curated films and hone
   await expect(page.getByRole("link", { name: /Watch film/i }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /More info/i }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recently Added" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Short Films" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Animation films" })).toBeVisible();
+  // With a small all-short catalogue, duplicate "Short Films" and dominant
+  // "Animation films" rows are intentionally omitted; distinct genre rows stay.
+  await expect(page.getByRole("heading", { name: "Short Films" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Animation films" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Drama films" })).toBeVisible();
   // Removed out-of-place sidebar widget; no invented rankings or ratings.
   await expect(page.getByText("New on Indie Society")).toHaveCount(0);
   await expect(page.getByText(/Trending|Top 10/)).toHaveCount(0);
@@ -776,7 +782,9 @@ test("Workflow E — discovery, filmmaker profile, watchlist and reporting", asy
 
   // Search + genre filter on /films.
   await publicPage.goto("/films");
-  await publicPage.getByLabel("Search by title or filmmaker").fill(FILM_TITLE);
+  await publicPage
+    .getByLabel("Search films by title, director, cast, synopsis, country or language")
+    .fill(FILM_TITLE);
   await publicPage.getByRole("button", { name: "Apply filters" }).click();
   await publicPage.waitForURL(/\/films\?q=/);
   await expect(publicPage.getByRole("link", { name: new RegExp(FILM_TITLE) }).first()).toBeVisible();
@@ -913,7 +921,8 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   ).toBeVisible();
   await expect(publicPage.getByRole("heading", { name: "Featured Films" })).toBeVisible();
   await expect(publicPage.getByRole("heading", { name: "Recently Added" })).toBeVisible();
-  await expect(publicPage.getByRole("heading", { name: "Short Films" })).toBeVisible();
+  // All published films are short in the small test catalogue, so the duplicate Short Films row is omitted.
+  await expect(publicPage.getByRole("heading", { name: "Short Films" })).toHaveCount(0);
   await expect(publicPage.getByRole("heading", { name: "Drama films" })).toBeVisible();
   await expect(publicPage.getByRole("heading", { name: "Staff Picks" })).toBeVisible();
   // Removed out-of-place "New on Indie Society" widget; new films live in the Recently Added row.
@@ -1546,6 +1555,144 @@ test("Streaming layout — full-bleed film hero, dense poster rows/grid, rail Di
   await admin.from("films").update({ is_featured: true, featured_order: 1 }).eq("id", filmId);
 });
 
+test("Phase 1.7–1.9 — feedback/takedown triage, viewing progress and account deletion request", async ({ browser }) => {
+  test.setTimeout(150_000);
+
+  // Anonymous copyright/takedown report linked to a published film.
+  const publicCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  contextsToClose.push(publicCtx);
+  const publicPage = await publicCtx.newPage();
+  await publicPage.goto("/feedback?category=copyright&film=sintel");
+  await expect(publicPage.getByRole("heading", { name: "Tell us what needs attention" })).toBeVisible();
+  await expect(publicPage.getByText(/About the film: Sintel/)).toBeVisible();
+  const feedbackSubject = `E2E feedback ${STAMP} copyright`;
+  await publicPage.locator("#feedback-subject").fill(feedbackSubject);
+  await publicPage
+    .locator("#feedback-message")
+    .fill("E2E copyright report with enough detail and a reference to the material concerned.");
+  await publicPage.locator("#feedback-email").fill("e2e_reporter@example.test");
+  await publicPage.getByRole("button", { name: "Send message" }).click();
+  await expect(publicPage.getByText("Message received")).toBeVisible();
+
+  const { data: feedbackRow, error: feedbackError } = await admin
+    .from("feedback_submissions")
+    .select("id, category, status, reply_email, film_id")
+    .eq("subject", feedbackSubject)
+    .single();
+  expect(feedbackError).toBeNull();
+  expect(feedbackRow).toMatchObject({
+    category: "copyright",
+    status: "open",
+    reply_email: "e2e_reporter@example.test",
+  });
+  expect(feedbackRow?.film_id).toBeTruthy();
+
+  // Staff review and resolve it from /admin/feedback.
+  const mod = await newSignedInContext(browser, moderatorUser.email, moderatorUser.password);
+  await mod.page.goto("/admin/feedback");
+  const feedbackCard = mod.page.locator("li", { hasText: feedbackSubject }).first();
+  await expect(feedbackCard).toBeVisible();
+  await feedbackCard.locator('select[name="status"]').selectOption("resolved");
+  await feedbackCard.locator('textarea[name="resolutionNotes"]').fill("Reviewed and resolved in E2E.");
+  await feedbackCard.getByRole("button", { name: "Update feedback" }).click();
+  await expect(feedbackCard.getByText("Feedback updated.")).toBeVisible();
+  const { data: updatedFeedback } = await admin
+    .from("feedback_submissions")
+    .select("status, resolution_notes")
+    .eq("id", feedbackRow!.id)
+    .single();
+  expect(updatedFeedback).toMatchObject({ status: "resolved", resolution_notes: "Reviewed and resolved in E2E." });
+
+  // Signed-in viewing progress saves through the beacon endpoint and shows Continue Watching.
+  const { data: travellingLight } = await admin
+    .from("published_films")
+    .select("id")
+    .eq("slug", "travelling-light")
+    .single();
+  expect(travellingLight?.id).toBeTruthy();
+  const progressFilmId = travellingLight!.id as string;
+
+  const member = await newSignedInContext(browser, memberE.email, memberE.password);
+  const anonStatus = await publicPage.evaluate(
+    async (filmId) => {
+      const response = await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filmId, positionSeconds: 12, durationSeconds: 388, completed: false }),
+      });
+      return response.status;
+    },
+    progressFilmId,
+  );
+  expect(anonStatus).toBe(204);
+
+  const saveStatus = await member.page.evaluate(
+    async (filmId) => {
+      const response = await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filmId, positionSeconds: 120, durationSeconds: 388, completed: false }),
+      });
+      return response.status;
+    },
+    progressFilmId,
+  );
+  expect(saveStatus).toBe(200);
+  const { data: savedProgress } = await admin
+    .from("user_film_progress")
+    .select("position_seconds, completed, user_id")
+    .eq("user_id", memberE.id)
+    .eq("film_id", progressFilmId)
+    .single();
+  expect(savedProgress).toMatchObject({ position_seconds: 120, completed: false, user_id: memberE.id });
+
+  await member.page.goto("/");
+  await expect(member.page.getByRole("heading", { name: "Continue Watching" })).toBeVisible();
+  await expect(member.page.getByRole("link", { name: /Travelling Light/ }).first()).toBeVisible();
+
+  // Completing the film removes it from Continue Watching.
+  await member.page.evaluate(
+    async (filmId) => {
+      await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filmId, positionSeconds: 388, durationSeconds: 388, completed: true }),
+      });
+    },
+    progressFilmId,
+  );
+  await member.page.goto("/dashboard");
+  await expect(member.page.getByRole("heading", { name: "Continue Watching" })).toHaveCount(0);
+
+  // Account deletion request recorded from settings and resolved by an administrator.
+  await member.page.goto("/dashboard/settings");
+  await member.page.locator("#deletion-reason").fill("E2E account deletion request.");
+  await member.page.locator('input[name="confirm"]').check();
+  await member.page.getByRole("button", { name: "Request account deletion" }).click();
+  await expect(member.page.getByText(/deletion request has been recorded privately/i).first()).toBeVisible();
+  const { data: deletionRequest } = await admin
+    .from("account_deletion_requests")
+    .select("id, status")
+    .eq("user_id", memberE.id)
+    .single();
+  expect(deletionRequest?.status).toBe("pending");
+
+  const adminCtx = await newSignedInContext(browser, adminUser.email, adminUser.password);
+  await adminCtx.page.goto("/admin/users");
+  const deletionCard = adminCtx.page.locator("li", { hasText: `@${memberE.username}` }).first();
+  await expect(deletionCard).toBeVisible();
+  await deletionCard.locator('select[name="status"]').selectOption("completed");
+  await deletionCard.locator('textarea[name="notes"]').fill("Verified and recorded in E2E.");
+  await deletionCard.getByRole("button", { name: "Record resolution" }).click();
+  await expect(deletionCard.getByText("Deletion request updated.")).toBeVisible();
+  const { data: resolvedRequest } = await admin
+    .from("account_deletion_requests")
+    .select("status, resolution_notes")
+    .eq("id", deletionRequest!.id)
+    .single();
+  expect(resolvedRequest).toMatchObject({ status: "completed", resolution_notes: "Verified and recorded in E2E." });
+});
+
 test("Responsive layout checks across 320–1920px viewports", async ({ page, browser }) => {
   test.setTimeout(300_000);
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -1579,6 +1726,7 @@ test("Responsive layout checks across 320–1920px viewports", async ({ page, br
     { name: "submission-guidelines", url: "/submission-guidelines", readyText: "Human-Created Film Policy" },
     { name: "guidelines", url: "/guidelines", readyText: "Community guidelines" },
     { name: "about", url: "/about", readyText: "A screening room for independent film" },
+    { name: "feedback", url: "/feedback", readyText: "Tell us what needs attention" },
     { name: "contact", url: "/contact", readyText: "Get in touch" },
     { name: "privacy", url: "/privacy", readyText: "Privacy policy" },
     { name: "terms", url: "/terms", readyText: "Terms of use" },
@@ -1591,6 +1739,8 @@ test("Responsive layout checks across 320–1920px viewports", async ({ page, br
     { name: "my-films", page, url: "/dashboard/films", readyText: "My films" },
     { name: "admin-dashboard", page: mod.page, url: "/admin", readyText: "Pending submissions" },
     { name: "admin-review", page: mod.page, url: `/admin/submissions/${filmId}`, readyText: FILM_TITLE },
+    { name: "admin-feedback", page: mod.page, url: "/admin/feedback", readyText: "Feedback & reports" },
+    { name: "admin-analytics", page: adminCtx.page, url: "/admin/analytics", readyText: "Product analytics" },
     { name: "admin-emails", page: adminCtx.page, url: "/admin/emails", readyText: "Email delivery" },
   ];
 

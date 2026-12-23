@@ -14,12 +14,17 @@ import { FilmPoster } from "@/components/films/film-poster";
 import { getHomeData } from "@/lib/queries/home";
 import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
+import { listContinueWatching } from "@/lib/queries/engagement";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { getInitials } from "@/lib/utils/format";
 import { parseViewingVideo } from "@/lib/validation/urls";
+import { getSiteUrl } from "@/lib/supabase/env";
 import type { PublishedFilm } from "@/types/domain";
 
 export const metadata: Metadata = {
+  title: "Indie Society — Watch independent films",
+  description:
+    "Watch and discover independent films on Indie Society: curated open-licensed cinema, filmmaker portfolios and human-reviewed submissions. Public beta.",
   alternates: { canonical: "/" },
 };
 
@@ -60,7 +65,14 @@ function toHeroSlides(films: PublishedFilm[], backdrops: Record<string, string>)
 export default async function HomePage() {
   const [{ featured, recent, shortFilms, genres, genreRows, featuredFilmmakers, backdrops, spotlight }, ctx] =
     await Promise.all([getHomeData(), getAuthContext()]);
-  const favoriteIds = ctx ? await getFavoriteFilmIds(ctx.user.id) : new Set<string>();
+  const [favoriteIds, continueWatching] = await Promise.all([
+    ctx ? getFavoriteFilmIds(ctx.user.id) : Promise.resolve(new Set<string>()),
+    ctx ? listContinueWatching(ctx.user.id, 8) : Promise.resolve([]),
+  ]);
+  const continueFilms = continueWatching.map((item) => item.film);
+  const continueProgress = Object.fromEntries(
+    continueWatching.map((item) => [item.film.id, item.percent]),
+  ) as Record<string, number>;
 
   // Real published films drive the hero: admin-featured films first, otherwise
   // the newest published films (up to four selectable previews).
@@ -73,9 +85,30 @@ export default async function HomePage() {
   const staffPicks = featured.slice(0, 4);
   const hasSidebar = staffPicks.length > 0 || featuredFilmmakers.length > 0;
   const spotlightAvatar = spotlight ? publicStorageUrl("avatars", spotlight.filmmaker.avatar_path) : null;
+  const siteUrl = getSiteUrl();
+  const websiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Indie Society",
+    url: siteUrl,
+    description:
+      "A streaming and discovery home for independent cinema, filmmaker portfolios and human-reviewed submissions.",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${siteUrl}/films?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  };
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd).replace(/</g, "\\u003c") }}
+      />
       {heroSlides.length > 0 ? (
         <CinematicHero
           slides={heroSlides}
@@ -96,6 +129,19 @@ export default async function HomePage() {
             }
           >
             <div className="min-w-0 space-y-6 sm:space-y-7">
+              {continueFilms.length > 0 ? (
+                <FilmRow
+                  id="continue-watching"
+                  eyebrow="Pick up where you left off"
+                  title="Continue Watching"
+                  films={continueFilms}
+                  progressByFilmId={continueProgress}
+                  viewAllHref="/dashboard"
+                  viewAllLabel="Your dashboard"
+                  priorityCount={2}
+                />
+              ) : null}
+
               {featured.length > 0 ? (
                 <FilmRow
                   id="featured-films"

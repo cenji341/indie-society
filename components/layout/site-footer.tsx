@@ -18,6 +18,7 @@ const COLUMNS = [
       { href: "/about", label: "About" },
       { href: "/guidelines", label: "Community guidelines" },
       { href: "/submission-guidelines", label: "Submission guidelines" },
+      { href: "/feedback", label: "Feedback & reporting" },
       { href: "/contact", label: "Contact" },
     ],
   },
@@ -110,7 +111,10 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-8 flex flex-col gap-3 border-t border-border-subtle pt-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>© {year} Indie Society. All filmmaker works remain the property of their creators.</p>
+          <p>
+            © {year} Indie Society. All filmmaker works remain the property of their creators.{" "}
+            <span className="text-secondary">Public beta</span> — the catalogue is growing.
+          </p>
           <p className="flex items-center gap-2">
             <span className="accent-dot" aria-hidden="true" />
             Independent film, considered.

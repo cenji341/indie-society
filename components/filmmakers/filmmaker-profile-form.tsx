@@ -25,6 +25,7 @@ export function FilmmakerProfileForm({
     biography: string;
     publicLocation: string;
     websiteUrl: string;
+    imdbUrl?: string;
   };
   displayName: string;
   websiteUrl: string;
@@ -119,6 +120,24 @@ export function FilmmakerProfileForm({
           />
         </Field>
       </div>
+
+      <Field
+        label="IMDb profile"
+        htmlFor="imdbUrl"
+        hint="Optional · https://www.imdb.com/name/…"
+        error={state.fieldErrors?.imdbUrl?.[0]}
+      >
+        <Input
+          id="imdbUrl"
+          name="imdbUrl"
+          type="url"
+          inputMode="url"
+          defaultValue={initial.imdbUrl ?? ""}
+          maxLength={2048}
+          placeholder="https://www.imdb.com/name/nm0000000/"
+          aria-invalid={Boolean(state.fieldErrors?.imdbUrl)}
+        />
+      </Field>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>

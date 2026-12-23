@@ -13,8 +13,10 @@ import { FavoriteButton } from "@/components/films/favorite-button";
 import { TrailerPlayer } from "@/components/films/trailer-player";
 import { FilmPlayer } from "@/components/films/film-player";
 import { ReportDialog } from "@/components/films/report-dialog";
+import { AnalyticsEvent } from "@/components/analytics/analytics";
 import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
+import { getFilmProgress } from "@/lib/queries/engagement";
 import { getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate, formatRuntime, getInitials, hostnameOf, toIsoDuration, truncate } from "@/lib/utils/format";
@@ -72,10 +74,11 @@ export default async function FilmDetailPage({ params }: PageProps) {
 
   const { film, credits, media, curated } = detail;
   const ctx = await getAuthContext();
-  const [related, genres, favoriteIds] = await Promise.all([
+  const [related, genres, favoriteIds, progress] = await Promise.all([
     getRelatedPublishedFilms(film, 4),
     listGenres(),
     ctx ? getFavoriteFilmIds(ctx.user.id) : Promise.resolve(new Set<string>()),
+    ctx ? getFilmProgress(ctx.user.id, film.id) : Promise.resolve(null),
   ]);
 
   const genreNames = film.genre_slugs
@@ -173,6 +176,10 @@ export default async function FilmDetailPage({ params }: PageProps) {
 
   return (
     <article>
+      <AnalyticsEvent
+        event={{ type: "film_view", filmId: film.id, path: `/films/${film.slug}` }}
+        onceKey={`film_view:${film.id}`}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -370,7 +377,15 @@ export default async function FilmDetailPage({ params }: PageProps) {
                   : `Plays right here on Indie Society — streamed directly from the filmmaker's ${viewingEmbed.label}.`}
               </p>
             </div>
-            <FilmPlayer video={viewingEmbed} title={film.title} posterUrl={backdropUrl ?? posterUrl} />
+            <FilmPlayer
+              video={viewingEmbed}
+              title={film.title}
+              posterUrl={backdropUrl ?? posterUrl}
+              filmId={film.id}
+              isAuthenticated={Boolean(ctx)}
+              initialPositionSeconds={progress?.position_seconds ?? 0}
+              initialCompleted={progress?.completed ?? false}
+            />
           </div>
         </section>
       ) : null}
@@ -772,6 +787,14 @@ export default async function FilmDetailPage({ params }: PageProps) {
               loginHref={`/login?next=${encodeURIComponent(`/films/${film.slug}`)}`}
             />
           </div>
+          <p className="px-1 text-center text-xs leading-relaxed text-muted">
+            <Link
+              href={`/feedback?category=${isCurated ? "copyright" : "metadata"}&film=${film.slug}`}
+              className="underline decoration-border underline-offset-4 hover:text-foreground"
+            >
+              Report a copyright, attribution or metadata concern
+            </Link>
+          </p>
         </aside>
       </div>
 

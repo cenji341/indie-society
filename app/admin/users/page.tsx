@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Card } from "@/components/ui/misc";
 import { RoleChangeForm, SpotlightForm } from "@/components/moderation/moderation-controls";
+import { DeletionRequestForm } from "@/components/moderation/engagement-controls";
 import { requireAdmin } from "@/lib/auth/session";
 import { listAdminUsers } from "@/lib/queries/admin";
+import { listDeletionRequestsForAdmin } from "@/lib/queries/engagement";
 import { listAllFilmmakersForSelect } from "@/lib/queries/filmmakers";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABELS, isRole } from "@/lib/permissions/roles";
@@ -17,10 +19,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   const error = firstParam(params.error);
 
   const supabase = await createClient();
-  const [users, filmmakers, settingRes] = await Promise.all([
+  const [users, filmmakers, settingRes, deletionRequests] = await Promise.all([
     listAdminUsers(user.id),
     listAllFilmmakersForSelect(),
     supabase.from("site_settings").select("value").eq("key", "featured_filmmaker").maybeSingle(),
+    listDeletionRequestsForAdmin(),
   ]);
 
   const settingValue = settingRes.data?.value as Record<string, unknown> | undefined;
@@ -95,6 +98,45 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         {users.length >= 300 ? (
           <p className="border-t border-border-subtle px-5 py-3 text-xs text-muted">Showing the 300 most recent accounts.</p>
         ) : null}
+      </Card>
+
+      <Card className="p-5 sm:p-6">
+        <h2 className="font-display text-2xl text-foreground">Account deletion requests</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-secondary">
+          Members can record a deletion request from Account settings. Recording a resolution here is an
+          audited acknowledgement — it does not itself erase Auth/database records. Verify the member&apos;s
+          identity, unpublish or retain published films as required, remove the account via Supabase Auth /
+          admin tooling, then record the resolution and notes below.
+        </p>
+        {deletionRequests.length === 0 ? (
+          <p className="mt-4 text-sm text-secondary">No account deletion requests have been submitted.</p>
+        ) : (
+          <ul className="mt-5 divide-y divide-border-subtle rounded-sm border border-border-subtle">
+            {deletionRequests.map((request) => (
+              <li key={request.id} className="p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {request.display_name} <span className="text-xs font-normal text-muted">@{request.username}</span>
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Requested {formatDate(request.created_at)} · Status:{" "}
+                      <span className="text-foreground">{request.status}</span>
+                      {request.resolved_at ? ` · Resolved ${formatDate(request.resolved_at)}` : ""}
+                    </p>
+                    {request.reason ? (
+                      <p className="mt-2 max-w-2xl whitespace-pre-line text-sm text-secondary">{request.reason}</p>
+                    ) : null}
+                    {request.resolution_notes ? (
+                      <p className="mt-2 text-xs text-muted">Notes: {request.resolution_notes}</p>
+                    ) : null}
+                  </div>
+                </div>
+                {request.status === "pending" ? <DeletionRequestForm requestId={request.id} /> : null}
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </div>
   );

@@ -12,6 +12,8 @@ import {
   parseStillSourcesJson,
 } from "@/lib/validation/curated";
 import { extensionOf } from "@/lib/utils/storage";
+import { detectImageMime, expectedImageMimeForPath } from "@/lib/utils/image";
+import { MAX_IMAGE_BYTES } from "@/lib/utils/storage";
 
 export interface CuratedFormState {
   ok?: boolean;
@@ -35,14 +37,23 @@ function readString(formData: FormData, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-function allowedImage(file: File): { ok: true; ext: string; contentType: string } | { ok: false; error: string } {
-  const allowed = ["image/jpeg", "image/png", "image/webp"];
+async function allowedImage(
+  file: File,
+): Promise<{ ok: true; ext: string; contentType: string; bytes: ArrayBuffer } | { ok: false; error: string }> {
   const ext = extensionOf(file.name);
-  if (!allowed.includes(file.type)) return { ok: false, error: "Images must be JPG, PNG or WebP." };
-  if (!["jpg", "jpeg", "png", "webp"].includes(ext)) return { ok: false, error: "Images must be JPG, PNG or WebP." };
-  if (file.size > CURATED_LIMITS.maxFileBytes) return { ok: false, error: "Each image must be 10 MB or smaller." };
+  const limit = Math.min(CURATED_LIMITS.maxFileBytes, MAX_IMAGE_BYTES);
+  if (!["jpg", "jpeg", "png", "webp"].includes(ext)) {
+    return { ok: false, error: "Images must be JPG, PNG or WebP." };
+  }
+  if (file.size > limit) return { ok: false, error: "Each image must be 10 MB or smaller." };
   if (file.size < 1) return { ok: false, error: "The uploaded image was empty." };
-  return { ok: true, ext: ext === "jpeg" ? "jpg" : ext, contentType: file.type };
+  const bytes = await file.arrayBuffer();
+  const detected = detectImageMime(new Uint8Array(bytes.slice(0, 16)));
+  const expected = expectedImageMimeForPath(`file.${ext}`);
+  if (!detected || !expected || detected !== expected) {
+    return { ok: false, error: "The file contents are not a valid JPG, PNG or WebP image." };
+  }
+  return { ok: true, ext: ext === "jpeg" ? "jpg" : ext, contentType: detected, bytes };
 }
 
 export async function saveCuratedFilmAction(
@@ -121,12 +132,12 @@ export async function saveCuratedFilmAction(
   const posterFile = posterFileValue instanceof File && posterFileValue.size > 0 ? posterFileValue : null;
 
   if (posterFile) {
-    const check = allowedImage(posterFile);
+    const check = await allowedImage(posterFile);
     if (!check.ok) return { fieldErrors: { posterFile: [check.error] } };
     const path = `${ctx.user.id}/curated/${crypto.randomUUID()}/poster-${Date.now()}.${check.ext}`;
     const { error: uploadError } = await supabase.storage
       .from("submission-media")
-      .upload(path, await posterFile.arrayBuffer(), { contentType: check.contentType, upsert: false });
+      .upload(path, check.bytes, { contentType: check.contentType, upsert: false });
     if (uploadError) return { error: "The poster upload failed. Please try again." };
     uploaded.push(path);
     if (posterPath && posterPath !== path && posterPath.startsWith(`${ctx.user.id}/curated/`)) {
@@ -157,12 +168,15 @@ export async function saveCuratedFilmAction(
     }
     for (let index = 0; index < rawStills.length; index++) {
       const file = rawStills[index];
-      const check = allowedImage(file);
-      if (!check.ok) return { fieldErrors: { stillFiles: [`Still ${index + 1}: ${check.error}`] } };
+      const check = await allowedImage(file);
+      if (!check.ok) {
+        if (uploaded.length > 0) await supabase.storage.from("submission-media").remove(uploaded);
+        return { fieldErrors: { stillFiles: [`Still ${index + 1}: ${check.error}`] } };
+      }
       const path = `${ctx.user.id}/curated/${crypto.randomUUID()}/still-${Date.now()}-${index + 1}.${check.ext}`;
       const { error: uploadError } = await supabase.storage
         .from("submission-media")
-        .upload(path, await file.arrayBuffer(), { contentType: check.contentType, upsert: false });
+        .upload(path, check.bytes, { contentType: check.contentType, upsert: false });
       if (uploadError) {
         if (uploaded.length > 0) await supabase.storage.from("submission-media").remove(uploaded);
         return { error: "A still upload failed. Please try again." };

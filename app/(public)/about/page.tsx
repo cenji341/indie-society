@@ -55,17 +55,19 @@ export default function AboutPage() {
       <h2>What you can do today</h2>
       <ul>
         <li>
-          <strong>Discover films.</strong> Search by title or filmmaker, browse by genre, filter by release year
-          and runtime, and open a dedicated page for each published film with synopsis, credits, stills and
-          approved viewing links.
+          <strong>Discover films.</strong> Search by title, director, cast, synopsis, country or language,
+          browse by genre, filter by country, language, release year and runtime, and open a dedicated page
+          for each published film with synopsis, credits, stills and approved viewing links.
         </li>
         <li>
           <strong>Meet filmmakers.</strong> Every film links to the people behind it. Filmmakers can activate a
-          public profile from their dashboard without waiting for approval.
+          public profile with biography, links, IMDb profile and filmography from their dashboard without
+          waiting for approval.
         </li>
         <li>
-          <strong>Save films to your watchlist.</strong> Signed-in members can keep a personal watchlist of
-          published films.
+          <strong>Save films and resume watching.</strong> Signed-in members can keep a personal watchlist
+          and resume direct-stream films from where they left off. Anonymous visitors can watch any public
+          film without an account.
         </li>
         <li>
           <strong>Submit your film.</strong> Filmmakers can build a submission in five steps, save drafts, and
@@ -73,9 +75,21 @@ export default function AboutPage() {
         </li>
         <li>
           <strong>Help keep the community safe.</strong> Members can privately report a film or filmmaker
-          profile. Reports go to a moderator queue — content is never removed automatically.
+          profile, and anyone can use the <Link href="/feedback">feedback and reporting page</Link> for bugs,
+          playback problems, metadata corrections, copyright or attribution concerns. Reports go to a staff
+          queue — content is never removed automatically.
         </li>
       </ul>
+
+      <h2>Public beta</h2>
+      <p>
+        Indie Society is in public beta. The curated catalogue is intentionally small and growing film by
+        film: every published title has been checked by a person for licensing, attribution and our
+        Human-Created Film Policy. Independent filmmakers are invited to{" "}
+        <Link href="/signup">create an account</Link> and <Link href="/submit">submit work</Link> through the
+        same human review process. We do not promise a review turnaround time, and features may evolve as we
+        learn from viewers and filmmakers.
+      </p>
 
       <h2>How review works</h2>
       <p>
@@ -105,7 +119,8 @@ export default function AboutPage() {
         <li>There are no public star ratings or written reviews yet; the database foundation for ratings exists but the feature is not enabled.</li>
         <li>Indie Society does not use AI-generated placeholder artwork. Accepted films are presented with real submitted artwork; films that are primarily or substantially AI-generated are not accepted, while minor AI assistance is disclosed and reviewed by hand.</li>
         <li>There is no paid tier, advertising or monetisation.</li>
-        <li>Transactional submission emails are not sent yet; notification records are delivered in-app. Account verification and password reset emails are handled by Supabase Auth.</li>
+        <li>Submission notification records are delivered in-app; outbox email delivery is only active when the operator configures a transactional email provider. Account verification and password reset emails are handled by Supabase Auth (custom SMTP is required for reliable delivery to real inboxes).</li>
+        <li>Playback progress is stored only for signed-in viewers of direct HTML5 video streams (MP4/WebM/OGV). Embedded YouTube/Vimeo players keep their own playback state; Indie Society does not load provider scripts until you click play.</li>
       </ul>
 
       <h2>Built in the open</h2>
