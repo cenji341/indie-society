@@ -6,10 +6,10 @@ import type { FilmCredit, FilmMediaRow, FilmRevisionRow, FilmRow } from "@/types
 /**
  * Builds the wizard's initial state from an owned film (and optional pending revision).
  *
- * Policy note: for revision proposals (`forRevision: true`), the No AI-Generated
- * Visuals declaration is ALWAYS reset to false so the filmmaker must actively
- * confirm it again for the new visual materials — even though the approved film
- * already carries a declaration. Declarations are never preselected.
+ * Policy note: for revision proposals (`forRevision: true`), the Human-Created
+ * Film Policy AI disclosure is reset to an unanswered state so the filmmaker
+ * must actively disclose AI use for the new visual materials — even though the
+ * approved film already carries a disclosure. Disclosures are never preselected.
  */
 export function buildWizardInitial(
   film: FilmRow,
@@ -51,8 +51,9 @@ export function buildWizardInitial(
       hasMatureContent: film.has_mature_content,
       hasGraphicViolence: film.has_graphic_violence,
       hasSensitiveSubject: film.has_sensitive_subject,
-      // Active confirmation is required; never pre-check for a revision.
-      noAiVisualsConfirmed: forRevision ? false : film.no_ai_visuals_confirmed,
+      // Active disclosure is required; never pre-answer for a revision.
+      aiVisualUse: forRevision ? "" : (film.ai_visual_use ?? ""),
+      aiVisualUseExplanation: forRevision ? "" : (film.ai_visual_use_explanation ?? ""),
     },
   };
 
@@ -95,8 +96,9 @@ export function buildWizardInitial(
       hasMatureContent: data.has_mature_content,
       hasGraphicViolence: data.has_graphic_violence,
       hasSensitiveSubject: data.has_sensitive_subject,
-      // Still false even if the previous proposal included confirmation.
-      noAiVisualsConfirmed: false,
+      // Reset even if the previous proposal included a disclosure.
+      aiVisualUse: "",
+      aiVisualUseExplanation: "",
     },
   };
 }

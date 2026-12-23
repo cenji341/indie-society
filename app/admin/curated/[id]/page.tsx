@@ -65,6 +65,8 @@ export default async function AdminCuratedEditPage({ params }: { params: Promise
     evidenceUrl: curated?.evidence_url ?? "",
     evidenceNotes: curated?.evidence_notes ?? "",
     noAiEvidence: curated?.no_ai_evidence ?? "",
+    aiVisualUse: film.ai_visual_use ?? "none",
+    aiVisualUseExplanation: film.ai_visual_use_explanation ?? "",
     verifiedOn: curated?.verified_on ?? new Date().toISOString().slice(0, 10),
     posterSourceUrl: curated?.poster_source_url ?? "",
     posterUsageNotes: curated?.poster_usage_notes ?? "",

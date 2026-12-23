@@ -206,9 +206,13 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
     has_mature_content: data.declarations.hasMatureContent,
     has_graphic_violence: data.declarations.hasGraphicViolence,
     has_sensitive_subject: data.declarations.hasSensitiveSubject,
-    // Official No AI-Generated Visuals declaration. Policy version and timestamp
-    // are written by database triggers — never supplied by the client.
-    no_ai_visuals_confirmed: data.declarations.noAiVisualsConfirmed,
+    // Human-Created Film Policy disclosure. The policy version and confirmation
+    // timestamp are written by database triggers — never supplied by the client.
+    ai_visual_use: data.declarations.aiVisualUse || null,
+    ai_visual_use_explanation:
+      data.declarations.aiVisualUse === "minor_supporting" || data.declarations.aiVisualUse === "substantial"
+        ? data.declarations.aiVisualUseExplanation || null
+        : null,
     creative_process_notes: data.creativeProcessNotes || null,
   };
 
@@ -412,6 +416,10 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
   const filmIdParsed = z.uuid().safeParse(payload.filmId);
   if (!filmIdParsed.success) return { ok: false, message: "Invalid film." };
 
+  let declarationsError: string | null = null;
+  if (!payload.declarations.aiVisualUse) {
+    declarationsError = "Complete the Human-Created Film Policy disclosure before submitting.";
+  }
   const parsed = submissionReviewSchema.safeParse({
     basic: payload.basic,
     credits: payload.credits,
@@ -422,7 +430,7 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
   });
   if (!parsed.success) {
     const first = parsed.error.issues[0];
-    return { ok: false, message: first?.message ?? "Please complete all required fields before submitting." };
+    return { ok: false, message: first?.message ?? declarationsError ?? "Please complete all required fields before submitting." };
   }
   if (payload.productionCompany.trim().length > 150) return { ok: false, message: "Production company must be 150 characters or fewer." };
   if (payload.releaseInfo.trim().length > 500) return { ok: false, message: "Release information must be 500 characters or fewer." };
@@ -480,10 +488,14 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
     has_mature_content: declarations.hasMatureContent,
     has_graphic_violence: declarations.hasGraphicViolence,
     has_sensitive_subject: declarations.hasSensitiveSubject,
-    // Required No AI-Generated Visuals declaration (enforced server-side by schema
-    // and by the film_revisions trigger + review_film_revision RPC). The trigger
-    // records the canonical policy version and confirmation timestamp.
-    no_ai_visuals_confirmed: declarations.noAiVisualsConfirmed,
+    // Required Human-Created Film Policy disclosure (enforced server-side by
+    // schema and by the film_revisions trigger + review_film_revision RPC). The
+    // trigger records the canonical policy version and confirmation timestamp.
+    ai_visual_use: declarations.aiVisualUse,
+    ai_visual_use_explanation:
+      declarations.aiVisualUse === "minor_supporting" || declarations.aiVisualUse === "substantial"
+        ? declarations.aiVisualUseExplanation
+        : "",
   };
 
   const { data: existingRev } = await supabase

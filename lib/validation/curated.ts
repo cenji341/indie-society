@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AI_VISUAL_USE_OPTIONS } from "@/lib/policy/ai-visuals";
 import { parseViewingVideo } from "./urls";
 import { optionalHttpsUrlSchema, optionalTrailerUrlSchema } from "./urls";
 
@@ -62,7 +63,13 @@ export const curatedFilmFormSchema = z
     videoSourceLabel: z.string().trim().min(2, "Video source label is required").max(200),
     evidenceUrl: httpsUrl("Evidence URL"),
     evidenceNotes: z.string().trim().min(1, "Evidence notes are required").max(4000),
-    noAiEvidence: z.string().trim().min(20, "Describe the No AI visual compliance evidence").max(4000),
+    noAiEvidence: z
+      .string()
+      .trim()
+      .min(20, "Describe available information about visual authorship and AI use (at least 20 characters)")
+      .max(4000),
+    aiVisualUse: z.enum(AI_VISUAL_USE_OPTIONS),
+    aiVisualUseExplanation: optionalText(2000),
     verifiedOn: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a YYYY-MM-DD date"),
     posterSourceUrl: httpsUrl("Poster source URL"),
     posterUsageNotes: z.string().trim().min(1, "Poster/artwork usage notes are required").max(2000),

@@ -70,9 +70,9 @@ export function ReportDialog({
           <DialogTitle>Report this {targetType === "film" ? "film" : "profile"}</DialogTitle>
           <DialogDescription>
             Reports are private and go only to Indie Society moderators. Submitting a report does not
-            automatically remove content — a human moderator will review it. Suspected AI-generated visuals can
-            be reported here too; automated detection scores are never used to automatically reject or remove
-            a film.
+            automatically remove content — a human moderator will review it. Suspected primarily or substantially
+            AI-generated visuals, or a misleading AI-use disclosure, can be reported here too; automated
+            detection scores are never used to automatically reject or remove a film.
           </DialogDescription>
         </DialogHeader>
 
@@ -124,7 +124,7 @@ export function ReportDialog({
                 maxLength={2000}
                 placeholder={
                   reason === "ai_generated_visuals"
-                    ? "Describe what makes you suspect AI-generated visuals. A moderator will review your report by hand."
+                    ? "Describe why the visuals appear primarily or substantially AI-generated, or how the AI-use disclosure seems misleading. A moderator will review your report by hand."
                     : "Share any context that helps a moderator understand the issue."
                 }
               />

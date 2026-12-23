@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { optionalHttpsUrlSchema, optionalTrailerUrlSchema } from "./urls";
 import {
-  NO_AI_VISUALS_DECLARATION,
-  NO_AI_VISUALS_POLICY_VERSION,
+  AI_VISUAL_USE_OPTIONS,
+  AI_VISUAL_USE_REQUIRED_ERROR,
+  HUMAN_CREATED_FILM_POLICY_VERSION,
 } from "@/lib/policy/ai-visuals";
 
 export const CREDIT_TYPES = ["director", "writer", "producer", "cast", "other"] as const;
@@ -32,9 +33,10 @@ export const FILM_LIMITS = {
   productionCompanyMax: 150,
   releaseInfoMax: 500,
   creativeProcessNotesMax: 2000,
+  aiVisualUseExplanationMax: 2000,
 } as const;
 
-export const NO_AI_DECLARATION_ERROR = NO_AI_VISUALS_DECLARATION;
+export const NO_AI_DECLARATION_ERROR = AI_VISUAL_USE_REQUIRED_ERROR;
 
 const currentMaxYear = () => new Date().getFullYear() + 2;
 
@@ -135,8 +137,18 @@ export const declarationsSchema = z.object({
   hasMatureContent: z.boolean(),
   hasGraphicViolence: z.boolean(),
   hasSensitiveSubject: z.boolean(),
-  /** Official No AI-Generated Visuals policy declaration. Never preselected. */
-  noAiVisualsConfirmed: z.boolean(),
+  /**
+   * Human-Created Film Policy disclosure: never preselected. Empty only while
+   * saving an incomplete draft; submission requires one of the three options.
+   */
+  aiVisualUse: z.union([z.enum(AI_VISUAL_USE_OPTIONS), z.literal("")]),
+  aiVisualUseExplanation: z
+    .string()
+    .trim()
+    .max(
+      FILM_LIMITS.aiVisualUseExplanationMax,
+      `AI use explanation must be ${FILM_LIMITS.aiVisualUseExplanationMax} characters or fewer`,
+    ),
 });
 export type DeclarationsInput = z.infer<typeof declarationsSchema>;
 
@@ -163,7 +175,8 @@ export const EMPTY_DECLARATIONS: DeclarationsInput = {
   hasMatureContent: false,
   hasGraphicViolence: false,
   hasSensitiveSubject: false,
-  noAiVisualsConfirmed: false,
+  aiVisualUse: "",
+  aiVisualUseExplanation: "",
 };
 
 /** Full validation applied before a film can be submitted for review. */
@@ -200,11 +213,11 @@ export const submissionReviewSchema = z
         message: "Confirm that you have permission to use the supplied artwork.",
       });
     }
-    if (!data.declarations.noAiVisualsConfirmed) {
+    if (!data.declarations.aiVisualUse) {
       ctx.addIssue({
         code: "custom",
-        path: ["declarations", "noAiVisualsConfirmed"],
-        message: NO_AI_VISUALS_DECLARATION,
+        path: ["declarations", "aiVisualUse"],
+        message: AI_VISUAL_USE_REQUIRED_ERROR,
       });
     }
   });
@@ -370,10 +383,9 @@ export const revisionProposedDataSchema = z.object({
   has_mature_content: z.boolean(),
   has_graphic_violence: z.boolean(),
   has_sensitive_subject: z.boolean(),
-  no_ai_visuals_confirmed: z.literal(true, {
-    error: NO_AI_VISUALS_DECLARATION,
-  }),
-  no_ai_policy_version: z.literal(NO_AI_VISUALS_POLICY_VERSION).optional(),
-  no_ai_confirmed_at: z.string().trim().optional(),
+  ai_visual_use: z.enum(AI_VISUAL_USE_OPTIONS),
+  ai_visual_use_explanation: z.string().trim().max(FILM_LIMITS.aiVisualUseExplanationMax).default(""),
+  ai_policy_version: z.literal(HUMAN_CREATED_FILM_POLICY_VERSION).optional(),
+  ai_confirmed_at: z.string().trim().optional(),
 });
 export type RevisionProposedData = z.infer<typeof revisionProposedDataSchema>;

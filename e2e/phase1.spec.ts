@@ -11,7 +11,11 @@ import {
   loadEnv,
   type TestUser,
 } from "../tests/helpers/supabase";
-import { NO_AI_VISUALS_DECLARATION, NO_AI_VISUALS_STATEMENT } from "../lib/policy/ai-visuals";
+import {
+  AI_VISUAL_USE_QUESTION,
+  AI_VISUAL_USE_REQUIRED_ERROR,
+  HUMAN_CREATED_FILM_POLICY_STATEMENT,
+} from "../lib/policy/ai-visuals";
 
 /**
  * End-to-end Phase 1 verification against the running production build and
@@ -38,7 +42,7 @@ const CREATIVE_NOTES =
   "Shot on location with practical lighting. Sets were hand-built; edited with non-generative tools.";
 const POLICY_FILM_TITLE = `AI Policy E2E Film ${STAMP}`;
 const POLICY_FILM_FEEDBACK =
-  "Rejected under the No AI-Generated Visuals policy: the submitted background imagery appears to be generated. You may contact the moderation team with evidence of your process.";
+  "Rejected under the Human-Created Film Policy: the disclosed background imagery forms a substantial part of the visual work. You may contact the moderation team with evidence of your process.";
 
 let admin: SupabaseClient;
 let memberE: TestUser;
@@ -106,7 +110,7 @@ test("Public catalogue — film-first homepage, published curated films and hone
     }),
   ).toBeVisible();
   await expect(page.getByText("Curated Open-Licensed Film").first()).toBeVisible();
-  await expect(page.getByText("No AI-Generated Visuals").first()).toBeVisible();
+  await expect(page.getByText("Human-Created Film").first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Watch film/i }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /More info/i }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recently Added" })).toBeVisible();
@@ -310,9 +314,9 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
   await page.goto("/submit");
   await expect(page.getByRole("heading", { name: "Submit a film" })).toBeVisible();
 
-  // The No AI-Generated Visuals policy is displayed before the filmmaker begins.
-  await expect(page.getByRole("heading", { name: "No AI-Generated Visuals" }).first()).toBeVisible();
-  await expect(page.getByText(NO_AI_VISUALS_STATEMENT).first()).toBeVisible();
+  // The Human-Created Film Policy is displayed before the filmmaker begins.
+  await expect(page.getByRole("heading", { name: "Human-Created Film Policy" }).first()).toBeVisible();
+  await expect(page.getByText(HUMAN_CREATED_FILM_POLICY_STATEMENT).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Read the full policy and examples/ })).toBeVisible();
 
   // Step 1 — basic information.
@@ -399,16 +403,23 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
   await page.getByRole("checkbox", { name: /I have permission to use the poster/ }).check();
   await page.getByRole("checkbox", { name: /Contains sensitive subject matter/ }).check();
 
-  const noAiDeclaration = page.getByRole("checkbox", {
-    name: /I confirm that my film and all submitted visual materials contain no generative AI-created imagery/,
-  });
-  // The policy declaration is never preselected and must be actively ticked.
-  await expect(noAiDeclaration).not.toBeChecked();
+  await expect(page.getByText(AI_VISUAL_USE_QUESTION).first()).toBeVisible();
+  const minorOption = page.getByRole("radio", { name: /Yes, for minor supporting elements/ });
+  const noOption = page.getByRole("radio", { name: /^No\./ });
+  // The AI-use disclosure is never preselected and must be answered.
+  await expect(noOption).not.toBeChecked();
+  await expect(minorOption).not.toBeChecked();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText(NO_AI_VISUALS_DECLARATION).first()).toBeVisible();
+  await expect(page.getByText(AI_VISUAL_USE_REQUIRED_ERROR).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rights & content declarations" })).toBeVisible();
 
-  await noAiDeclaration.check();
+  // Selecting minor supporting AI is allowed, prompts for an optional explanation,
+  // and does not automatically block submission or approval.
+  await minorOption.check();
+  await expect(page.locator("#aiVisualUseExplanation")).toBeVisible();
+  await page
+    .locator("#aiVisualUseExplanation")
+    .fill("AI-assisted cleanup on two background plates; all principal animation is hand-made.");
   await page.locator("#creativeProcessNotes").fill(CREATIVE_NOTES);
   await page.getByRole("button", { name: "Continue" }).click();
 
@@ -416,7 +427,8 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
   await expect(page.getByRole("heading", { name: "Review & submit" })).toBeVisible();
   await expect(page.getByText(FILM_TITLE).first()).toBeVisible();
   await expect(page.getByText("E2E Director").first()).toBeVisible();
-  await expect(page.getByText("No AI-generated visuals").first()).toBeVisible();
+  await expect(page.getByText("Generative AI used for visual elements").first()).toBeVisible();
+  await expect(page.getByText("Yes, for minor supporting elements.").first()).toBeVisible();
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.getByText("Confirm that you have read and agree to the submission guidelines.")).toBeVisible();
 
@@ -428,17 +440,18 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
 
   const { data: submitted } = await admin
     .from("films")
-    .select("moderation_status, publication_status, slug, submitted_at, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at, creative_process_notes")
+    .select("moderation_status, publication_status, slug, submitted_at, ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, creative_process_notes")
     .eq("id", filmId)
     .single();
   expect(submitted).toMatchObject({
     moderation_status: "pending_review",
     publication_status: "unpublished",
-    no_ai_visuals_confirmed: true,
+    ai_visual_use: "minor_supporting",
+    ai_visual_use_explanation: "AI-assisted cleanup on two background plates; all principal animation is hand-made.",
     creative_process_notes: CREATIVE_NOTES,
   });
-  expect(submitted?.no_ai_policy_version).toBeTruthy();
-  expect(submitted?.no_ai_confirmed_at).toBeTruthy();
+  expect(submitted?.ai_policy_version).toBeTruthy();
+  expect(submitted?.ai_confirmed_at).toBeTruthy();
   expect(submitted?.slug).toBeTruthy();
   filmSlug = submitted!.slug as string;
 });
@@ -467,18 +480,22 @@ test("Workflow D — moderation: request changes, feedback visibility, resubmit,
     .poll(async () => signedImages.first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 20_000 })
     .toBe(true);
 
-  // The review page shows the No AI-Generated Visuals declaration, policy version and notes.
-  await expect(modPage.getByText("No AI-Generated Visuals declaration").first()).toBeVisible();
+  // The review page shows the Human-Created Film Policy disclosure, policy version and notes.
+  await expect(modPage.getByText("Human-Created Film Policy disclosure").first()).toBeVisible();
+  await expect(modPage.getByText("Yes, for minor supporting elements.").first()).toBeVisible();
+  await expect(modPage.getByText("AI-assisted cleanup on two background plates").first()).toBeVisible();
   await expect(modPage.getByText(CREATIVE_NOTES).first()).toBeVisible();
   await expect(modPage.getByText("Policy version").first()).toBeVisible();
 
-  // The moderation decision form offers the AI-generated visual content violation category.
+  // The moderation decision form offers the updated AI violation category.
   await modPage.getByRole("radio", { name: /Reject/ }).check();
   const categorySelect = modPage.locator("#violationCategory");
   await expect(categorySelect).toBeVisible();
-  await expect(categorySelect.locator('option[value="ai_generated_visuals"]')).toHaveText("AI-generated visual content");
+  await expect(categorySelect.locator('option[value="ai_generated_visuals"]')).toHaveText(
+    "Primarily or substantially AI-generated visuals",
+  );
   await categorySelect.selectOption("ai_generated_visuals");
-  await expect(modPage.getByText(/ineligible for publication under the No AI-Generated Visuals policy/)).toBeVisible();
+  await expect(modPage.getByText(/not eligible for publication under the Human-Created Film/)).toBeVisible();
 
   // Request changes (with private note).
   await modPage.getByRole("radio", { name: /Request changes/ }).check();
@@ -491,9 +508,10 @@ test("Workflow D — moderation: request changes, feedback visibility, resubmit,
   const { data: changesRow } = await admin.from("films").select("moderation_status").eq("id", filmId).single();
   expect(changesRow?.moderation_status).toBe("changes_requested");
 
-  // Re-open the review page to verify the declaration panel and the AI violation category option.
+  // Re-open the review page to verify the disclosure panel and the updated AI violation category option.
   await modPage.goto(`/admin/submissions/${filmId}`);
-  await expect(modPage.getByText("No AI-Generated Visuals declaration").first()).toBeVisible();
+  await expect(modPage.getByText("Human-Created Film Policy disclosure").first()).toBeVisible();
+  await expect(modPage.getByText("Yes, for minor supporting elements.").first()).toBeVisible();
   await expect(modPage.getByText(CREATIVE_NOTES).first()).toBeVisible();
   // The decision form is not shown once the film is no longer pending; verify the history
   // and continue the workflow on the pending state after the filmmaker resubmits.
@@ -556,7 +574,7 @@ test("Workflow D — moderation: request changes, feedback visibility, resubmit,
   expect(afterPublish).toHaveLength(1);
 });
 
-test("Policy — moderator rejects for AI-generated visual content with a recorded category", async ({ page, browser }) => {
+test("Policy — moderator rejects substantial AI-generated visuals with a recorded category", async ({ page, browser }) => {
   // Provision a pending submission in the queue for the E2E filmmaker.
   const slug = `ai-policy-e2e-${STAMP}`;
   const nowIso = new Date().toISOString();
@@ -565,7 +583,7 @@ test("Policy — moderator rejects for AI-generated visual content with a record
     .insert({
       owner_id: filmmakerUserId,
       title: POLICY_FILM_TITLE,
-      synopsis: "A test submission used to verify the AI-generated visual content violation category.",
+      synopsis: "A test submission used to verify the Human-Created Film Policy violation category.",
       release_year: 2026,
       runtime_minutes: 6,
       country: "United Kingdom",
@@ -574,20 +592,22 @@ test("Policy — moderator rejects for AI-generated visual content with a record
       poster_path: `${filmmakerUserId}/ai-policy-e2e/poster.png`,
       is_original_work: true,
       has_artwork_permission: true,
-      no_ai_visuals_confirmed: true,
-      creative_process_notes: "All backgrounds were hand-painted; no generative tools were used.",
+      ai_visual_use: "substantial",
+      ai_visual_use_explanation: "AI-generated backgrounds make up most of the film's visual identity.",
+      creative_process_notes: "Human editing pass over generated background imagery.",
       moderation_status: "pending_review",
       publication_status: "unpublished",
       slug,
       submitted_at: nowIso,
       guidelines_accepted_at: nowIso,
     })
-    .select("id, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at")
+    .select("id, ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at")
     .single();
   expect(filmError).toBeNull();
-  expect(film?.no_ai_visuals_confirmed).toBe(true);
-  expect(film?.no_ai_policy_version).toBeTruthy();
-  expect(film?.no_ai_confirmed_at).toBeTruthy();
+  expect(film?.ai_visual_use).toBe("substantial");
+  expect(film?.ai_visual_use_explanation).toContain("AI-generated backgrounds");
+  expect(film?.ai_policy_version).toBeTruthy();
+  expect(film?.ai_confirmed_at).toBeTruthy();
   const policyFilmId = film!.id as string;
   const { error: genreError } = await admin.from("film_genres").insert({ film_id: policyFilmId, genre_id: dramaGenreId });
   expect(genreError).toBeNull();
@@ -596,22 +616,24 @@ test("Policy — moderator rejects for AI-generated visual content with a record
     .insert({ film_id: policyFilmId, person_name: "E2E Director", credit_type: "director", display_order: 0 });
   expect(creditError).toBeNull();
 
-  // The reviewer sees the declaration and creative process notes, then rejects with the AI category.
+  // The reviewer sees the substantial AI disclosure and notes, then rejects with the policy category.
   const mod = await newSignedInContext(browser, moderatorUser.email, moderatorUser.password);
   await mod.page.goto(`/admin/submissions/${policyFilmId}`);
   await expect(mod.page.getByRole("heading", { name: POLICY_FILM_TITLE })).toBeVisible();
-  await expect(mod.page.getByText("All backgrounds were hand-painted; no generative tools were used.").first()).toBeVisible();
+  await expect(mod.page.getByText("Yes, for substantial visual content.").first()).toBeVisible();
+  await expect(mod.page.getByText("AI-generated backgrounds make up most of the film's visual identity.").first()).toBeVisible();
+  await expect(mod.page.getByText("Human editing pass over generated background imagery.").first()).toBeVisible();
   await mod.page.getByRole("radio", { name: /^Reject/ }).check();
   await mod.page.locator("#violationCategory").selectOption("ai_generated_visuals");
   await mod.page.locator("#filmmakerFeedback").fill(POLICY_FILM_FEEDBACK);
   await mod.page
     .locator("#privateNotes")
     .fill("Internal: automated detector score was not used; human review of supplied stills.");
-  await mod.page.locator("#reason").fill("No AI-Generated Visuals policy violation");
+  await mod.page.locator("#reason").fill("Human-Created Film Policy violation");
   await mod.page.getByRole("button", { name: "Record decision" }).click();
   // Hosted Supabase RPC + RSC refresh can occasionally exceed the default expect timeout.
   await expect(mod.page.getByRole("heading", { name: "Current state" })).toBeVisible({ timeout: 30_000 });
-  await expect(mod.page.getByText("AI-generated visual content").first()).toBeVisible();
+  await expect(mod.page.getByText("Primarily or substantially AI-generated visuals").first()).toBeVisible();
 
   const { data: rejected } = await admin
     .from("films")
@@ -632,15 +654,18 @@ test("Policy — moderator rejects for AI-generated visual content with a record
     .eq("film_id", policyFilmId)
     .eq("action", "rejected")
     .single();
-  expect(audit?.metadata).toMatchObject({ violation_category: "ai_generated_visuals" });
+  expect(audit?.metadata).toMatchObject({
+    violation_category: "ai_generated_visuals",
+    ai_visual_use: "substantial",
+  });
 
   // The filmmaker sees the decision, category label and feedback — never the private note.
   await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
   await page.goto("/dashboard/notifications");
   await expect(page.getByText("Submission rejected").first()).toBeVisible();
-  await expect(page.getByText(/No AI-Generated Visuals policy/).first()).toBeVisible();
+  await expect(page.getByText(/Human-Created Film Policy/).first()).toBeVisible();
   await page.goto(`/dashboard/films/${policyFilmId}`);
-  await expect(page.getByText("AI-generated visual content").first()).toBeVisible();
+  await expect(page.getByText("Primarily or substantially AI-generated visuals").first()).toBeVisible();
   await expect(page.getByText(POLICY_FILM_FEEDBACK).first()).toBeVisible();
   expect(await page.content()).not.toContain("automated detector score was not used");
 
@@ -654,15 +679,17 @@ test("Workflow E — discovery, filmmaker profile, watchlist and reporting", asy
 
   // Official policy statements are published on the About and Submission Guidelines pages.
   await page.goto("/about");
-  await expect(page.getByText(NO_AI_VISUALS_STATEMENT).first()).toBeVisible();
+  await expect(page.getByText(HUMAN_CREATED_FILM_POLICY_STATEMENT).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /submission guidelines/i }).first()).toBeVisible();
   await page.goto("/submission-guidelines");
-  await expect(page.getByRole("heading", { name: "No AI-Generated Visuals", level: 2 })).toBeVisible();
-  await expect(page.getByText(NO_AI_VISUALS_STATEMENT).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Not permitted", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Permitted", exact: true })).toBeVisible();
-  await expect(page.getByText("3D animation and hand-authored motion graphics")).toBeVisible();
-  await expect(page.getByText(NO_AI_VISUALS_DECLARATION).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Human-Created Film Policy", level: 2 })).toBeVisible();
+  await expect(page.getByText(HUMAN_CREATED_FILM_POLICY_STATEMENT).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Allowed", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Not accepted", exact: true })).toBeVisible();
+  await expect(page.getByText("AI-assisted editing, restoration, or cleanup")).toBeVisible();
+  await expect(page.getByText(AI_VISUAL_USE_QUESTION).first()).toBeVisible();
+  await expect(page.getByText("Minor AI assistance does not automatically prevent approval.").first()).toBeVisible();
+  await expect(page.getByText("Submission disclosure").first()).toBeVisible();
 
   // Filmmaker page: public film page, trailer embed, stills and related metadata.
   await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
@@ -805,7 +832,7 @@ test("Workflow E — discovery, filmmaker profile, watchlist and reporting", asy
   await memberPage.getByRole("button", { name: "Report", exact: true }).click();
   await expect(memberPage.getByRole("heading", { name: "Report this film" })).toBeVisible();
   await expect(memberPage.locator('#report-reason option[value="ai_generated_visuals"]')).toHaveText(
-    "Suspected AI-generated visuals",
+    "Suspected primarily/substantially AI-generated visuals",
   );
   await memberPage.locator("#report-reason").selectOption("ai_generated_visuals");
   await memberPage
@@ -827,7 +854,7 @@ test("Workflow E — discovery, filmmaker profile, watchlist and reporting", asy
   await mod.page.goto("/admin/reports");
   const reportCard = mod.page.locator("li", { hasText: "End-to-end test report" }).first();
   await expect(reportCard).toBeVisible();
-  await expect(reportCard.getByText("Suspected AI-generated visuals").first()).toBeVisible();
+  await expect(reportCard.getByText("Suspected primarily/substantially AI-generated visuals").first()).toBeVisible();
   await reportCard.locator('select[name="status"]').selectOption("under_review");
   await reportCard
     .locator('textarea[name="resolutionNotes"]')
@@ -877,7 +904,7 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   await publicPage.goto("/");
   await expect(publicPage.getByRole("heading", { level: 1, name: FILM_TITLE })).toBeVisible();
   await expect(publicPage.getByText("Independent cinema, considered").first()).toBeVisible();
-  await expect(publicPage.getByText("No AI-Generated Visuals").first()).toBeVisible();
+  await expect(publicPage.getByText("Human-Created Film").first()).toBeVisible();
   await expect(publicPage.getByText("Official Selection").first()).toBeVisible();
   await expect(publicPage.getByRole("link", { name: /Watch film/ }).first()).toBeVisible();
   await expect(publicPage.getByRole("link", { name: /More info/ }).first()).toBeVisible();
@@ -960,7 +987,7 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
       primary_genre_id: dramaGenreId,
       is_original_work: true,
       has_artwork_permission: true,
-      no_ai_visuals_confirmed: true,
+      ai_visual_use: "none",
       creative_process_notes: "Practical 16mm photography, hand-cut titles, no generative tools.",
       moderation_status: "approved",
       publication_status: "published",
@@ -1004,7 +1031,7 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   await publicPage.goto(`/films/${filmSlug}`);
   await expect(publicPage.getByRole("heading", { level: 1, name: FILM_TITLE })).toBeVisible();
   await expect(publicPage.getByText("Official Selection").first()).toBeVisible();
-  await expect(publicPage.getByText("No AI-Generated Visuals").first()).toBeVisible();
+  await expect(publicPage.getByText("Human-Created Film").first()).toBeVisible();
   await expect(publicPage.getByRole("heading", { name: `Watch ${FILM_TITLE}` })).toBeVisible();
   const filmHtml = await (await publicPage.request.get(`/films/${filmSlug}`)).text();
   expect(filmHtml).toContain('"@type":"Movie"');
@@ -1333,6 +1360,11 @@ test("Curated open-licensed films — published licensing pages, verified metada
     const response = await fetch(`${BASE}/films/${film.slug}`);
     expect(response.status).toBe(200);
   }
+  // Three further curated imports prepared under the Human-Created Film Policy remain private drafts.
+  for (const slug of ["hands", "travelling-light", "the-day-i-helped-save-the-world"]) {
+    const response = await fetch(`${BASE}/films/${slug}`);
+    expect(response.status).toBe(404);
+  }
 
   const publicCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   contextsToClose.push(publicCtx);
@@ -1358,8 +1390,11 @@ test("Curated open-licensed films — published licensing pages, verified metada
   for (const film of curatedFilms) {
     await expect(adminPage.getByRole("heading", { name: film.title, exact: true })).toBeVisible();
   }
-  await expect(adminPage.getByRole("link", { name: "Edit curated record" })).toHaveCount(5);
-  await expect(adminPage.getByRole("button", { name: "Submit for review" })).toHaveCount(0);
+  for (const draftTitle of ["Hands", "Travelling Light", "The Day I Helped Save the World"]) {
+    await expect(adminPage.getByRole("heading", { name: draftTitle, exact: true })).toBeVisible();
+  }
+  await expect(adminPage.getByRole("link", { name: "Edit curated record" })).toHaveCount(8);
+  await expect(adminPage.getByRole("button", { name: "Submit for review" })).toHaveCount(3);
 
   const sintelCard = adminPage.locator("li", { hasText: "Sintel" }).filter({ hasText: "Curated Open-Licensed Film" }).first();
   await expect(sintelCard).toContainText("Approved");
@@ -1511,7 +1546,7 @@ test("Responsive layout checks across 320–1920px viewports", async ({ page, br
     { name: "film-detail", url: `/films/${filmSlug}`, readyText: FILM_TITLE },
     { name: "filmmakers", url: "/filmmakers", readyText: "The people behind the frames" },
     { name: "filmmaker-profile", url: `/filmmakers/${filmmakerUsername}`, readyText: "E2E Director Studio" },
-    { name: "submission-guidelines", url: "/submission-guidelines", readyText: "No AI-Generated Visuals" },
+    { name: "submission-guidelines", url: "/submission-guidelines", readyText: "Human-Created Film Policy" },
     { name: "guidelines", url: "/guidelines", readyText: "Community guidelines" },
     { name: "about", url: "/about", readyText: "A screening room for independent film" },
     { name: "contact", url: "/contact", readyText: "Get in touch" },

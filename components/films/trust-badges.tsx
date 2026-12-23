@@ -18,10 +18,11 @@ export function OfficialSelectionBadge({ className }: { className?: string }) {
 
 /**
  * Shown only for published films: every published film has passed human
- * review and carries the No AI-Generated Visuals declaration under policy
- * version 2026-12-23.1.
+ * review under the Human-Created Film Policy (v2026-12-23.2). AI may be used
+ * as a minor supporting tool; primarily/substantially AI-generated films are
+ * not accepted.
  */
-export function NoAiVisualsBadge({ className }: { className?: string }) {
+export function HumanCreatedFilmBadge({ className }: { className?: string }) {
   return (
     <span
       className={cn(
@@ -30,10 +31,13 @@ export function NoAiVisualsBadge({ className }: { className?: string }) {
       )}
     >
       <ShieldCheck className="h-3 w-3 text-accent-hover" aria-hidden="true" />
-      No AI-Generated Visuals
+      Human-Created Film
     </span>
   );
 }
+
+/** @deprecated Use HumanCreatedFilmBadge (kept for compatibility). */
+export const NoAiVisualsBadge = HumanCreatedFilmBadge;
 
 /**
  * Labels a film that Indie Society imported under an open license rather than

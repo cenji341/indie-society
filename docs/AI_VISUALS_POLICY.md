@@ -1,96 +1,115 @@
-# Official Policy: No AI-Generated Visuals
+# Official Policy: Human-Created Films
 
-**Status:** Active platform policy in Phase 1. Policy version: `2026-12-23.1` (stored in code and database).
+**Status:** Active platform policy (supersedes the strict "No AI-Generated Visuals" policy from `2026-12-23.1`). Policy version: **`2026-12-23.2`** (stored in code and database).
 
-## Statement
+## Official statement
 
-> **Indie Society is dedicated to human creativity. We do not accept films or artwork containing AI-generated visuals.**
+> **Indie Society is a platform dedicated to human creativity and independent filmmaking. We welcome films that use AI as a minor supporting tool, but we do not accept films where AI-generated visuals make up a substantial part of the creative work. Our focus is on celebrating real filmmakers, original storytelling, and human artistic expression.**
 
-Indie Society supports human-created filmmaking and visual artistry. Films containing generative AI-created visuals are **not eligible for publication**.
+AI may be used as a minor supporting tool, but films must remain predominantly human-created. Judge the actual contribution of AI to the finished film — do not reject a film simply because AI was used somewhere in its workflow.
 
-## What is prohibited
+## Allowed
 
-Generative AI-created visual content in the film or any submitted visual material, including:
+- Traditional filmmaking and animation.
+- Human-created digital art and visual effects.
+- AI-assisted editing, restoration, or cleanup.
+- AI-powered audio cleanup and technical enhancements.
+- Minor AI-generated visual effects.
+- Small amounts of incidental AI-generated background imagery.
+- AI-assisted production tools that do not replace the filmmaker's primary creative work.
 
-- AI-generated video footage, scenes or shots
-- AI-generated animation, characters, backgrounds or environments
-- AI-generated visual effects
-- AI-generated film posters, thumbnails, promotional imagery or other submitted visual assets
-- AI-generated visuals that have merely been edited by hand afterwards — human editing does not make them eligible
+## Not accepted
 
-## What remains permitted
+- Primarily AI-generated films.
+- Films with substantial AI-generated scenes or sequences.
+- Films that depend on AI-generated imagery as their main visual identity.
+- Films that present largely AI-generated animation as human-created work.
+- Filmmakers who misrepresent the extent of generative AI used.
 
-- Traditional CGI and 3D animation built with conventional modelling/animation tools
-- Digital illustration, painting, photography and film scans
-- Practical effects, miniatures, prosthetics and in-camera work
-- Compositing, colour grading, rotoscoping, matte painting and non-generative editing tools
-- Software that includes AI-assisted features **as long as no generative AI-created visual content is used** in the film, artwork or other submitted visual materials
+Minor AI assistance does **not** automatically prevent approval. Moderators evaluate the overall creative contribution rather than enforcing an arbitrary percentage threshold.
 
-Do not automatically prohibit a work merely because the creator used software that has AI-assisted features. The restriction applies to generated visual content.
+## Submission disclosure
 
-## Mandatory filmmaker declaration
+Filmmakers answer one required question on Step 4 of the submission wizard (and again for revision proposals):
 
-Exact wording (checkbox is **never preselected**; filmmaker must actively tick it):
+> **Was generative AI used to create any visual elements in this film?**
+>
+> - **No.**
+> - **Yes, for minor supporting elements.**
+> - **Yes, for substantial visual content.**
 
-> **I confirm that my film and all submitted visual materials contain no generative AI-created imagery, footage, animation, or other visual creative content.**
+There is no preselected answer. Choosing minor supporting elements reveals an optional explanation field; choosing substantial visual content shows a warning that the film may not qualify. Selecting minor or substantial does not automatically block submission — the disclosure and the finished film are reviewed by a human moderator.
 
-The declaration, its policy version (`2026-12-23.1`) and the confirmation timestamp are stored in Supabase. The same confirmation is required again when an approved film's owner proposes a revision with new visual materials (the revision form resets the declaration to unchecked).
+The disclosure stores `ai_visual_use` (`none`, `minor_supporting`, or `substantial`), optional `ai_visual_use_explanation`, the canonical policy version, and the confirmation timestamp. Filmmakers may also provide optional private creative-process notes. Legacy columns (`no_ai_visuals_confirmed`, `no_ai_policy_version`, `no_ai_confirmed_at`) remain in the schema and are kept in sync for compatibility.
 
-## Where the policy is displayed
+## Where the policy is displayed/used
 
-- `/submission-guidelines#no-ai-visuals` — full section titled **No AI-Generated Visuals** with plain-language explanation, prohibited/permitted technique lists, declaration text, human-review note and consequences.
-- `/submit` and `/submit/[id]` — a visible policy panel is shown above the wizard before the filmmaker begins (every mode: new, edit, revision).
-- Wizard Step 4 — required declaration checkbox (highlighted, never preselected) + policy link + optional **creative process notes** for moderators.
-- Wizard Step 5 — declaration summary shown before submission; confirmation of submission guidelines required.
-- `/about` — the official statement and explanation.
-- `/guidelines` — rules for filmmakers and the "content we will not publish" list.
-- `/terms` — filmmaker representations and enforcement consequences.
-- Homepage submission section — short statement and policy link.
-- `/privacy` — describes stored declaration/version/timestamp and creative-process notes.
-- Report dialog — allows reporting suspected AI-generated visuals; explains human review, no automated detection score.
-- Reviewer page (`/admin/submissions/[id]`) — declaration status, policy version, confirmation timestamp, creative process notes, and policy reminders.
-- Reviewer decision form — **AI-generated visual content** violation category (available only with Reject) with tailored guidance.
+- `/submission-guidelines#human-created-films` — official statement, allowed/not-accepted lists, submission disclosure options and human-review explanation (legacy anchor `#no-ai-visuals` retained).
+- `/submit` and `/submit/[id]` — policy panel before the wizard and radio-group disclosure in Step 4 for new submissions, edits and revisions.
+- Step 5 — review summary shows the selected AI-use disclosure and the substantial-use warning when applicable.
+- `/about`, `/guidelines`, `/terms`, `/privacy` — updated policy wording, filmmaker responsibilities and data descriptions.
+- Public film cards/hero/detail pages — **Human-Created Film** badge (replaces the old No AI badge) for approved, published films; Official Selection remains featured-only.
+- `/admin/submissions/[id]` — shows the filmmaker's AI-use answer, explanation, policy version, timestamp, legacy/current metadata, substantial-use warning for reviewers, and proposed revision disclosure.
+- `/admin/curated` — curated records record AI use plus **Visual authorship & AI disclosure notes** (available information rather than requiring exhaustive proof of zero AI).
+- Reports — reason label updated to "Suspected primarily/substantially AI-generated visuals"; report dialog explains human review and no automated detection score.
+- Moderation violation category internal value `ai_generated_visuals` retained for compatibility, label updated to "Primarily or substantially AI-generated visuals".
 
 ## Server-side and database enforcement
 
-| Layer | Enforcement |
-| --- | --- |
-| Validation (`lib/validation/film.ts`) | `declarationsSchema.noAiVisualsConfirmed` boolean; `submissionReviewSchema` requires it true (exact declaration message); `revisionProposedDataSchema` requires `no_ai_visuals_confirmed: true` and current `no_ai_policy_version` if supplied. |
-| Server actions (`lib/actions/films.ts`) | Draft save persists declaration; revision submission validates via schema. Policy version/timestamp are never accepted from clients. |
-| `films` columns | `no_ai_visuals_confirmed`, `no_ai_policy_version`, `no_ai_confirmed_at`, `creative_process_notes`. |
-| Constraints | `films_no_ai_declaration_recorded` / `_consistent` (confirmed ⇔ version + timestamp present), `films_submitted_requires_no_ai_declaration` (pending_review/approved/rejected require confirmation), `films_published_requires_no_ai_declaration` (published requires confirmation). |
-| Triggers | `films_before_insert` / `films_before_update` write the canonical version (`current_no_ai_policy_version()`) and `now()` when the owner actively confirms, clear them when unchecked, block clients from spoofing metadata, and lock changes once the film is no longer draft/changes_requested. |
-| RPC `submit_film_for_review` | Refuses submission without confirmation, timestamp, or current policy version. |
-| RPC `set_film_publication` | Refuses publish without confirmation and timestamp (matches constraint). |
-| RPC `moderate_film` / `review_film_revision` | Approve/reject/change decision recorded with optional `violation_category`; category allowed only with rejection; AI category requires rejection (RPC + CHECK constraints). |
-| Revision triggers / RPC | `film_revisions` stores declaration + version + timestamp derived from proposal JSON (never client-supplied metadata); `review_film_revision` approval requires confirmed declaration, timestamp, and current policy version; rejection may carry violation category. |
-| `my_film_feedback` view | Exposes `violation_category` to the owner (never private notes). |
-| Reports | `reports.reason` CHECK includes `ai_generated_visuals`; `reportSchema` requires at least 10 characters of description for this reason. |
+- `lib/validation/film.ts`: `declarationsSchema` includes `aiVisualUse` and `aiVisualUseExplanation`; `submissionReviewSchema` requires a non-empty `aiVisualUse`; `revisionProposedDataSchema` includes `ai_visual_use` and explanation plus current optional policy version.
+- `lib/actions/films.ts`: draft/submission/revision actions persist the disclosure fields; metadata/version/timestamp are never accepted from clients.
+- `lib/policy/ai-visuals.ts`: version `2026-12-23.2`, statement, question, labels, allowed/prohibited lists, human-review note and moderation categories. Legacy `NO_AI_*` export aliases map to the updated wording for compatibility.
+- Migration `20261223120000_human_created_film_policy.sql` + fix `20261223120100_fix_human_created_trigger_sync.sql`:
+  - adds `ai_visual_use`, `ai_visual_use_explanation`, `ai_policy_version`, `ai_confirmed_at` on `films` and `film_revisions`;
+  - updates `current_human_created_film_policy_version()` and keeps `current_no_ai_policy_version()` as a compatibility wrapper;
+  - backfills existing confirmed records to `none` with version `2026-12-23.2`; existing drafts with no disclosure stay unanswered;
+  - drops the old strict constraints and adds validity, length, consistency, submission-time and publication-time disclosure constraints;
+  - `films_before_insert` / `films_before_update` derive policy version/timestamps and sync legacy columns; clients cannot spoof metadata; disclosures are locked after submission (revisions use the separate revision flow);
+  - `film_revisions` trigger derives disclosure metadata from `proposed_data` and keeps legacy columns consistent;
+  - `submit_film_for_review` blocks submission without a disclosure and current policy version;
+  - `set_film_publication` blocks publication without a current disclosure;
+  - `moderate_film` / `review_film_revision` update notifications and audit metadata; rejection category still requires rejection; approval of revisions requires a current AI-use disclosure;
+  - `admin_set_curated_ai_disclosure` lets administrators record AI-use disclosure for curated drafts/rejected records; `admin_save_curated_film` remains the curated data entry RPC;
+  - `curated_film_metadata.visual_authorship_notes` stores available visual-authorship/AI notes (legacy `no_ai_evidence` column kept in sync).
 
 ## Human review — no automated rejection
 
-- The platform has **no** automated AI-detection scoring and no code path rejects or removes content based on a score.
-- Reports and moderator decisions are made by humans. Reviewer UI explicitly reminds moderators: never reject based solely on an automated AI-detection score.
-- Filmmakers can supply **creative process notes** (moderators only) and can respond to feedback/change requests with clarification or evidence of their process. The moderation decision form accepts Feedback for the filmmaker and private notes. Rejection feedback can explain the observed issue and invite the filmmaker to contact the team with evidence of process if they believe the decision is in error.
-- Any future detector integration must remain a review aid only — never an automatic decision-maker.
+- No automated AI-detection score can reject, approve or remove content.
+- Moderators distinguish human-created films, human-created films with minor AI assistance, and primarily/substantially AI-generated films.
+- Minor AI assistance must not automatically prevent approval; moderators review the actual contribution of AI and the film as a whole.
+- Filmmakers can provide clarification or evidence through feedback; reports require human review before any action.
+
+## Existing curated imports (Commons films)
+
+The updated policy was applied to three Wikimedia Commons imports. Available evidence was reviewed against each Commons file page, creator/source pages and the film visuals; exhaustive zero-AI proof was not demanded.
+
+| Film | Creator | Source / Commons file | License | Policy / rights status |
+| --- | --- | --- | --- | --- |
+| Travelling Light (2017) | Alok Utsav | YouTube `ZO-0FnM_IuM` / `File:Travelling_Light_-_Stopmotion_Film.webm` | CC BY 3.0 (manual LicenseReview 2018-09-27) | Qualifies — documented hand-made stop motion (13,000 frames, 20+ shooting days, 24 fps), human credits and soundtrack verified; prepared as a private draft, unpublished awaiting staff review |
+| The Day I Helped Save the World (2012) | Gary Mirabelle | Vimeo 53899310 / `File:The_Day_I_Helped_Save_The_World.webm` | CC BY 3.0 (VimeoReview 2021-06-06) | Qualifies — hand-made stop motion at 24 fps with conventional CG effects, made alone over ~2 years; all credits (writing/directing/producing, camera, lighting, model making, CG, music) verified; prepared as a private draft, unpublished awaiting staff review |
+| Hands (2009) | Ramin Mazur | Vimeo 7467573 / `File:Hands_short_film.webm` | CC BY 3.0 (VimeoReview 2020-08-06) | **Unresolved / blocked** — no on-screen credits, production notes or visual-creation evidence; original Vimeo source is unavailable; audio track has no documented music/sound/third-party permissions. Prepared as a private draft with `ai_visual_use = NULL` (unanswered) so it cannot be submitted, approved or published until a human resolves soundtrack/third-party rights and visual-authorship evidence. |
+
+Full verification details are in `docs/WIKIMEDIA_FILMS.md` and `docs/CURATED_OPEN_FILMS.md`. All three remain **unpublished** (none published, duplicated, or associated with fake filmmaker accounts). Redistribution rights: Travelling Light and The Day I Helped Save the World are resolved under CC BY 3.0 with required attribution; Hands remains unresolved for the reasons above.
+
+## Copyright and licensing
+
+The policy change does **not** relax copyright or licensing verification:
+
+- Films must have appropriate permissions for hosting and redistribution.
+- Creative Commons films must satisfy license requirements (attribution, license link, exceptions).
+- A film being free to watch does not grant permission to host it.
 
 ## Moderation outcome and consequences
 
-- A pending submission may be rejected with the **AI-generated visual content** violation category and required feedback. Rejected films are ineligible for publication; `set_film_publication` refuses non-approved films and `published_films` excludes them.
-- Revisions proposing AI-generated visuals are rejected; the public film stays unchanged.
-- If a published film is found to violate the policy, moderators unpublish it (removing it from public catalogue, search, sitemap and public storage copies); the record and audit history remain.
-- Reports of suspected AI-generated visuals are reviewed by a moderator; reports never auto-remove content.
+- A pending submission may be rejected with the **Primarily or substantially AI-generated visuals** category (internal `ai_generated_visuals`) and required feedback.
+- Rejected films are ineligible for publication.
+- Revisions proposing content that breaches the policy are rejected; the public film stays unchanged.
+- Published films found to breach the policy may be unpublished by a moderator (removing public catalogue/storage copies); the record and audit history remain.
+- Reports are reviewed by a moderator; reports never auto-remove content.
 
 ## Changing the policy or version
 
-Policy text and version must change together:
-1. Update `NO_AI_VISUALS_*` constants in `lib/policy/ai-visuals.ts`.
-2. Add a migration that updates `public.current_no_ai_policy_version()` (same value).
-3. Pending revisions created under an older version cannot be approved until the filmmaker resubmits with confirmation under the new version (handled automatically by the version checks). Existing drafts must re-confirm at submission. Existing published films with older version remain published until reviewed/unpublished; if re-confirmation is required for all content, add an explicit editorial process.
-4. Update the statements on `/about`, `/submission-guidelines`, `/guidelines`, `/terms`, `/privacy` if wording changes, and run all test suites.
-
-## Test coverage
-
-- Unit: declaration wording exact, not preselected, submission rejected without it; revision proposal requires confirmed declaration/current version; AI category only with rejection; report reason requires details; URL/provider tests for embedded playback.
-- Database security: submission blocked without declaration; metadata cannot be spoofed by owners; declaration locked after submit; revision approval blocked without current confirmation; moderator rejection with AI category recorded in `moderation_reviews`/`moderation_audit_logs`/notification; rejected films cannot be published and are absent from `published_films`; report reason `ai_generated_visuals` accepted and private; rejected film cannot be reported; DB policy version equals app constant.
-- E2E: policy notice visible before wizard; declaration never preselected and blocks continuing when unticked; declaration/meta/creative notes stored on submit; reviewer sees declaration/creative notes and AI category select; moderator rejects a submission with AI category; filmmaker sees category & feedback, not private notes; 404 on rejected film; public statements on About and Submission Guidelines.
+1. Update the constants in `lib/policy/ai-visuals.ts`.
+2. Add a migration that updates `public.current_human_created_film_policy_version()` (and compatibility wrapper if still present) to the same value.
+3. Pending revisions/disclosures under an older version cannot be approved/published until the filmmaker re-confirms under the current version. Existing drafts must answer at submission. Existing published films remain published until reviewed/unpublished unless an editorial re-confirmation process is explicitly started.
+4. Update public policy pages and run all test suites.

@@ -8,7 +8,7 @@ import { SectionHeading } from "@/components/ui/misc";
 import { FilmGrid } from "@/components/films/film-card";
 import { FilmPoster } from "@/components/films/film-poster";
 import { ContentLabel } from "@/components/films/status-badge";
-import { CuratedFilmBadge, NoAiVisualsBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
+import { CuratedFilmBadge, HumanCreatedFilmBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
 import { FavoriteButton } from "@/components/films/favorite-button";
 import { TrailerPlayer } from "@/components/films/trailer-player";
 import { FilmPlayer } from "@/components/films/film-player";
@@ -213,7 +213,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
               <div className="flex flex-wrap items-center gap-2">
                 {isCurated ? <CuratedFilmBadge /> : null}
                 {film.is_featured ? <OfficialSelectionBadge /> : null}
-                <NoAiVisualsBadge />
+                <HumanCreatedFilmBadge />
               </div>
               <p className="mt-4 flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-secondary">
                 <span className="accent-dot" aria-hidden="true" />
@@ -577,9 +577,9 @@ export default async function FilmDetailPage({ params }: PageProps) {
                   </div>
                   <div className="sm:col-span-2">
                     <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">
-                      No AI-Generated Visuals evidence
+                      Visual authorship &amp; AI disclosure notes
                     </dt>
-                    <dd className="mt-1 leading-relaxed text-secondary">{curated.no_ai_evidence}</dd>
+                    <dd className="mt-1 leading-relaxed text-secondary">{curated.visual_authorship_notes || curated.no_ai_evidence}</dd>
                   </div>
                   <div className="sm:col-span-2">
                     <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">

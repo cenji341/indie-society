@@ -16,8 +16,10 @@ import { canAdminister } from "@/lib/permissions/roles";
 import { formatDateTime, formatRuntime, hostnameOf } from "@/lib/utils/format";
 import { CREDIT_TYPE_LABELS, revisionProposedDataSchema, type CreditType } from "@/lib/validation/film";
 import {
-  NO_AI_VISUALS_POLICY_VERSION,
-  NO_AI_VISUALS_STATEMENT,
+  AI_VISUAL_USE_LABELS,
+  HUMAN_CREATED_FILM_POLICY_STATEMENT,
+  HUMAN_CREATED_FILM_POLICY_VERSION,
+  HUMAN_CREATED_FILM_REVIEW_NOTE,
   violationCategoryLabel,
 } from "@/lib/policy/ai-visuals";
 
@@ -55,28 +57,34 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
   const posterSigned = film.poster_path ? signedUrls[film.poster_path] : null;
   const proposedPosterSigned = proposed ? signedUrls[proposed.poster_path] ?? null : null;
 
-  const declarations: Array<[string, boolean]> = isCurated
+  const declarations: Array<[string, string]> = isCurated
     ? [
-        ["Curated open-licensed import (not filmmaker-submitted)", true],
-        ["Licensing metadata recorded", Boolean(curated)],
-        ["Poster/still usage notes recorded", Boolean(curated?.poster_usage_notes)],
-        ["No AI-Generated Visuals evidence recorded", Boolean(curated?.no_ai_evidence)],
-        ["End credits verified in source", Boolean(curated?.end_credits_notes)],
+        ["Curated open-licensed import (not filmmaker-submitted)", "Yes"],
+        ["Licensing metadata recorded", curated ? "Yes" : "No"],
+        ["Poster/still usage notes recorded", curated?.poster_usage_notes ? "Yes" : "No"],
+        [
+          "Visual authorship & AI disclosure notes recorded",
+          curated?.visual_authorship_notes || curated?.no_ai_evidence ? "Yes" : "No",
+        ],
+        ["End credits verified in source", curated?.end_credits_notes ? "Yes" : "No"],
       ]
     : [
-        ["Original work or authorised", film.is_original_work],
-        ["Artwork permission", film.has_artwork_permission],
-        ["No AI-generated visuals confirmed", film.no_ai_visuals_confirmed],
-        ["Publicly available elsewhere", film.is_publicly_available],
-        ["Mature content", film.has_mature_content],
-        ["Graphic violence", film.has_graphic_violence],
-        ["Sensitive subject matter", film.has_sensitive_subject],
+        ["Original work or authorised", film.is_original_work ? "Yes" : "No"],
+        ["Artwork permission", film.has_artwork_permission ? "Yes" : "No"],
+        [
+          "Generative AI in visual elements",
+          film.ai_visual_use ? AI_VISUAL_USE_LABELS[film.ai_visual_use] : "Not disclosed",
+        ],
+        ["Publicly available elsewhere", film.is_publicly_available ? "Yes" : "No"],
+        ["Mature content", film.has_mature_content ? "Yes" : "No"],
+        ["Graphic violence", film.has_graphic_violence ? "Yes" : "No"],
+        ["Sensitive subject matter", film.has_sensitive_subject ? "Yes" : "No"],
       ];
 
   const revisionDeclarationCurrent =
-    pendingRevision?.no_ai_visuals_confirmed === true &&
-    pendingRevision?.no_ai_policy_version === NO_AI_VISUALS_POLICY_VERSION &&
-    Boolean(pendingRevision?.no_ai_confirmed_at);
+    pendingRevision?.ai_visual_use != null &&
+    pendingRevision?.ai_policy_version === HUMAN_CREATED_FILM_POLICY_VERSION &&
+    Boolean(pendingRevision?.ai_confirmed_at);
 
   const filmmakerHref =
     film.owner_username ? `/members/${film.owner_username}` : undefined;
@@ -182,13 +190,16 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                     ["License exceptions", curated.license_exceptions || "None recorded"],
                     ["Modifications", curated.modifications || "Film embedded unmodified"],
                     ["Artwork/poster notes", `${curated.poster_source_url} — ${curated.poster_usage_notes}`],
-                    ["No AI evidence", curated.no_ai_evidence],
+                    [
+                      "Visual authorship & AI disclosure",
+                      curated.visual_authorship_notes || curated.no_ai_evidence,
+                    ],
                     ["End credits notes", curated.end_credits_notes || "Not recorded"],
                     ["Playback notes", curated.playback_notes || "Not recorded"],
                     ["Evidence notes", curated.evidence_notes],
                   ] as Array<[string, string]>
                 ).map(([label, value]) => (
-                  <div key={label} className={label === "Evidence notes" || label === "No AI evidence" || label === "Required attribution" ? "sm:col-span-2" : undefined}>
+                  <div key={label} className={label === "Evidence notes" || label === "Visual authorship & AI disclosure" || label === "Required attribution" ? "sm:col-span-2" : undefined}>
                     <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">{label}</dt>
                     <dd className="mt-1 break-words text-[13px] leading-relaxed text-foreground">{value}</dd>
                   </div>
@@ -265,9 +276,11 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
               <h3 className="font-display text-xl text-foreground">Declarations &amp; links</h3>
               <ul className="mt-4 space-y-2 text-sm">
                 {declarations.map(([label, value]) => (
-                  <li key={label} className="flex items-center justify-between gap-3">
+                  <li key={label} className="flex items-start justify-between gap-3">
                     <span className="text-secondary">{label}</span>
-                    <span className={value ? "text-foreground" : "text-muted"}>{value ? "Yes" : "No"}</span>
+                    <span className={`text-right ${value === "No" || value === "Not disclosed" ? "text-muted" : "text-foreground"}`}>
+                      {value}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -295,31 +308,47 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
 
               <div className="mt-4 rounded-sm border border-accent/25 bg-surface/60 p-3.5">
                 <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-accent-hover">
-                  No AI-Generated Visuals declaration
+                  Human-Created Film Policy disclosure
                 </p>
-                <p className="mt-2 text-xs leading-relaxed text-secondary">{NO_AI_VISUALS_STATEMENT}</p>
+                <p className="mt-2 text-xs leading-relaxed text-secondary">{HUMAN_CREATED_FILM_POLICY_STATEMENT}</p>
                 <dl className="mt-3 space-y-1.5 text-xs">
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted">{isCurated ? "No AI evidence reviewed by curator" : "Confirmed by filmmaker"}</dt>
-                    <dd className={film.no_ai_visuals_confirmed ? "text-foreground" : "text-accent-hover"}>
-                      {film.no_ai_visuals_confirmed ? "Yes" : "No"}
+                    <dt className="text-muted">AI in visual elements</dt>
+                    <dd className="text-right text-foreground">
+                      {film.ai_visual_use ? AI_VISUAL_USE_LABELS[film.ai_visual_use] : "Not disclosed"}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted">Policy version</dt>
-                    <dd className="text-foreground">{film.no_ai_policy_version ?? "—"}</dd>
+                    <dd className="text-foreground">{film.ai_policy_version ?? "—"}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted">Confirmed at</dt>
+                    <dt className="text-muted">Disclosure confirmed at</dt>
                     <dd className="text-foreground">
-                      {film.no_ai_confirmed_at ? formatDateTime(film.no_ai_confirmed_at) : "—"}
+                      {film.ai_confirmed_at ? formatDateTime(film.ai_confirmed_at) : "—"}
                     </dd>
                   </div>
                 </dl>
+                {film.ai_visual_use === "substantial" ? (
+                  <p className="mt-3 rounded-xs border border-accent/40 bg-accent/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+                    Filmmaker disclosed substantial generative AI visual content. Evaluate the actual creative
+                    contribution carefully before approving; minor AI assistance alone is not a reason to reject.
+                  </p>
+                ) : null}
+                {film.ai_visual_use_explanation ? (
+                  <div className="mt-3 border-t border-border-subtle pt-3">
+                    <p className="text-[11px] uppercase tracking-[0.14em] text-muted">
+                      Filmmaker&apos;s AI use explanation
+                    </p>
+                    <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-secondary">
+                      {film.ai_visual_use_explanation}
+                    </p>
+                  </div>
+                ) : null}
                 {film.creative_process_notes ? (
                   <div className="mt-3 border-t border-border-subtle pt-3">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-muted">
-                      {isCurated ? "Curator's No AI evidence notes (staff review)" : "Filmmaker's creative process notes (moderators only)"}
+                      {isCurated ? "Curator's visual authorship notes (staff review)" : "Filmmaker's creative process notes (moderators only)"}
                     </p>
                     <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-secondary">
                       {film.creative_process_notes}
@@ -328,14 +357,12 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 ) : (
                   <p className="mt-3 border-t border-border-subtle pt-3 text-xs text-muted">
                     {isCurated
-                      ? "No No AI evidence notes were recorded for this curated import."
+                      ? "No visual authorship notes were recorded for this curated import."
                       : "No creative process notes were provided by the filmmaker."}
                   </p>
                 )}
                 <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
-                  Policy v{NO_AI_VISUALS_POLICY_VERSION}. Human review only: never reject based solely on an
-                  automated AI-detection score. Filmmakers may provide clarification or evidence of their creative
-                  process in response to feedback.
+                  Policy v{HUMAN_CREATED_FILM_POLICY_VERSION}. {HUMAN_CREATED_FILM_REVIEW_NOTE}
                 </p>
               </div>
             </Card>
@@ -355,9 +382,9 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
 
               {!revisionDeclarationCurrent ? (
                 <Alert tone="warning" className="mt-4">
-                  This proposal does not carry a current No AI-Generated Visuals declaration for policy v
-                  {NO_AI_VISUALS_POLICY_VERSION}. It cannot be approved — reject it or ask the filmmaker to
-                  resubmit with the declaration confirmed.
+                  This proposal does not carry a current Human-Created Film Policy AI disclosure for policy v
+                  {HUMAN_CREATED_FILM_POLICY_VERSION}. It cannot be approved — reject it or ask the filmmaker to
+                  resubmit with the disclosure completed.
                 </Alert>
               ) : null}
 
@@ -407,13 +434,30 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                         </dd>
                       </div>
                       <div className="text-[13px]">
-                        <dt className="text-muted">No AI-Generated Visuals declaration (in this proposal)</dt>
+                        <dt className="text-muted">Human-Created Film Policy disclosure (in this proposal)</dt>
                         <dd className="mt-0.5 text-secondary">
                           {revisionDeclarationCurrent
-                            ? `Confirmed ${formatDateTime(pendingRevision.no_ai_confirmed_at)} · policy v${pendingRevision.no_ai_policy_version}`
-                            : "Missing or outdated — approval is blocked until the filmmaker resubmits with a current confirmation."}
+                            ? `${AI_VISUAL_USE_LABELS[proposed.ai_visual_use]} · disclosed ${formatDateTime(pendingRevision.ai_confirmed_at)} · policy v${pendingRevision.ai_policy_version}`
+                            : "Missing or outdated — approval is blocked until the filmmaker resubmits with a current disclosure."}
                         </dd>
                       </div>
+                      {proposed.ai_visual_use !== "none" && proposed.ai_visual_use_explanation ? (
+                        <div className="text-[13px]">
+                          <dt className="text-muted">AI use explanation (in this proposal)</dt>
+                          <dd className="mt-0.5 whitespace-pre-line text-secondary">
+                            {proposed.ai_visual_use_explanation}
+                          </dd>
+                        </div>
+                      ) : null}
+                      {proposed.ai_visual_use === "substantial" ? (
+                        <div className="text-[13px]">
+                          <dt className="text-muted">Policy warning</dt>
+                          <dd className="mt-0.5 text-secondary">
+                            Substantial generative AI visual content disclosed. Evaluate the actual creative
+                            contribution before approving.
+                          </dd>
+                        </div>
+                      ) : null}
                       {proposed.creative_process_notes ? (
                         <div className="text-[13px]">
                           <dt className="text-muted">Creative process notes (moderators only)</dt>
@@ -440,8 +484,8 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 </div>
               ) : (
                 <Alert tone="error" className="mt-4">
-                  This proposal is invalid or is missing a current No AI-Generated Visuals declaration, so it
-                  cannot be approved. Reject it and ask the filmmaker to resubmit with the declaration confirmed.
+                  This proposal is invalid or is missing a current Human-Created Film Policy AI disclosure, so it
+                  cannot be approved. Reject it and ask the filmmaker to resubmit with the disclosure completed.
                 </Alert>
               )}
 

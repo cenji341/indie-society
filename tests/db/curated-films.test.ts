@@ -7,6 +7,7 @@ import {
   createTestUser,
   type TestUser,
 } from "../helpers/supabase";
+import { HUMAN_CREATED_FILM_POLICY_VERSION } from "../../lib/policy/ai-visuals";
 
 /**
  * Curated open-licensed film workflow and security tests against the linked
@@ -97,9 +98,25 @@ describe("curated open-licensed films", () => {
     expect(typeof data).toBe("string");
     filmId = data as string;
 
+    // Non-admins cannot set the curated AI disclosure; admins record it explicitly.
+    for (const client of [member.client, moderator.client, anon]) {
+      const { error } = await client.rpc("admin_set_curated_ai_disclosure", {
+        p_film_id: filmId,
+        p_ai_visual_use: "minor_supporting",
+        p_ai_visual_use_explanation: "Not allowed.",
+      });
+      expect(error).not.toBeNull();
+    }
+    const { error: disclosureError } = await adminUser.client.rpc("admin_set_curated_ai_disclosure", {
+      p_film_id: filmId,
+      p_ai_visual_use: "minor_supporting",
+      p_ai_visual_use_explanation: "Minor AI cleanup on a test still; created by a human team.",
+    });
+    expect(disclosureError).toBeNull();
+
     const { data: film } = await admin
       .from("films")
-      .select("source_type, owner_id, moderation_status, publication_status, is_featured, runtime_minutes, no_ai_visuals_confirmed, no_ai_policy_version")
+      .select("source_type, owner_id, moderation_status, publication_status, is_featured, runtime_minutes, ai_visual_use, ai_visual_use_explanation, ai_policy_version")
       .eq("id", filmId)
       .single();
     expect(film).toMatchObject({
@@ -109,13 +126,14 @@ describe("curated open-licensed films", () => {
       publication_status: "unpublished",
       is_featured: false,
       runtime_minutes: 10,
-      no_ai_visuals_confirmed: true,
-      no_ai_policy_version: "2026-12-23.1",
+      ai_visual_use: "minor_supporting",
+      ai_policy_version: HUMAN_CREATED_FILM_POLICY_VERSION,
     });
+    expect(film?.ai_visual_use_explanation).toContain("Minor AI cleanup");
 
     const { data: metadata } = await admin
       .from("curated_film_metadata")
-      .select("license_name, runtime_seconds, creator_name, production_studio")
+      .select("license_name, runtime_seconds, creator_name, production_studio, visual_authorship_notes")
       .eq("film_id", filmId)
       .single();
     expect(metadata).toMatchObject({
@@ -124,6 +142,7 @@ describe("curated open-licensed films", () => {
       creator_name: "Test Director",
       production_studio: "Blender Foundation — Test Project",
     });
+    expect(metadata?.visual_authorship_notes).toContain("traditional 3D animation");
 
     const { data: credits } = await admin.from("credits").select("person_name, credit_type, profile_id").eq("film_id", filmId);
     expect(credits).toEqual([{ person_name: "Test Director", credit_type: "director", profile_id: null }]);
@@ -227,7 +246,7 @@ describe("curated open-licensed films", () => {
 
     const { data: publicMeta, error: metaError } = await anon
       .from("curated_film_metadata")
-      .select("license_name, license_url, required_attribution, original_source_url, no_ai_evidence")
+      .select("license_name, license_url, required_attribution, original_source_url, visual_authorship_notes")
       .eq("film_id", filmId)
       .single();
     expect(metaError).toBeNull();
@@ -236,6 +255,7 @@ describe("curated open-licensed films", () => {
       license_url: "https://creativecommons.org/licenses/by/4.0/",
       original_source_url: "https://example.org/about",
     });
+    expect(publicMeta?.visual_authorship_notes).toContain("traditional 3D animation");
 
     const { data: publicCredits } = await anon
       .from("published_film_credits")

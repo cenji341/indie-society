@@ -2,12 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/shared/legal-page";
 import {
-  NO_AI_VISUALS_DECLARATION,
-  NO_AI_VISUALS_PERMITTED_EXAMPLES,
-  NO_AI_VISUALS_POLICY_VERSION,
-  NO_AI_VISUALS_PROHIBITED_EXAMPLES,
-  NO_AI_VISUALS_REVIEW_NOTE,
-  NO_AI_VISUALS_STATEMENT,
+  AI_VISUAL_USE_DESCRIPTIONS,
+  AI_VISUAL_USE_DISCLOSURE_NOTE,
+  AI_VISUAL_USE_LABELS,
+  AI_VISUAL_USE_MINOR_NOTE,
+  AI_VISUAL_USE_OPTIONS,
+  AI_VISUAL_USE_QUESTION,
+  AI_VISUAL_USE_SUBSTANTIAL_WARNING,
+  HUMAN_CREATED_FILM_ALLOWED_EXAMPLES,
+  HUMAN_CREATED_FILM_POLICY_STATEMENT,
+  HUMAN_CREATED_FILM_POLICY_VERSION,
+  HUMAN_CREATED_FILM_PROHIBITED_EXAMPLES,
+  HUMAN_CREATED_FILM_REVIEW_NOTE,
+  HUMAN_CREATED_FILM_SHORT_EXPLANATION,
 } from "@/lib/policy/ai-visuals";
 
 export const metadata: Metadata = {
@@ -26,48 +33,47 @@ export default function SubmissionGuidelinesPage() {
       draftNotice={false}
     >
       <section
-        id="no-ai-visuals"
-        aria-labelledby="no-ai-visuals-heading"
+        id="human-created-films"
+        aria-labelledby="human-created-films-heading"
         className="not-prose mb-10 scroll-mt-24 rounded-md border border-accent/35 bg-card p-5 sm:p-7"
       >
+        <span id="no-ai-visuals" aria-hidden="true" />
         <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="accent-dot" aria-hidden="true" />
           <span>Official policy</span>
-          <span className="whitespace-nowrap">v{NO_AI_VISUALS_POLICY_VERSION}</span>
+          <span className="whitespace-nowrap">v{HUMAN_CREATED_FILM_POLICY_VERSION}</span>
         </p>
         <h2
-          id="no-ai-visuals-heading"
+          id="human-created-films-heading"
           className="mt-3 font-display text-2xl leading-tight text-foreground sm:text-3xl"
         >
-          No AI-Generated Visuals
+          Human-Created Film Policy
         </h2>
         <p className="mt-4 text-[15px] font-medium leading-relaxed text-foreground">
-          {NO_AI_VISUALS_STATEMENT}
+          {HUMAN_CREATED_FILM_POLICY_STATEMENT}
         </p>
         <p className="mt-4 text-sm leading-relaxed text-secondary">
-          Indie Society supports human-created filmmaking and visual artistry.{" "}
+          {HUMAN_CREATED_FILM_SHORT_EXPLANATION}{" "}
           <strong className="font-medium text-foreground">
-            Films containing generative AI-created visuals are not eligible for publication.
+            Do not reject a film simply because AI was used somewhere in its workflow.
           </strong>{" "}
-          This applies to every submitted visual creative asset — not just the film itself. Human editing of
-          AI-generated visuals does not make those visuals eligible. The restriction targets{" "}
-          <em>generated visual content</em>: using software that merely includes AI-assisted features is not
-          prohibited.
+          Judge the actual contribution of AI to the finished film. Primarily AI-generated films and films with
+          substantial AI-generated scenes or sequences are not accepted.
         </p>
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
-            <h3 className="text-sm font-medium text-foreground">Not permitted</h3>
+            <h3 className="text-sm font-medium text-foreground">Allowed</h3>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-secondary">
-              {NO_AI_VISUALS_PROHIBITED_EXAMPLES.map((example) => (
+              {HUMAN_CREATED_FILM_ALLOWED_EXAMPLES.map((example) => (
                 <li key={example}>{example}</li>
               ))}
             </ul>
           </div>
           <div>
-            <h3 className="text-sm font-medium text-foreground">Permitted</h3>
+            <h3 className="text-sm font-medium text-foreground">Not accepted</h3>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-secondary">
-              {NO_AI_VISUALS_PERMITTED_EXAMPLES.map((example) => (
+              {HUMAN_CREATED_FILM_PROHIBITED_EXAMPLES.map((example) => (
                 <li key={example}>{example}</li>
               ))}
             </ul>
@@ -75,32 +81,38 @@ export default function SubmissionGuidelinesPage() {
         </div>
 
         <div className="mt-7 rounded-sm border border-border-subtle bg-surface/60 p-4">
-          <h3 className="text-sm font-medium text-foreground">Mandatory declaration</h3>
-          <p className="mt-2 text-sm italic leading-relaxed text-secondary">
-            “{NO_AI_VISUALS_DECLARATION}”
-          </p>
+          <h3 className="text-sm font-medium text-foreground">Submission disclosure</h3>
+          <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">{AI_VISUAL_USE_QUESTION}</p>
+          <ul className="mt-3 space-y-2 text-sm leading-relaxed text-secondary">
+            {AI_VISUAL_USE_OPTIONS.map((option) => (
+              <li key={option}>
+                <strong className="font-medium text-foreground">{AI_VISUAL_USE_LABELS[option]}</strong>{" "}
+                {AI_VISUAL_USE_DESCRIPTIONS[option]}
+              </li>
+            ))}
+          </ul>
           <p className="mt-3 text-xs leading-relaxed text-muted">
-            Every filmmaker must actively tick this declaration before submitting — it is never preselected.
-            Submissions are blocked on the server without it. The declaration, policy version
-            (v{NO_AI_VISUALS_POLICY_VERSION}) and confirmation timestamp are stored with your submission.
-            The same confirmation is required when proposing changes to an approved film.
+            {AI_VISUAL_USE_DISCLOSURE_NOTE} There is no preselected answer. If you choose minor supporting
+            elements you may add an optional explanation. {AI_VISUAL_USE_MINOR_NOTE} If you choose substantial
+            visual content, the form warns: {AI_VISUAL_USE_SUBSTANTIAL_WARNING}
           </p>
         </div>
 
         <div className="mt-4 rounded-sm border border-border-subtle bg-surface/60 p-4">
           <h3 className="text-sm font-medium text-foreground">Human review &amp; clarification</h3>
-          <p className="mt-2 text-sm leading-relaxed text-secondary">{NO_AI_VISUALS_REVIEW_NOTE}</p>
+          <p className="mt-2 text-sm leading-relaxed text-secondary">{HUMAN_CREATED_FILM_REVIEW_NOTE}</p>
           <p className="mt-2 text-sm leading-relaxed text-secondary">
             In the submission form you can add optional <strong className="font-medium text-foreground">creative
             process notes</strong> describing how your visuals were made. Moderators can see these notes and
-            can request clarification or evidence of your process through feedback. Anyone signed in can also
-            report a published film for suspected AI-generated visuals; a moderator reviews each report by hand.
+            can request clarification through feedback. Anyone signed in can also report a published film for
+            suspected primarily/substantially AI-generated visuals or a misleading AI-use disclosure; a
+            moderator reviews each report by hand. Minor AI assistance does not automatically prevent approval.
           </p>
         </div>
 
         <p className="mt-4 text-sm leading-relaxed text-secondary">
-          A film found to contain generative AI-created visuals will be rejected or unpublished and is not
-          eligible for publication on Indie Society. See also{" "}
+          A film found to be primarily or substantially AI-generated, or whose AI use was misrepresented, will be
+          rejected or unpublished and is not eligible for publication on Indie Society. See also{" "}
           <Link href="/guidelines" className="text-foreground underline underline-offset-2">
             community guidelines
           </Link>{" "}
@@ -175,18 +187,20 @@ export default function SubmissionGuidelinesPage() {
         <li>that the film is your original work or you are authorised to submit it;</li>
         <li>that you have permission to use the supplied artwork;</li>
         <li>
-          <strong>that your film and all submitted visual materials contain no generative AI-created imagery,
-          footage, animation or other visual creative content</strong> (the No AI-Generated Visuals
-          declaration — required, never preselected);
+          <strong>your generative AI visual-use disclosure</strong> — whether generative AI was used to create
+          any visual elements (<em>No</em>; <em>Yes, for minor supporting elements</em>; or{" "}
+          <em>Yes, for substantial visual content</em>) under the Human-Created Film Policy (required, never
+          preselected; an optional explanation may be added for minor supporting AI);
         </li>
         <li>whether the film is already publicly available;</li>
         <li>whether it contains mature content, graphic violence or sensitive subject matter.</li>
       </ul>
       <p>
-        All three confirmations above are required before submission, and the declaration is also enforced on
-        the server. You may add optional creative process notes for moderators, describing how your visuals
-        were made. Content flags are shown on the public film page as content notes so audiences can choose
-        responsibly.
+        All confirmations above are required before submission, and the AI disclosure is also enforced on the
+        server. Selecting minor supporting AI does not automatically reject your film; moderators evaluate its
+        actual creative contribution. You may add optional creative process notes for moderators, describing
+        how your visuals were made. Content flags are shown on the public film page as content notes so
+        audiences can choose responsibly.
       </p>
 
       <h2>Drafts and editing</h2>
@@ -210,8 +224,8 @@ export default function SubmissionGuidelinesPage() {
         <li>
           <strong>Outcomes.</strong> A moderator can approve the film, request changes with written feedback
           (which you can see in your dashboard before resubmitting), or reject it with a reason — including
-          the AI-generated visual content violation category where the No AI-Generated Visuals policy is
-          breached. You are notified in-app for each outcome.
+          the primarily/substantially AI-generated visuals violation category where the Human-Created Film
+          Policy is breached. You are notified in-app for each outcome.
         </li>
         <li>
           <strong>Approval → Published.</strong> Approval does not publish a film automatically. A moderator

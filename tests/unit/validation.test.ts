@@ -49,13 +49,17 @@ import {
   roleChangeSchema,
 } from "@/lib/validation/moderation";
 import {
+  AI_VISUAL_USE_LABELS,
+  AI_VISUAL_USE_OPTIONS,
+  AI_VISUAL_USE_QUESTION,
+  AI_VISUAL_USE_REQUIRED_ERROR,
+  AI_VISUAL_USE_SUBSTANTIAL_WARNING,
   AI_VISUALS_VIOLATION_CATEGORY,
+  HUMAN_CREATED_FILM_ALLOWED_EXAMPLES,
+  HUMAN_CREATED_FILM_POLICY_STATEMENT,
+  HUMAN_CREATED_FILM_POLICY_VERSION,
+  HUMAN_CREATED_FILM_PROHIBITED_EXAMPLES,
   MODERATION_VIOLATION_CATEGORIES,
-  NO_AI_VISUALS_DECLARATION,
-  NO_AI_VISUALS_PERMITTED_EXAMPLES,
-  NO_AI_VISUALS_POLICY_VERSION,
-  NO_AI_VISUALS_PROHIBITED_EXAMPLES,
-  NO_AI_VISUALS_STATEMENT,
   isModerationViolationCategory,
   violationCategoryLabel,
 } from "@/lib/policy/ai-visuals";
@@ -269,7 +273,8 @@ describe("film submission validation", () => {
     hasMatureContent: false,
     hasGraphicViolence: false,
     hasSensitiveSubject: true,
-    noAiVisualsConfirmed: true,
+    aiVisualUse: "none",
+    aiVisualUseExplanation: "",
   };
   const validSubmission = {
     basic,
@@ -327,25 +332,62 @@ describe("film submission validation", () => {
     expect(result.success).toBe(true);
   });
 
-  it("POLICY: rejects a submission without the No AI-Generated Visuals declaration", () => {
-    expect(NO_AI_VISUALS_DECLARATION).toBe(
-      "I confirm that my film and all submitted visual materials contain no generative AI-created imagery, footage, animation, or other visual creative content.",
+  it("POLICY: requires an active Human-Created Film Policy AI visual-use disclosure", () => {
+    expect(AI_VISUAL_USE_QUESTION).toBe(
+      "Was generative AI used to create any visual elements in this film?",
     );
+    expect(AI_VISUAL_USE_OPTIONS).toEqual(["none", "minor_supporting", "substantial"]);
+    expect(AI_VISUAL_USE_LABELS).toEqual({
+      none: "No.",
+      minor_supporting: "Yes, for minor supporting elements.",
+      substantial: "Yes, for substantial visual content.",
+    });
     const missing = submissionReviewSchema.safeParse({
       ...validSubmission,
-      declarations: { ...declarations, noAiVisualsConfirmed: false },
+      declarations: { ...declarations, aiVisualUse: "" },
     });
     expect(missing.success).toBe(false);
     if (!missing.success) {
-      const issue = missing.error.issues.find((i) => i.path.join(".") === "declarations.noAiVisualsConfirmed");
-      expect(issue?.message).toBe(NO_AI_VISUALS_DECLARATION);
+      const issue = missing.error.issues.find((i) => i.path.join(".") === "declarations.aiVisualUse");
+      expect(issue?.message).toBe(AI_VISUAL_USE_REQUIRED_ERROR);
     }
 
-    // The declaration is never preselected.
-    expect(EMPTY_DECLARATIONS.noAiVisualsConfirmed).toBe(false);
-    expect(createEmptySubmission().declarations.noAiVisualsConfirmed).toBe(false);
-    expect(declarationsSchema.safeParse({ ...declarations, noAiVisualsConfirmed: false }).success).toBe(true);
-    expect(declarationsSchema.safeParse({ ...declarations, noAiVisualsConfirmed: "yes" }).success).toBe(false);
+    // The disclosure is never preselected for a new submission or draft.
+    expect(EMPTY_DECLARATIONS.aiVisualUse).toBe("");
+    expect(createEmptySubmission().declarations.aiVisualUse).toBe("");
+    expect(declarationsSchema.safeParse({ ...declarations, aiVisualUse: "" }).success).toBe(true);
+    expect(declarationsSchema.safeParse({ ...declarations, aiVisualUse: "yes" }).success).toBe(false);
+  });
+
+  it("POLICY: allows minor AI assistance without automatic rejection and warns on substantial use", () => {
+    const minor = submissionReviewSchema.safeParse({
+      ...validSubmission,
+      declarations: {
+        ...declarations,
+        aiVisualUse: "minor_supporting",
+        aiVisualUseExplanation: "AI cleanup used on a few background plates; all animation is hand-made.",
+      },
+    });
+    expect(minor.success).toBe(true);
+
+    const minorWithoutExplanation = submissionReviewSchema.safeParse({
+      ...validSubmission,
+      declarations: { ...declarations, aiVisualUse: "minor_supporting", aiVisualUseExplanation: "" },
+    });
+    expect(minorWithoutExplanation.success).toBe(true);
+
+    const substantial = submissionReviewSchema.safeParse({
+      ...validSubmission,
+      declarations: { ...declarations, aiVisualUse: "substantial", aiVisualUseExplanation: "Most VFX shots." },
+    });
+    expect(substantial.success).toBe(true);
+    expect(AI_VISUAL_USE_SUBSTANTIAL_WARNING).toMatch(/may not qualify/);
+
+    const tooLong = submissionReviewSchema.safeParse({
+      ...validSubmission,
+      declarations: { ...declarations, aiVisualUse: "minor_supporting", aiVisualUseExplanation: "x".repeat(2001) },
+    });
+    expect(tooLong.success).toBe(false);
   });
 
   it("rejects submissions missing rights confirmations or guidelines acceptance", () => {
@@ -391,11 +433,11 @@ describe("film submission validation", () => {
     };
     const parsed = draftSaveSchema.safeParse(minimalDraft);
     expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.declarations.noAiVisualsConfirmed).toBe(false);
+    if (parsed.success) expect(parsed.data.declarations.aiVisualUse).toBe("");
     expect(draftSaveSchema.safeParse({ ...minimalDraft, title: "" }).success).toBe(false);
   });
 
-  it("revision proposals require the current No AI-Generated Visuals declaration", () => {
+  it("revision proposals carry a current Human-Created Film Policy AI-use disclosure", () => {
     const validRevision = {
       ...basic,
       release_year: 2025,
@@ -419,39 +461,46 @@ describe("film submission validation", () => {
       has_mature_content: false,
       has_graphic_violence: false,
       has_sensitive_subject: false,
-      no_ai_visuals_confirmed: true,
+      ai_visual_use: "none",
+      ai_visual_use_explanation: "",
     };
     expect(revisionProposedDataSchema.safeParse(validRevision).success).toBe(true);
     expect(
-      revisionProposedDataSchema.safeParse({ ...validRevision, no_ai_visuals_confirmed: false }).success,
+      revisionProposedDataSchema.safeParse({ ...validRevision, ai_visual_use: "minor_supporting", ai_visual_use_explanation: "Minor cleanup." }).success,
+    ).toBe(true);
+    expect(
+      revisionProposedDataSchema.safeParse({ ...validRevision, ai_visual_use: "yes" }).success,
     ).toBe(false);
     expect(
-      revisionProposedDataSchema.safeParse({ ...validRevision, no_ai_policy_version: "old-version" }).success,
+      revisionProposedDataSchema.safeParse({ ...validRevision, ai_policy_version: "old-version" }).success,
     ).toBe(false);
     expect(
-      revisionProposedDataSchema.safeParse({ ...validRevision, no_ai_policy_version: NO_AI_VISUALS_POLICY_VERSION })
+      revisionProposedDataSchema.safeParse({ ...validRevision, ai_policy_version: HUMAN_CREATED_FILM_POLICY_VERSION })
         .success,
     ).toBe(true);
   });
 });
 
-describe("AI visuals policy constants", () => {
-  it("contains the required statement and declaration wording", () => {
-    expect(NO_AI_VISUALS_STATEMENT).toBe(
-      "Indie Society is dedicated to human creativity. We do not accept films or artwork containing AI-generated visuals.",
+describe("Human-Created Film Policy constants", () => {
+  it("contains the required statement and version", () => {
+    expect(HUMAN_CREATED_FILM_POLICY_STATEMENT).toBe(
+      "Indie Society is a platform dedicated to human creativity and independent filmmaking. We welcome films that use AI as a minor supporting tool, but we do not accept films where AI-generated visuals make up a substantial part of the creative work. Our focus is on celebrating real filmmakers, original storytelling, and human artistic expression.",
     );
-    expect(NO_AI_VISUALS_POLICY_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
+    expect(HUMAN_CREATED_FILM_POLICY_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
   });
 
-  it("lists prohibited and permitted techniques and includes the AI violation category", () => {
-    expect(NO_AI_VISUALS_PROHIBITED_EXAMPLES.length).toBeGreaterThan(3);
-    expect(NO_AI_VISUALS_PERMITTED_EXAMPLES.join(" ")).toMatch(/Traditional CGI/);
-    expect(NO_AI_VISUALS_PERMITTED_EXAMPLES.join(" ")).toMatch(/Practical effects/);
-    expect(NO_AI_VISUALS_PERMITTED_EXAMPLES.join(" ")).toMatch(/AI-assisted features/);
+  it("lists allowed and prohibited AI use and includes the violation category", () => {
+    expect(HUMAN_CREATED_FILM_ALLOWED_EXAMPLES.length).toBeGreaterThan(5);
+    expect(HUMAN_CREATED_FILM_ALLOWED_EXAMPLES.join(" ")).toMatch(/Traditional filmmaking and animation/);
+    expect(HUMAN_CREATED_FILM_ALLOWED_EXAMPLES.join(" ")).toMatch(/AI-assisted editing, restoration, or cleanup/);
+    expect(HUMAN_CREATED_FILM_ALLOWED_EXAMPLES.join(" ")).toMatch(/Minor AI-generated visual effects/);
+    expect(HUMAN_CREATED_FILM_PROHIBITED_EXAMPLES.join(" ")).toMatch(/primarily AI-generated/);
+    expect(HUMAN_CREATED_FILM_PROHIBITED_EXAMPLES.join(" ")).toMatch(/substantial AI-generated scenes/);
+    expect(HUMAN_CREATED_FILM_PROHIBITED_EXAMPLES.join(" ")).toMatch(/Misrepresenting the extent/);
     expect(MODERATION_VIOLATION_CATEGORIES).toContain(AI_VISUALS_VIOLATION_CATEGORY);
     expect(isModerationViolationCategory("ai_generated_visuals")).toBe(true);
     expect(isModerationViolationCategory("made_up")).toBe(false);
-    expect(violationCategoryLabel("ai_generated_visuals")).toBe("AI-generated visual content");
+    expect(violationCategoryLabel("ai_generated_visuals")).toBe("Primarily or substantially AI-generated visuals");
     expect(violationCategoryLabel(null)).toBeNull();
   });
 });
@@ -525,7 +574,9 @@ describe("query parameter parsing", () => {
 
 describe("community reports", () => {
   it("accepts all documented reasons including suspected AI-generated visuals", () => {
-    expect(REPORT_REASON_LABELS.ai_generated_visuals).toBe("Suspected AI-generated visuals");
+    expect(REPORT_REASON_LABELS.ai_generated_visuals).toBe(
+      "Suspected primarily/substantially AI-generated visuals",
+    );
     for (const reason of ["copyright", "misleading", "inappropriate", "harassment", "ai_generated_visuals", "other"]) {
       const details = reason === "other" || reason === "ai_generated_visuals" ? "Enough detail to explain." : "";
       expect(
@@ -589,7 +640,7 @@ describe("moderation validation", () => {
     const rejected = moderationDecisionSchema.safeParse({
       filmId,
       decision: "rejected",
-      filmmakerFeedback: "Rejected under the No AI-Generated Visuals policy.",
+      filmmakerFeedback: "Rejected under the Human-Created Film Policy: substantial AI-generated visuals.",
       privateNotes: "Human review notes",
       reason: "AI visuals",
       violationCategory: "ai_generated_visuals",
@@ -642,7 +693,7 @@ describe("moderation validation", () => {
       revisionDecisionSchema.safeParse({
         revisionId,
         decision: "rejected",
-        feedback: "Proposed changes violate the No AI-Generated Visuals policy.",
+        feedback: "Proposed changes do not qualify under the Human-Created Film Policy.",
         privateNotes: "",
         violationCategory: "ai_generated_visuals",
       }).success,

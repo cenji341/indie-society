@@ -134,7 +134,7 @@ export function buildNotificationEmail({
                   <a href="${safeSettingsUrl}" style="color:#C9A44C;">Email preferences</a>
                 </p>
                 <p style="margin:14px 0 0 0;color:#8F8C84;">
-                  Indie Society is dedicated to human creativity. We do not accept films or artwork containing AI-generated visuals.
+                  Indie Society welcomes films that use AI as a minor supporting tool, but we do not accept films where AI-generated visuals make up a substantial part of the creative work.
                 </p>
               </td>
             </tr>
@@ -161,7 +161,7 @@ export function buildNotificationEmail({
     `Manage email preferences: ${settingsUrl}`,
     `Notifications: ${notificationsUrl}`,
     "",
-    "Indie Society is dedicated to human creativity. We do not accept films or artwork containing AI-generated visuals.",
+    "Indie Society welcomes films that use AI as a minor supporting tool, but we do not accept films where AI-generated visuals make up a substantial part of the creative work.",
   ].join("\n");
 
   return { subject, html, text, actionUrl };

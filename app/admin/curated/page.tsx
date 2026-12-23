@@ -21,8 +21,8 @@ export default async function AdminCuratedPage() {
         <div>
           <h2 className="font-display text-2xl text-foreground">Curated open-licensed films</h2>
           <p className="mt-1 max-w-3xl text-sm leading-relaxed text-secondary">
-            Import complete, legally reusable open-licensed films with recorded license, attribution, source
-            and No AI-Generated Visuals evidence. These are <strong className="text-foreground">not filmmaker
+            Import complete, legally reusable open-licensed films with recorded license, attribution, source,
+            visual authorship and AI-use disclosure under the Human-Created Film Policy. These are <strong className="text-foreground">not filmmaker
             submissions</strong> and never create fake creator accounts. Records stay private drafts until an
             administrator submits them, a moderator/admin approves them through human review, and an
             administrator publishes them as a separate audited action.

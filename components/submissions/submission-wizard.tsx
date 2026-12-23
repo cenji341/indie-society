@@ -37,10 +37,17 @@ import {
   type DeclarationsInput,
 } from "@/lib/validation/film";
 import {
-  NO_AI_VISUALS_DECLARATION,
-  NO_AI_VISUALS_POLICY_VERSION,
-  NO_AI_VISUALS_SHORT_EXPLANATION,
-  NO_AI_VISUALS_STATEMENT,
+  AI_VISUAL_USE_DESCRIPTIONS,
+  AI_VISUAL_USE_DISCLOSURE_NOTE,
+  AI_VISUAL_USE_LABELS,
+  AI_VISUAL_USE_MINOR_NOTE,
+  AI_VISUAL_USE_OPTIONS,
+  AI_VISUAL_USE_QUESTION,
+  AI_VISUAL_USE_REQUIRED_ERROR,
+  AI_VISUAL_USE_SUBSTANTIAL_WARNING,
+  HUMAN_CREATED_FILM_POLICY_STATEMENT,
+  HUMAN_CREATED_FILM_POLICY_VERSION,
+  HUMAN_CREATED_FILM_SHORT_EXPLANATION,
 } from "@/lib/policy/ai-visuals";
 import {
   IMAGE_EXTENSIONS,
@@ -203,8 +210,8 @@ function validateStep(step: number, state: WizardState): string[] {
     if (!state.declarations.hasArtworkPermission) {
       errors.push("Confirm that you have permission to use the supplied artwork.");
     }
-    if (!state.declarations.noAiVisualsConfirmed) {
-      errors.push(NO_AI_VISUALS_DECLARATION);
+    if (!state.declarations.aiVisualUse) {
+      errors.push(AI_VISUAL_USE_REQUIRED_ERROR);
     }
     if (state.creativeProcessNotes.trim().length > FILM_LIMITS.creativeProcessNotesMax) {
       errors.push(
@@ -739,31 +746,29 @@ export function SubmissionWizard({
 
       {/* Official policy shown before the filmmaker begins submitting -------- */}
       <section
-        aria-labelledby="no-ai-policy-notice-heading"
+        aria-labelledby="human-created-film-policy-notice-heading"
         className="rounded-md border border-accent/30 bg-card p-5 sm:p-6"
       >
         <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="accent-dot" aria-hidden="true" />
           <span>Official policy</span>
-          <span className="whitespace-nowrap">v{NO_AI_VISUALS_POLICY_VERSION}</span>
+          <span className="whitespace-nowrap">v{HUMAN_CREATED_FILM_POLICY_VERSION}</span>
         </p>
-        <h2 id="no-ai-policy-notice-heading" className="mt-2 font-display text-2xl leading-tight text-foreground">
-          No AI-Generated Visuals
+        <h2 id="human-created-film-policy-notice-heading" className="mt-2 font-display text-2xl leading-tight text-foreground">
+          Human-Created Film Policy
         </h2>
-        <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">{NO_AI_VISUALS_STATEMENT}</p>
+        <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">{HUMAN_CREATED_FILM_POLICY_STATEMENT}</p>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-secondary">
-          {NO_AI_VISUALS_SHORT_EXPLANATION} Human editing of AI-generated visuals does not make them eligible.
-          The restriction applies to generated visual content — not to software that merely includes
-          AI-assisted features.
+          {HUMAN_CREATED_FILM_SHORT_EXPLANATION}
         </p>
         <p className="mt-3 text-sm leading-relaxed text-secondary">
-          Before submitting you must actively confirm the No AI-Generated Visuals declaration (Step 4).{" "}
+          In Step 4 you will be asked: <strong className="font-medium text-foreground">{AI_VISUAL_USE_QUESTION}</strong>{" "}
           <Link
-            href="/submission-guidelines#no-ai-visuals"
+            href="/submission-guidelines#human-created-films"
             target="_blank"
             className="text-foreground underline underline-offset-2 hover:text-accent-hover"
           >
-            Read the full policy and examples of prohibited and permitted techniques
+            Read the full policy and examples of allowed and prohibited AI use
           </Link>
           .
         </p>
@@ -1296,42 +1301,104 @@ export function SubmissionWizard({
                   This includes artwork created by someone else on the production&apos;s behalf.
                 </span>
               </label>
-              <label className="flex cursor-pointer items-start gap-3 rounded-sm border border-accent/35 bg-accent/[0.04] p-4">
-                <Checkbox
-                  checked={state.declarations.noAiVisualsConfirmed}
-                  onCheckedChange={(checked) =>
-                    update((prev) => ({
-                      ...prev,
-                      declarations: { ...prev.declarations, noAiVisualsConfirmed: checked === true },
-                    }))
-                  }
-                  aria-labelledby="decl-no-ai-label"
-                  aria-describedby="decl-no-ai-help"
-                />
-                <span id="decl-no-ai-label" className="text-sm leading-relaxed text-foreground">
-                  <span className="mb-1 flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-accent-hover">
-                      No AI-Generated Visuals · required
+            </fieldset>
+
+            <fieldset className="rounded-md border border-accent/35 bg-accent/[0.04] p-4">
+              <legend className="px-1 text-sm font-medium text-foreground">
+                Human-Created Film Policy · required
+              </legend>
+              <p id="ai-visual-use-question" className="text-sm font-medium leading-relaxed text-foreground">
+                {AI_VISUAL_USE_QUESTION}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-secondary">
+                {AI_VISUAL_USE_DISCLOSURE_NOTE} Policy version {HUMAN_CREATED_FILM_POLICY_VERSION}. Nothing is
+                preselected — choose the answer that best reflects the finished film.
+              </p>
+              <div className="mt-3 space-y-2" role="radiogroup" aria-labelledby="ai-visual-use-question">
+                {AI_VISUAL_USE_OPTIONS.map((option) => (
+                  <label
+                    key={option}
+                    className={`flex cursor-pointer items-start gap-3 rounded-sm border p-3.5 transition-colors ${
+                      state.declarations.aiVisualUse === option
+                        ? "border-accent/60 bg-accent/10"
+                        : "border-border-subtle bg-surface/60 hover:border-border"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="aiVisualUse"
+                      value={option}
+                      checked={state.declarations.aiVisualUse === option}
+                      onChange={() =>
+                        update((prev) => ({
+                          ...prev,
+                          declarations: {
+                            ...prev.declarations,
+                            aiVisualUse: option,
+                            aiVisualUseExplanation:
+                              option === "none" ? "" : prev.declarations.aiVisualUseExplanation,
+                          },
+                        }))
+                      }
+                      className="mt-1 h-4 w-4 accent-[#D4AF37]"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-foreground">
+                        {AI_VISUAL_USE_LABELS[option]}
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-secondary">
+                        {AI_VISUAL_USE_DESCRIPTIONS[option]}
+                      </span>
                     </span>
-                    <Link
-                      href="/submission-guidelines#no-ai-visuals"
-                      target="_blank"
-                      className="text-xs text-secondary underline underline-offset-2 hover:text-foreground"
-                    >
-                      Read the policy
-                    </Link>
-                  </span>
-                  <span className="block font-medium">{NO_AI_VISUALS_DECLARATION}</span>
-                  <span id="decl-no-ai-help" className="mt-1 block text-xs leading-relaxed text-secondary">
-                    This includes footage, animation, characters, backgrounds, environments, visual effects,
-                    posters, thumbnails and other submitted visual materials. Traditional CGI, 3D animation,
-                    digital illustration, photography, practical effects, compositing and non-generative editing
-                    tools are permitted. Policy version {NO_AI_VISUALS_POLICY_VERSION}. Your confirmation date,
-                    time and policy version are stored with your submission. You must tick this box yourself — it
-                    is never preselected.
-                  </span>
-                </span>
-              </label>
+                  </label>
+                ))}
+              </div>
+              {state.declarations.aiVisualUse === "substantial" ? (
+                <Alert tone="warning" className="mt-3 text-xs">
+                  {AI_VISUAL_USE_SUBSTANTIAL_WARNING}
+                </Alert>
+              ) : null}
+              {state.declarations.aiVisualUse === "minor_supporting" ? (
+                <p className="mt-3 text-xs leading-relaxed text-secondary">{AI_VISUAL_USE_MINOR_NOTE}</p>
+              ) : null}
+              {state.declarations.aiVisualUse === "minor_supporting" ||
+              state.declarations.aiVisualUse === "substantial" ? (
+                <div className="mt-4">
+                  <Field
+                    label="AI use explanation (optional)"
+                    htmlFor="aiVisualUseExplanation"
+                    hint={`Optional · ${state.declarations.aiVisualUseExplanation.length}/${FILM_LIMITS.aiVisualUseExplanationMax} · shared with moderators`}
+                  >
+                    <Textarea
+                      id="aiVisualUseExplanation"
+                      value={state.declarations.aiVisualUseExplanation}
+                      onChange={(event) =>
+                        update((prev) => ({
+                          ...prev,
+                          declarations: {
+                            ...prev.declarations,
+                            aiVisualUseExplanation: event.target.value,
+                          },
+                        }))
+                      }
+                      rows={3}
+                      maxLength={FILM_LIMITS.aiVisualUseExplanationMax}
+                      placeholder="Optional: briefly describe what AI was used for in the visual elements (e.g. cleanup, a small incidental background element)."
+                    />
+                  </Field>
+                </div>
+              ) : null}
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                <Link
+                  href="/submission-guidelines#human-created-films"
+                  target="_blank"
+                  className="text-secondary underline underline-offset-2 hover:text-foreground"
+                >
+                  Read the full Human-Created Film Policy
+                </Link>
+                . Minor AI assistance does not automatically prevent approval — moderators evaluate the actual
+                contribution of AI to the finished film.
+              </p>
             </fieldset>
 
             <Field
@@ -1345,13 +1412,12 @@ export function SubmissionWizard({
                 onChange={(event) => update((prev) => ({ ...prev, creativeProcessNotes: event.target.value }))}
                 rows={4}
                 maxLength={FILM_LIMITS.creativeProcessNotesMax}
-                placeholder="Briefly describe how the visuals were made (e.g. practical effects, 3D animation, CGI, digital illustration, photography, compositing)."
+                placeholder="Briefly describe how the visuals were made (e.g. practical effects, 3D animation, CGI, digital illustration, photography, compositing, AI-assisted tools)."
               />
             </Field>
             <p className="-mt-4 text-xs leading-relaxed text-muted">
-              Never shown publicly. These notes help a human moderator understand your creative process and are
-              where you can offer clarification or evidence if a question is ever raised about AI-generated
-              visuals.
+              Never shown publicly. These notes help a human moderator understand your creative process and
+              are where you can offer clarification or evidence if a question is ever raised about AI use.
             </p>
 
             <fieldset className="space-y-3">
@@ -1524,7 +1590,6 @@ export function SubmissionWizard({
                   [
                     ["Original work / authorised", state.declarations.isOriginalWork],
                     ["Artwork permission", state.declarations.hasArtworkPermission],
-                    ["No AI-generated visuals", state.declarations.noAiVisualsConfirmed],
                     ["Publicly available elsewhere", state.declarations.isPubliclyAvailable],
                     ["Mature content", state.declarations.hasMatureContent],
                     ["Graphic violence", state.declarations.hasGraphicViolence],
@@ -1536,10 +1601,24 @@ export function SubmissionWizard({
                     <span className={value ? "text-foreground" : "text-muted"}>{value ? "Yes" : "No"}</span>
                   </li>
                 ))}
+                <li className="flex items-start justify-between gap-3 sm:col-span-2">
+                  <span className="text-secondary">Generative AI used for visual elements</span>
+                  <span className="text-right text-foreground">
+                    {state.declarations.aiVisualUse
+                      ? AI_VISUAL_USE_LABELS[state.declarations.aiVisualUse]
+                      : "Not answered"}
+                  </span>
+                </li>
               </ul>
+              {state.declarations.aiVisualUse === "substantial" ? (
+                <p className="mt-3 rounded-sm border border-accent/30 bg-accent/[0.05] px-3 py-2 text-xs leading-relaxed text-secondary">
+                  {AI_VISUAL_USE_SUBSTANTIAL_WARNING}
+                </p>
+              ) : null}
               <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
-                No AI-Generated Visuals declaration · policy v{NO_AI_VISUALS_POLICY_VERSION}. Your confirmation
-                date and time are stored with the submission.
+                Human-Created Film Policy · policy v{HUMAN_CREATED_FILM_POLICY_VERSION}. Your disclosure date and
+                time are stored with the submission.
+                {state.declarations.aiVisualUse === "minor_supporting" ? ` ${AI_VISUAL_USE_MINOR_NOTE}` : ""}
                 {state.creativeProcessNotes.trim()
                   ? " Creative process notes will be shared with moderators only."
                   : ""}

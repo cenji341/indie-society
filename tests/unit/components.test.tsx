@@ -8,7 +8,7 @@ import { EmptyState, SectionHeading } from "@/components/ui/misc";
 import { ModerationBadge, PublicationBadge } from "@/components/films/status-badge";
 import { CommunityCard } from "@/components/home/community-card";
 import { EmptyCatalogueHero } from "@/components/home/empty-catalogue-hero";
-import { NoAiVisualsBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
+import { HumanCreatedFilmBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
 
 afterEach(() => {
   cleanup();
@@ -115,11 +115,11 @@ describe("status badges and editorial blocks", () => {
     render(
       <>
         <OfficialSelectionBadge />
-        <NoAiVisualsBadge />
+        <HumanCreatedFilmBadge />
       </>,
     );
     expect(screen.getByText("Official Selection")).toBeInTheDocument();
-    expect(screen.getByText("No AI-Generated Visuals")).toBeInTheDocument();
+    expect(screen.getByText("Human-Created Film")).toBeInTheDocument();
     expect(screen.queryByText(/rating/i)).not.toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe("status badges and editorial blocks", () => {
     expect(screen.getByRole("link", { name: /Explore the catalogue/ })).toHaveAttribute("href", "/films");
     expect(screen.getByRole("link", { name: /Meet the filmmakers/ })).toHaveAttribute("href", "/filmmakers");
     expect(screen.queryByRole("link", { name: /watch film/i })).not.toBeInTheDocument();
-    expect(screen.getByText("No AI-Generated Visuals")).toBeInTheDocument();
+    expect(screen.getByText("Human-Created Film")).toBeInTheDocument();
   });
 
   it("shows the optional community invitation only with a URL and remembers dismissal", async () => {

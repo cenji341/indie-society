@@ -37,11 +37,13 @@ export default function GuidelinesPage() {
         <li>Submit only work that is yours or that you are genuinely authorised to submit. Creating an account does not make you the owner of a film.</li>
         <li>Hold the rights to every poster, still, logo and piece of music or footage implied by your submission.</li>
         <li>
-          Confirm that your film and all submitted visual materials contain no generative AI-created imagery,
-          footage, animation or other visual creative content. Traditional CGI, 3D animation, digital
-          illustration, photography, practical effects, compositing and non-generative editing tools remain
-          welcome. See the{" "}
-          <Link href="/submission-guidelines#no-ai-visuals">No AI-Generated Visuals policy</Link>.
+          Disclose honestly whether generative AI was used to create any visual elements in your film:
+          <em>No</em>, <em>Yes, for minor supporting elements</em>, or <em>Yes, for substantial visual content</em>.
+          AI may be used as a minor supporting tool, but films must remain predominantly human-created; do not
+          misrepresent the extent of AI used. Traditional filmmaking, human-created digital art and visual
+          effects, AI-assisted editing/restoration/cleanup, audio cleanup and minor incidental AI elements
+          remain allowed. See the{" "}
+          <Link href="/submission-guidelines#human-created-films">Human-Created Film Policy</Link>.
         </li>
         <li>Describe your film accurately: the synopsis, credits, runtime, year, genre and country should reflect the real work.</li>
         <li>Answer the content declarations honestly. If your film contains mature themes, graphic violence or sensitive subject matter, label it so audiences can make an informed choice.</li>
@@ -54,7 +56,7 @@ export default function GuidelinesPage() {
         <li>Infringe copyright, trademark or other rights of others.</li>
         <li>Contain sexual content involving minors, or promote or glorify real-world violence or exploitation.</li>
         <li>Exist to harass, threaten or expose private information about another person.</li>
-        <li>Contain generative AI-created visuals — including AI-generated footage, animation, characters, backgrounds, environments, visual effects, posters or other submitted visual assets. Human editing of AI-generated visuals does not make them eligible.</li>
+        <li>Are primarily AI-generated, feature substantial AI-generated scenes or sequences, depend on AI-generated imagery as their main visual identity, present largely AI-generated animation as human-created work, or misrepresent the extent of generative AI used. Using AI as a minor supporting tool is permitted when the film remains predominantly human-created.</li>
         <li>Are spam, scams or commercial listings disguised as films.</li>
       </ul>
       <p>
@@ -67,7 +69,7 @@ export default function GuidelinesPage() {
         <li>Every submission is reviewed by a moderator before it can be published. Creating a filmmaker profile does not require approval, but every film does.</li>
         <li>Moderators can approve a film, request changes with feedback, reject it with a reason, publish or unpublish it, and record private notes and an audit trail.</li>
         <li>Reports are visible only to the reporter and moderators. Submitting a report never removes content automatically; a moderator decides what happens next.</li>
-        <li>Signed-in members can report a published film for suspected AI-generated visuals. Every report is reviewed by a person; no automated AI-detection score ever rejects or removes a film on its own, and filmmakers can offer clarification or evidence of their creative process.</li>
+        <li>Signed-in members can report a published film for suspected primarily/substantially AI-generated visuals or a misleading AI-use disclosure. Every report is reviewed by a person; no automated AI-detection score ever rejects or removes a film on its own, and filmmakers can offer clarification or evidence of their creative process.</li>
         <li>We may unpublish content, remove a filmmaker profile or change account roles when these guidelines or the <Link href="/terms">Terms of Use</Link> are breached.</li>
       </ul>
 

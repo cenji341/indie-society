@@ -41,7 +41,7 @@ export const moderationDecisionSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["violationCategory"],
-        message: "AI-generated visual content violations require rejecting the submission.",
+        message: "Primarily/substantially AI-generated visual violations require rejecting the submission.",
       });
     }
   });

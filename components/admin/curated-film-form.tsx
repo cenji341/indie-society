@@ -45,6 +45,8 @@ export interface CuratedFilmFormDefaults {
   evidenceUrl: string;
   evidenceNotes: string;
   noAiEvidence: string;
+  aiVisualUse: "none" | "minor_supporting" | "substantial";
+  aiVisualUseExplanation: string;
   verifiedOn: string;
   posterSourceUrl: string;
   posterUsageNotes: string;
@@ -269,7 +271,7 @@ export function CuratedFilmForm({
       </section>
 
       <section className="rounded-md border border-border-subtle bg-card p-5 sm:p-6">
-        <h2 className="font-display text-xl text-foreground">Artwork sources, No AI evidence &amp; verification</h2>
+        <h2 className="font-display text-xl text-foreground">Artwork sources, visual authorship &amp; verification</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="posterSourceUrl" className="text-[13px] font-medium text-foreground">Poster/backdrop source URL *</label>
@@ -281,9 +283,37 @@ export function CuratedFilmForm({
             <textarea id="posterUsageNotes" name="posterUsageNotes" defaultValue={defaults.posterUsageNotes} rows={2} required className="mt-1.5 w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm text-foreground" />
             {fieldError(state, "posterUsageNotes") ? <p role="alert" className="mt-1 text-xs text-accent-hover">{fieldError(state, "posterUsageNotes")}</p> : null}
           </div>
+          <div className="sm:col-span-2 rounded-sm border border-border-subtle bg-surface/50 p-3.5">
+            <p className="text-[13px] font-medium text-foreground">Human-Created Film Policy disclosure</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Record what is known about generative AI in the film&apos;s visual elements. Do not block a film solely
+              because exhaustive zero-AI proof is unavailable; record the available authorship information and
+              evaluate the actual contribution of AI to the finished film.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="aiVisualUse" className="text-[13px] font-medium text-foreground">Generative AI in visual elements *</label>
+                <select id="aiVisualUse" name="aiVisualUse" defaultValue={defaults.aiVisualUse} required className="mt-1.5 h-10 w-full rounded-sm border border-border bg-surface px-3 text-sm text-foreground">
+                  <option value="none">No known AI-generated visual content</option>
+                  <option value="minor_supporting">Minor supporting AI elements</option>
+                  <option value="substantial">Substantial AI-generated visual content</option>
+                </select>
+                {fieldError(state, "aiVisualUse") ? <p role="alert" className="mt-1 text-xs text-accent-hover">{fieldError(state, "aiVisualUse")}</p> : null}
+              </div>
+              <div>
+                <label htmlFor="aiVisualUseExplanation" className="text-[13px] font-medium text-foreground">AI use explanation (optional)</label>
+                <textarea id="aiVisualUseExplanation" name="aiVisualUseExplanation" defaultValue={defaults.aiVisualUseExplanation} rows={2} maxLength={2000} className="mt-1.5 w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm text-foreground" />
+                {fieldError(state, "aiVisualUseExplanation") ? <p role="alert" className="mt-1 text-xs text-accent-hover">{fieldError(state, "aiVisualUseExplanation")}</p> : null}
+              </div>
+            </div>
+          </div>
           <div className="sm:col-span-2">
-            <label htmlFor="noAiEvidence" className="text-[13px] font-medium text-foreground">No AI-Generated Visuals compliance evidence *</label>
-            <textarea id="noAiEvidence" name="noAiEvidence" defaultValue={defaults.noAiEvidence} rows={3} required className="mt-1.5 w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm text-foreground" />
+            <label htmlFor="noAiEvidence" className="text-[13px] font-medium text-foreground">Visual authorship &amp; AI disclosure notes *</label>
+            <textarea id="noAiEvidence" name="noAiEvidence" defaultValue={defaults.noAiEvidence} rows={3} required placeholder="Available information about who made the visuals and how, and whether any generative AI was used. Note gaps or unknowns honestly." className="mt-1.5 w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm text-foreground" />
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Do not demand exhaustive proof of zero AI involvement. Still verify licensing, attribution and
+              available information about visual authorship.
+            </p>
             {fieldError(state, "noAiEvidence") ? <p role="alert" className="mt-1 text-xs text-accent-hover">{fieldError(state, "noAiEvidence")}</p> : null}
           </div>
           <div>

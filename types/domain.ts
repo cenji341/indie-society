@@ -107,6 +107,7 @@ export interface CuratedFilmMetadata {
   evidence_url: string;
   evidence_notes: string;
   no_ai_evidence: string;
+  visual_authorship_notes?: string | null;
   verified_on: string;
   runtime_seconds: number;
   poster_source_url: string;
@@ -149,6 +150,11 @@ export interface FilmRow {
   has_mature_content: boolean;
   has_graphic_violence: boolean;
   has_sensitive_subject: boolean;
+  ai_visual_use: "none" | "minor_supporting" | "substantial" | null;
+  ai_visual_use_explanation: string | null;
+  ai_policy_version: string | null;
+  ai_confirmed_at: string | null;
+  /** Legacy pre-2026-12-23.2 columns, kept mirrored for compatibility. */
   no_ai_visuals_confirmed: boolean;
   no_ai_policy_version: string | null;
   no_ai_confirmed_at: string | null;
@@ -193,6 +199,11 @@ export interface FilmRevisionRow {
   proposed_data: Record<string, unknown>;
   status: "pending" | "approved" | "rejected" | "withdrawn";
   submitted_by: string;
+  ai_visual_use: "none" | "minor_supporting" | "substantial" | null;
+  ai_visual_use_explanation: string | null;
+  ai_policy_version: string | null;
+  ai_confirmed_at: string | null;
+  /** Legacy columns kept in sync for compatibility. */
   no_ai_visuals_confirmed: boolean;
   no_ai_policy_version: string | null;
   no_ai_confirmed_at: string | null;

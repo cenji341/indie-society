@@ -99,6 +99,8 @@ export async function saveCuratedFilmAction(
     evidenceUrl: readString(formData, "evidenceUrl"),
     evidenceNotes: readString(formData, "evidenceNotes"),
     noAiEvidence: readString(formData, "noAiEvidence"),
+    aiVisualUse: readString(formData, "aiVisualUse") || "none",
+    aiVisualUseExplanation: readString(formData, "aiVisualUseExplanation"),
     verifiedOn: readString(formData, "verifiedOn"),
     posterSourceUrl: readString(formData, "posterSourceUrl"),
     posterUsageNotes: readString(formData, "posterUsageNotes"),
@@ -248,6 +250,22 @@ export async function saveCuratedFilmAction(
       return { error: message };
     }
     return { error: "We couldn't save that curated record right now. Please try again." };
+  }
+
+  const { error: disclosureError } = await supabase.rpc("admin_set_curated_ai_disclosure", {
+    p_film_id: savedId,
+    p_ai_visual_use: data.aiVisualUse,
+    p_ai_visual_use_explanation:
+      data.aiVisualUse === "minor_supporting" || data.aiVisualUse === "substantial"
+        ? data.aiVisualUseExplanation
+        : "",
+  });
+  if (disclosureError) {
+    const message = disclosureError.message ?? "";
+    if (message.length > 0 && message.length < 260 && !message.toLowerCase().includes("row-level security")) {
+      return { ok: true, filmId: String(savedId), error: message };
+    }
+    return { ok: true, filmId: String(savedId), error: "The curated record saved, but its AI disclosure could not be recorded. Please save again." };
   }
 
   if (removedAfterSuccess.length > 0) {

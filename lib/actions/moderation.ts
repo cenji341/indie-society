@@ -393,7 +393,7 @@ export async function reviewRevisionAction(
     if (!proposed.success) {
       return {
         error:
-          "This proposal is incomplete or is missing the current No AI-Generated Visuals declaration, so it cannot be approved. Reject it or ask the filmmaker to resubmit.",
+          "This proposal is incomplete or is missing the current Human-Created Film Policy AI disclosure, so it cannot be approved. Reject it or ask the filmmaker to resubmit.",
       };
     }
     const data = proposed.data;

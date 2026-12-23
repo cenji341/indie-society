@@ -26,21 +26,30 @@ export default function AboutPage() {
         something worth watching closely.
       </p>
 
-      <h2>Human creativity only</h2>
+      <h2>Human-Created Films</h2>
       <p>
         <strong>
-          Indie Society is dedicated to human creativity. We do not accept films or artwork containing
-          AI-generated visuals.
+          Indie Society is a platform dedicated to human creativity and independent filmmaking. We welcome
+          films that use AI as a minor supporting tool, but we do not accept films where AI-generated visuals
+          make up a substantial part of the creative work.
         </strong>{" "}
-        Films containing generative AI-created footage, animation, characters, backgrounds, environments, visual
-        effects, posters or other visual assets are not eligible for publication — and human editing of
-        AI-generated visuals does not make them eligible. Traditional CGI, 3D animation, digital illustration,
-        photography, practical effects, compositing and non-generative editing tools remain welcome.
+        Our focus is on celebrating real filmmakers, original storytelling, and human artistic expression.
       </p>
       <p>
-        Every filmmaker confirms a No AI-Generated Visuals declaration before submitting, and our moderators
-        review every submission by hand. Read the full policy in the{" "}
-        <Link href="/submission-guidelines#no-ai-visuals">submission guidelines</Link>.
+        AI-assisted editing, restoration or cleanup, AI-powered audio cleanup, minor AI-generated visual
+        effects, small incidental AI-generated background imagery and AI-assisted production tools are allowed
+        when the film remains predominantly human-created. Traditional filmmaking, human-created animation and
+        visual effects remain welcome. Films that are primarily AI-generated, contain substantial AI-generated
+        scenes or sequences, depend on AI-generated imagery as their main visual identity, present largely
+        AI-generated animation as human-created work, or misrepresent the extent of AI used are not accepted.
+      </p>
+      <p>
+        We do not reject a film simply because a filmmaker used AI somewhere in the workflow. Every filmmaker
+        answers the AI-use question before submitting — <em>No</em>, <em>Yes, for minor supporting elements</em>,
+        or <em>Yes, for substantial visual content</em> — and moderators review each film by hand, evaluating
+        the actual contribution of AI to the finished film. Minor AI assistance does not automatically prevent
+        approval. Read the full policy in the{" "}
+        <Link href="/submission-guidelines#human-created-films">submission guidelines</Link>.
       </p>
 
       <h2>What you can do today</h2>
@@ -94,7 +103,7 @@ export default function AboutPage() {
           page in an embedded player. Other official links open on the filmmaker&apos;s chosen platform.
         </li>
         <li>There are no public star ratings or written reviews yet; the database foundation for ratings exists but the feature is not enabled.</li>
-        <li>Indie Society does not use AI-generated placeholder artwork, and there is no AI-generated film category. Films with AI-generated visuals are not eligible for publication.</li>
+        <li>Indie Society does not use AI-generated placeholder artwork. Accepted films are presented with real submitted artwork; films that are primarily or substantially AI-generated are not accepted, while minor AI assistance is disclosed and reviewed by hand.</li>
         <li>There is no paid tier, advertising or monetisation.</li>
         <li>Transactional submission emails are not sent yet; notification records are delivered in-app. Account verification and password reset emails are handled by Supabase Auth.</li>
       </ul>

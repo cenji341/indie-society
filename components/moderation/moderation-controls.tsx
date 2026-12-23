@@ -83,8 +83,8 @@ export function ModerationDecisionForm({
       <p className="rounded-sm border border-border-subtle bg-surface/60 px-3.5 py-2.5 text-xs leading-relaxed text-secondary">
         <span className="font-medium text-foreground">Human review only.</span>{" "}
         {isCurated
-          ? "This is a curated open-licensed import, not a filmmaker submission. Verify the license, attribution, source rights, original end credits and No AI evidence before approving. Curated records can be approved or rejected; edits happen in the curated import editor."
-          : "Never reject a film based solely on an automated AI-detection score. Review the filmmaker's declaration and creative process notes, and use feedback to ask for clarification or evidence of their process when needed."}
+          ? "This is a curated open-licensed import, not a filmmaker submission. Verify the license, attribution, source rights, original end credits and the recorded visual-authorhip/AI notes before approving. Curated records can be approved or rejected; edits happen in the curated import editor."
+          : "Review the filmmaker's AI disclosure and the finished film's actual creative contribution. Minor AI assistance does not automatically prevent approval; reject only when visuals are primarily or substantially AI-generated or the disclosure misrepresents AI use. Never reject based solely on an automated AI-detection score. Use feedback to ask for clarification or evidence when needed."}
       </p>
 
       <fieldset className="space-y-2.5">
@@ -145,10 +145,11 @@ export function ModerationDecisionForm({
           </NativeSelect>
           {violationCategory === AI_VISUALS_VIOLATION_CATEGORY ? (
             <p className="rounded-sm border border-accent/30 bg-accent/[0.05] px-3 py-2.5 text-xs leading-relaxed text-secondary">
-              Recording an <strong className="font-medium text-foreground">AI-generated visual content</strong>{" "}
-              violation marks this submission as ineligible for publication under the No AI-Generated Visuals
-              policy. Explain your human review in the feedback below — what you observed and, where relevant,
-              how the filmmaker&apos;s declaration or creative process notes were considered.
+              Recording a <strong className="font-medium text-foreground">primarily or substantially AI-generated visuals</strong>{" "}
+              violation marks this submission as not eligible for publication under the Human-Created Film
+              Policy. Explain your human review in the feedback below — what you observed, the film&apos;s
+              overall creative contribution, and how the filmmaker&apos;s AI disclosure or creative process notes
+              were considered. Minor AI assistance alone is not grounds for rejection.
             </p>
           ) : null}
         </Field>
@@ -417,8 +418,9 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
       </fieldset>
       {state.fieldErrors?.decision?.[0] ? <p role="alert" className="text-xs text-accent-hover">{state.fieldErrors.decision[0]}</p> : null}
       <p className="text-xs leading-relaxed text-muted">
-        Approving requires a current No AI-Generated Visuals declaration from the filmmaker. Revisions without
-        one cannot be approved. Human review only — never reject on an automated AI-detection score alone.
+        Approving requires a current Human-Created Film Policy AI disclosure from the filmmaker for the revision.
+        Revisions without one cannot be approved. Minor AI assistance does not automatically prevent approval;
+        judge the actual creative contribution by hand and never reject on an automated AI-detection score alone.
       </p>
 
       {decision === "rejected" ? (
@@ -438,8 +440,8 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
           </NativeSelect>
           {violationCategory === AI_VISUALS_VIOLATION_CATEGORY ? (
             <p className="text-xs leading-relaxed text-secondary">
-              This marks the proposed changes as ineligible under the No AI-Generated Visuals policy. Explain your
-              human review in the feedback below.
+              This marks the proposed changes as not eligible under the Human-Created Film Policy. Explain your
+              human review in the feedback below — evaluate the actual contribution of AI to the finished film.
             </p>
           ) : null}
         </Field>

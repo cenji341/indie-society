@@ -109,9 +109,56 @@ Publication is never bypassed in code. The owner's real account (`cenji`) was gr
 1. Sign in and open `/admin/curated`.
 2. For each film: review **Edit curated record** (licensing fields, artwork previews, private playback/end-credit preview), correct anything needed, save.
 3. Click **Submit for review**.
-4. Open **Staff review & publication** (`/admin/submissions/[id]`), confirm the licensing/provenance card and No AI evidence, then record **Approve** (or Reject with reason; editing a rejected draft reopens it).
+4. Open **Staff review & publication** (`/admin/submissions/[id]`), confirm the licensing/provenance card and visual-authorship/AI notes plus the Human-Created Film Policy disclosure, then record **Approve** (or Reject with reason; editing a rejected draft reopens it).
 5. On the approved record, click **Publish** in the header. This copies the approved poster/stills from private `submission-media` to the public `film-posters`/`film-stills` buckets and publishes the film through the existing audited RPC.
 6. Optionally set Featured placement (admin) on `/admin/submissions/[id]` or `/admin/films`; featured published films drive the homepage hero thumbnail stack; published films automatically populate the homepage rows and catalogue.
 7. Verify `/films/<slug>` shows the Curated Open-Licensed Film badge, credits & licensing section and plays the complete film; then verify the homepage film-first hero/rows populate automatically.
 
 All five films are now approved and published, so their `/films/<slug>` pages return 200 with full licensing sections and the film-first homepage renders real backdrops/posters/rows. Any newly prepared draft remains private and its public `/films/<slug>` returns 404 until the same steps are completed.
+
+
+---
+
+## Human-Created Film Policy (v2026-12-23.2) and three additional Commons imports
+
+The strict No AI-Generated Visuals declaration has been replaced by the Human-Created Film Policy (see `docs/AI_VISUALS_POLICY.md`). Existing published curated records were migrated to `ai_visual_use = 'none'` under policy v2026-12-23.2; their license, attribution and artwork records are unchanged. Curated records now store available visual-authorship/AI notes (`visual_authorship_notes`, legacy `no_ai_evidence` kept in sync) rather than requiring exhaustive proof of zero AI involvement. Copyright/licensing verification is unchanged.
+
+The following three existing open-licensed imports were verified against their Wikimedia Commons file pages and prepared as **PRIVATE CURATED DRAFTS** (not published; no fake filmmaker accounts):
+
+### Hands (2009)
+- **Record:** `hands` — film ID `517c9e2e-5b5f-42ef-b8ef-9797c1f4a427` — **draft / unpublished** (public `/films/hands` returns 404 until staff review/publication).
+- **Runtime:** 5:10 (310 seconds; API duration 310.056s; runtime_minutes 5).
+- **Creator/studio:** Ramin Mazur (independent short film).
+- **Source:** original Vimeo https://vimeo.com/7467573 ; verified full upload on Wikimedia Commons https://commons.wikimedia.org/wiki/File:Hands_short_film.webm (official 240p VP9 WebM transcode of the 640×360 original, streamed directly in the app).
+- **License & proof:** CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ ; Commons page records VimeoReview license review dated 2020-08-06.
+- **Required attribution:** "Hands" by Ramin Mazur, via Vimeo and Wikimedia Commons, licensed under CC BY 3.0. Copyright notice: © 2009 Ramin Mazur.
+- **Artwork:** poster and stills derived from frames of the CC BY 3.0 film (no logos or generated imagery); attribution to Ramin Mazur under CC BY 3.0.
+- **Visual authorship / AI disclosure:** **UNRESOLVED — do not publish.** Available source information credits Ramin Mazur as author of this 2009 personal black-and-white short (hands, water, smoke), but there are no production notes, on-screen credits or creator commentary explaining how the visuals were made, and the WebM contains an audio track with no music/sound attribution. The draft's AI-disclosure field is left unanswered (`ai_visual_use = null`) so submission/approval/publication remains blocked until a human curator obtains process evidence and soundtrack/third-party rights information.
+- **Copyright status:** CC BY 3.0 permits redistribution/streaming with attribution, but third-party music/audio, performer releases and derivative-work rights remain **unverified**. The original Vimeo source is no longer publicly accessible; Commons records only the automated VimeoReview dated 2020-08-06 (which checks the posted license only, not derivative works). Missing evidence: (1) audio/music rights or creator confirmation that all audio is original; (2) credits/crew/performer releases or third-party asset confirmation; (3) documented visual-creation process evidence for the visual-authorship/AI-use review.
+- **Playback/credits:** no on-screen credits or title cards appear in the film (checked by frame sampling across 00:00–05:10); the full Commons WebM plays at 310.056s in the app/admin preview. No endorsement implied; see `docs/WIKIMEDIA_FILMS.md` for the full verification record.
+
+### Travelling Light (2017)
+- **Record:** `travelling-light` — film ID `7315cf9a-d468-4c2f-ae75-101f5da4f8cf` — **draft / unpublished** (public `/films/travelling-light` returns 404 until staff review/publication).
+- **Runtime:** 6:28 (388 seconds; API duration 388.402s; runtime_minutes 6).
+- **Creator/studio:** Alok Utsav / Srishti School of Art, Design and Technology.
+- **Source:** original YouTube https://www.youtube.com/watch?v=ZO-0FnM_IuM ; verified full upload on Wikimedia Commons https://commons.wikimedia.org/wiki/File:Travelling_Light_-_Stopmotion_Film.webm (official 480p VP9 WebM transcode of the 1920×1080 original, streamed directly in the app).
+- **License & proof:** CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ ; Commons page records LicenseReview dated 2018-09-27.
+- **Required attribution:** "Travelling Light - Stopmotion Film" by Alok Utsav, via YouTube and Wikimedia Commons, licensed under CC BY 3.0. Copyright notice: © 2017 Alok Utsav.
+- **Artwork:** poster cropped 2:3 from a film frame (miniature puppet carrying the red box); stills from frames of the CC BY 3.0 film; attribution to Alok Utsav under CC BY 3.0.
+- **Visual authorship / AI disclosure:** Creator's description documents hand-made stop motion over more than two months: about 13,000 RAW frames shot over 20+ days, plus scripting, storyboarding, production/character design, camera rigs, lighting and post-production at Srishti School of Art, Design and Technology. End credits name Alok Utsav as writer, director, animator and sound. No generative AI tools documented; available information supports human-created stop motion. No exhaustive zero-AI provenance statement required. Stored `ai_visual_use = 'none'`.
+- **Copyright status:** resolved for hosting/redistribution under CC BY 3.0 with attribution; no endorsement implied.
+- **Playback/credits:** credits verified in source video frames: "a film by Alok Utsav" (~366s), special thanks, "written, directed, animated and sound by Alok Utsav" (~370–382s), Srishti School credit (~384s). Direct Commons WebM plays in the app/admin preview; full verification record in `docs/WIKIMEDIA_FILMS.md`. Remains an unpublished draft awaiting human staff approval/publication.
+
+### The Day I Helped Save the World (2012)
+- **Record:** `the-day-i-helped-save-the-world` — film ID `a856e143-95f2-4c3c-ad80-ee7245602bb3` — **draft / unpublished** (public `/films/the-day-i-helped-save-the-world` returns 404 until staff review/publication).
+- **Runtime:** 9:34 (574 seconds; API duration 574.216s; runtime_minutes 10).
+- **Creator/studio:** Gary Mirabelle / Non Stop Stop Motion Production.
+- **Source:** original Vimeo https://vimeo.com/53899310 ; verified full upload on Wikimedia Commons https://commons.wikimedia.org/wiki/File:The_Day_I_Helped_Save_The_World.webm (official 480p VP9 WebM transcode of the 1280×720 original, streamed directly in the app).
+- **License & proof:** CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ ; Commons page records VimeoReview dated 2021-06-06.
+- **Required attribution:** "The Day I Helped Save The World" by Gary Mirabelle, via Vimeo and Wikimedia Commons, licensed under CC BY 3.0. Copyright notice: © 2012 Gary Mirabelle.
+- **Artwork:** poster cropped 2:3 from a film frame (puppet protagonist holding a small prop); stills from frames of the CC BY 3.0 film; attribution to Gary Mirabelle under CC BY 3.0.
+- **Visual authorship / AI disclosure:** Creator's description: stop-motion at 24 fps with some CG effects, made over nearly two years working alone. End credits name Gary Mirabelle for writing, directing, producing, lighting, model making, CG effects, and composing/performing music, under Non Stop Stop Motion Production. Made in 2012 before modern generative AI imagery; conventional stop motion/CG documented, no generative AI tools listed, no evidence of AI-generated visual content. No exhaustive zero-AI provenance statement required. Stored `ai_visual_use = 'none'`.
+- **Copyright status:** resolved for hosting/redistribution under CC BY 3.0 with attribution; no endorsement implied.
+- **Playback/credits:** credits verified in source video frames: closing lawn scene, "Written, Directed and Produced Gary Mirabelle", lighting/model making/CG effects, "Music Composed and Performed Gary Mirabelle", "Non Stop Stop Motion Production" (~538–562s). Direct Commons WebM in the app/admin preview; full verification record in `docs/WIKIMEDIA_FILMS.md`. Remains an unpublished draft awaiting human staff approval/publication.
+
+All three remain **unpublished private drafts**; public `/films/<slug>` returns 404 until a real administrator reviews/publishes them. Travelling Light and The Day I Helped Save the World have resolved CC BY 3.0 redistribution rights and await human staff approval/publication. Hands has a CC BY 3.0 declaration, but its soundtrack/third-party rights and visual-creation evidence remain unresolved, so its AI disclosure is unanswered (`ai_visual_use = NULL`) and it cannot be submitted, approved or published until a human resolves those gaps (see `docs/WIKIMEDIA_FILMS.md`).

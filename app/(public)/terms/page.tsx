@@ -52,13 +52,12 @@ export default function TermsPage() {
       <ul>
         <li>You confirm that each film is your original work or that you are authorised to submit it, and that you have permission to use all supplied artwork and links.</li>
         <li>
-          You confirm that neither your film nor any submitted visual materials contain generative AI-created
-          imagery, footage, animation, characters, backgrounds, environments, visual effects, posters,
-          thumbnails or other visual creative content. Human editing of AI-generated visuals does not make them
-          eligible. Traditional CGI, 3D animation, digital illustration, photography, practical effects,
-          compositing and non-generative editing tools are permitted, as is software that merely includes
-          AI-assisted features where no generated visual content is used. Full detail is in the{" "}
-          <Link href="/submission-guidelines#no-ai-visuals">No AI-Generated Visuals policy</Link>.
+          You disclose honestly whether generative AI was used to create any visual elements in the film
+          (<em>No</em>, <em>Yes, for minor supporting elements</em>, or <em>Yes, for substantial visual content</em>),
+          and you do not misrepresent the extent of generative AI used. AI may be used as a minor supporting
+          tool, but films must remain predominantly human-created; primarily or substantially AI-generated
+          visuals are not accepted. Full detail is in the{" "}
+          <Link href="/submission-guidelines#human-created-films">Human-Created Film Policy</Link>.
         </li>
         <li>You are responsible for the accuracy of your synopsis, credits, declarations and content labels.</li>
         <li>You will not upload malicious files, attempt to access another person&apos;s account or private uploads, bypass security controls, or disrupt the platform.</li>
@@ -78,12 +77,16 @@ export default function TermsPage() {
           players or availability.
         </li>
         <li>
-          <strong>No AI-Generated Visuals.</strong> Films or submitted artwork containing generative AI-created
-          visuals are not eligible for publication. Where a human moderator determines that this policy has
-          been breached, the submission may be rejected, or an approved or published film may be unpublished
-          and removed from the public catalogue. Moderation is always a human decision — automated
-          AI-detection scores alone are never grounds for rejection — and filmmakers may respond to feedback
-          with clarification or evidence of their creative process.
+          <strong>Human-Created Film Policy.</strong> AI may be used as a minor supporting tool, but films
+          must remain predominantly human-created. Films that are primarily AI-generated, contain substantial
+          AI-generated scenes or sequences, depend on AI-generated imagery as their main visual identity,
+          present largely AI-generated animation as human-created work, or misrepresent the extent of
+          generative AI used are not eligible for publication. Minor AI assistance does not automatically
+          prevent approval. Where a human moderator determines that this policy has been breached, the
+          submission may be rejected, or an approved or published film may be unpublished and removed from the
+          public catalogue. Moderation is always a human decision — automated AI-detection scores alone are
+          never grounds for rejection — and filmmakers may respond to feedback with clarification or evidence
+          of their creative process.
         </li>
       </ul>
 

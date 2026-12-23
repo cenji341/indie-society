@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Prepares the five verified, open-licensed films as PRIVATE curated drafts.
+ * Prepares verified, open-licensed curated films as PRIVATE drafts.
  *
  * - Uploads prepared poster/stills to the private `submission-media` bucket.
  * - Calls the admin-only `admin_save_curated_film` RPC via the server-only
@@ -183,6 +183,37 @@ for (const film of selected) {
   if (rpcError || !id) {
     console.error(`${film.key}: save failed — ${rpcError?.message ?? "no id returned"}`);
     process.exit(1);
+  }
+  if (film.ai_visual_use === null) {
+    // Unverified records cannot truthfully answer the AI-disclosure question.
+    // Clear the legacy default so submission/approval/publication stays blocked
+    // until a human supplies and reviews the missing evidence.
+    const { error: clearError } = await supabase
+      .from("films")
+      .update({
+        ai_visual_use: null,
+        ai_visual_use_explanation: null,
+        ai_policy_version: null,
+        ai_confirmed_at: null,
+        no_ai_visuals_confirmed: false,
+        no_ai_policy_version: null,
+        no_ai_confirmed_at: null,
+      })
+      .eq("id", id);
+    if (clearError) {
+      console.error(`${film.key}: clearing unverified AI disclosure failed — ${clearError.message}`);
+      process.exit(1);
+    }
+  } else {
+    const { error: disclosureError } = await supabase.rpc("admin_set_curated_ai_disclosure", {
+      p_film_id: id,
+      p_ai_visual_use: film.ai_visual_use ?? "none",
+      p_ai_visual_use_explanation: film.ai_visual_use_explanation ?? "",
+    });
+    if (disclosureError) {
+      console.error(`${film.key}: AI disclosure save failed — ${disclosureError.message}`);
+      process.exit(1);
+    }
   }
   console.log(`${existing ? "updated" : "prepared"} PRIVATE DRAFT: ${film.title} (${film.slug}) [${id}]`);
 }

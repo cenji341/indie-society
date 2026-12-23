@@ -8,7 +8,7 @@ import {
   TINY_PNG,
   type TestUser,
 } from "../helpers/supabase";
-import { NO_AI_VISUALS_POLICY_VERSION } from "../../lib/policy/ai-visuals";
+import { HUMAN_CREATED_FILM_POLICY_VERSION } from "../../lib/policy/ai-visuals";
 
 /**
  * Database security tests executed against the linked Supabase project with
@@ -58,13 +58,15 @@ describe("RLS, privilege escalation and storage isolation", () => {
     dramaId = genres.find((g) => g.slug === "drama")!.id;
     comedyId = genres.find((g) => g.slug === "comedy")!.id;
 
-    const { data: dbPolicyVersion, error: policyError } = await admin.rpc("current_no_ai_policy_version");
+    const { data: dbPolicyVersion, error: policyError } = await admin.rpc(
+      "current_human_created_film_policy_version",
+    );
     if (policyError || !dbPolicyVersion) throw new Error(`policy version lookup failed: ${policyError?.message}`);
     policyVersion = dbPolicyVersion as string;
   });
 
-  it("the No AI-Generated Visuals policy version matches between app and database", async () => {
-    expect(policyVersion).toBe(NO_AI_VISUALS_POLICY_VERSION);
+  it("the Human-Created Film Policy version matches between app and database", async () => {
+    expect(policyVersion).toBe(HUMAN_CREATED_FILM_POLICY_VERSION);
   });
 
   afterAll(async () => {
@@ -252,40 +254,48 @@ describe("RLS, privilege escalation and storage isolation", () => {
       .eq("id", filmId);
     expect(updateError).toBeNull();
 
-    // Policy: submission is blocked server-side without the No AI-Generated Visuals declaration.
-    const { error: noAiDeclaration } = await filmmaker.client.rpc("submit_film_for_review", {
+    // Policy: submission is blocked server-side until the filmmaker answers
+    // the Human-Created Film Policy AI visual-use question.
+    const { error: missingDisclosure } = await filmmaker.client.rpc("submit_film_for_review", {
       p_film_id: filmId,
       p_guidelines_confirmed: true,
     });
-    expect(noAiDeclaration).not.toBeNull();
-    expect(noAiDeclaration?.message ?? "").toMatch(/No AI-Generated Visuals/i);
+    expect(missingDisclosure).not.toBeNull();
+    expect(missingDisclosure?.message ?? "").toMatch(/Human-Created Film Policy/i);
 
-    // Declaration metadata is database-managed: owners cannot write the version or timestamp directly.
+    // Disclosure metadata is database-managed: owners cannot write the version or timestamp directly.
     const { error: spoofVersion } = await filmmaker.client
       .from("films")
-      .update({ no_ai_policy_version: "spoofed-version" })
+      .update({ ai_policy_version: "spoofed-version" })
       .eq("id", filmId);
     expect(spoofVersion).not.toBeNull();
     const { error: spoofTimestamp } = await filmmaker.client
       .from("films")
-      .update({ no_ai_confirmed_at: new Date().toISOString() })
+      .update({ ai_confirmed_at: new Date().toISOString() })
       .eq("id", filmId);
     expect(spoofTimestamp).not.toBeNull();
 
-    // Actively confirming the declaration records policy version + confirmation timestamp.
+    // Choosing "minor supporting AI" records the disclosure, policy version and
+    // timestamp, and must not prevent submission/approval/publication later.
     const { error: confirmError } = await filmmaker.client
       .from("films")
-      .update({ no_ai_visuals_confirmed: true, creative_process_notes: "Practical lighting, 16mm film, hand-built sets." })
+      .update({
+        ai_visual_use: "minor_supporting",
+        ai_visual_use_explanation: "AI-assisted cleanup on two background plates; all principal animation is hand-made.",
+        creative_process_notes: "Practical lighting, 16mm film, hand-built sets.",
+      })
       .eq("id", filmId);
     expect(confirmError).toBeNull();
     const { data: declared } = await admin
       .from("films")
-      .select("no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at, creative_process_notes")
+      .select("ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, no_ai_visuals_confirmed, creative_process_notes")
       .eq("id", filmId)
       .single();
-    expect(declared?.no_ai_visuals_confirmed).toBe(true);
-    expect(declared?.no_ai_policy_version).toBe(policyVersion);
-    expect(declared?.no_ai_confirmed_at).toBeTruthy();
+    expect(declared?.ai_visual_use).toBe("minor_supporting");
+    expect(declared?.ai_visual_use_explanation).toContain("background plates");
+    expect(declared?.ai_policy_version).toBe(policyVersion);
+    expect(declared?.ai_confirmed_at).toBeTruthy();
+    expect(declared?.no_ai_visuals_confirmed).toBe(false);
     expect(declared?.creative_process_notes).toContain("16mm");
 
     // Another filmmaker cannot submit someone else's draft.
@@ -310,21 +320,21 @@ describe("RLS, privilege escalation and storage isolation", () => {
 
     const { data: film } = await admin
       .from("films")
-      .select("moderation_status, slug, submitted_at, no_ai_visuals_confirmed, no_ai_policy_version")
+      .select("moderation_status, slug, submitted_at, ai_visual_use, ai_policy_version, no_ai_visuals_confirmed")
       .eq("id", filmId)
       .single();
     expect(film?.moderation_status).toBe("pending_review");
     expect(film?.slug).toBeTruthy();
     expect(film?.submitted_at).toBeTruthy();
-    expect(film?.no_ai_visuals_confirmed).toBe(true);
-    expect(film?.no_ai_policy_version).toBe(policyVersion);
+    expect(film?.ai_visual_use).toBe("minor_supporting");
+    expect(film?.ai_policy_version).toBe(policyVersion);
 
-    // Once submitted, the owner cannot edit the film, its declaration or its credits directly.
+    // Once submitted, the owner cannot edit the film, its disclosure or its credits directly.
     const { data: directEdit } = await filmmaker.client.from("films").update({ title: "Edit after submit" }).eq("id", filmId).select("id");
     expect(directEdit ?? []).toHaveLength(0);
     const { data: declarationEdit } = await filmmaker.client
       .from("films")
-      .update({ no_ai_visuals_confirmed: false })
+      .update({ ai_visual_use: "none" })
       .eq("id", filmId)
       .select("id");
     expect(declarationEdit ?? []).toHaveLength(0);
@@ -479,8 +489,9 @@ describe("RLS, privilege escalation and storage isolation", () => {
       has_mature_content: false,
       has_graphic_violence: false,
       has_sensitive_subject: false,
-      no_ai_visuals_confirmed: true,
-      creative_process_notes: "Shot on 16mm with practical lighting; no generative tools were used.",
+      ai_visual_use: "minor_supporting",
+      ai_visual_use_explanation: "Grade cleanup from AI-assisted tooling; all animated shots hand-crafted.",
+      creative_process_notes: "Shot on 16mm with practical lighting; no generative imagery was created.",
     };
 
     // Another user cannot propose changes to someone else's film.
@@ -489,20 +500,21 @@ describe("RLS, privilege escalation and storage isolation", () => {
       .insert({ film_id: filmId, proposed_data: proposed, submitted_by: filmmakerB.id });
     expect(intruderRevision).not.toBeNull();
 
-    // A revision without the No AI-Generated Visuals declaration can be saved as
-    // a pending proposal, but it cannot be approved until the filmmaker confirms.
-    const { no_ai_visuals_confirmed: _omit, ...unconfirmedProposed } = proposed;
-    void _omit;
+    // A revision without an AI visual-use disclosure can be saved as a pending
+    // proposal, but it cannot be approved until the filmmaker discloses.
+    const { ai_visual_use: _omitUse, ai_visual_use_explanation: _omitExplanation, ...unconfirmedProposed } = proposed;
+    void _omitUse;
+    void _omitExplanation;
     const { data: revision, error: revError } = await filmmaker.client
       .from("film_revisions")
       .insert({ film_id: filmId, proposed_data: unconfirmedProposed, submitted_by: filmmaker.id })
-      .select("id, status, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at")
+      .select("id, status, ai_visual_use, ai_policy_version, ai_confirmed_at")
       .single();
     expect(revError).toBeNull();
     expect(revision?.status).toBe("pending");
-    expect(revision?.no_ai_visuals_confirmed).toBe(false);
-    expect(revision?.no_ai_policy_version).toBeNull();
-    expect(revision?.no_ai_confirmed_at).toBeNull();
+    expect(revision?.ai_visual_use).toBeNull();
+    expect(revision?.ai_policy_version).toBeNull();
+    expect(revision?.ai_confirmed_at).toBeNull();
     revisionId = revision!.id as string;
 
     // The public film stays exactly as approved while a revision is pending.
@@ -519,7 +531,7 @@ describe("RLS, privilege escalation and storage isolation", () => {
       p_media_public: {},
     });
     expect(undeclaredReview).not.toBeNull();
-    expect(undeclaredReview?.message ?? "").toMatch(/No AI-Generated Visuals/i);
+    expect(undeclaredReview?.message ?? "").toMatch(/Human-Created Film Policy/i);
     const { data: stillUnchanged } = await admin.from("films").select("title").eq("id", filmId).single();
     expect(stillUnchanged?.title).toBe("Test Draft Film");
 
@@ -533,12 +545,14 @@ describe("RLS, privilege escalation and storage isolation", () => {
     expect(updateRevision).toBeNull();
     const { data: declaredRevision } = await admin
       .from("film_revisions")
-      .select("no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at")
+      .select("ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, no_ai_visuals_confirmed")
       .eq("id", revisionId)
       .single();
-    expect(declaredRevision?.no_ai_visuals_confirmed).toBe(true);
-    expect(declaredRevision?.no_ai_policy_version).toBe(policyVersion);
-    expect(declaredRevision?.no_ai_confirmed_at).toBeTruthy();
+    expect(declaredRevision?.ai_visual_use).toBe("minor_supporting");
+    expect(declaredRevision?.ai_visual_use_explanation).toContain("AI-assisted");
+    expect(declaredRevision?.ai_policy_version).toBe(policyVersion);
+    expect(declaredRevision?.ai_confirmed_at).toBeTruthy();
+    expect(declaredRevision?.no_ai_visuals_confirmed).toBe(false);
 
     // A second pending revision is rejected by the unique index.
     const { error: duplicate } = await filmmaker.client
@@ -569,7 +583,7 @@ describe("RLS, privilege escalation and storage isolation", () => {
 
     const { data: applied } = await admin
       .from("films")
-      .select("title, runtime_minutes, viewing_url, production_company, creative_process_notes, no_ai_visuals_confirmed, no_ai_policy_version")
+      .select("title, runtime_minutes, viewing_url, production_company, creative_process_notes, ai_visual_use, ai_policy_version")
       .eq("id", filmId)
       .single();
     expect(applied).toMatchObject({
@@ -577,9 +591,9 @@ describe("RLS, privilege escalation and storage isolation", () => {
       runtime_minutes: 14,
       viewing_url: "https://example.com/watch",
       production_company: "Test Collective",
-      creative_process_notes: "Shot on 16mm with practical lighting; no generative tools were used.",
-      no_ai_visuals_confirmed: true,
-      no_ai_policy_version: policyVersion,
+      creative_process_notes: "Shot on 16mm with practical lighting; no generative imagery was created.",
+      ai_visual_use: "minor_supporting",
+      ai_policy_version: policyVersion,
     });
     const { data: credits } = await admin.from("credits").select("person_name").eq("film_id", filmId).eq("credit_type", "director");
     expect(credits).toHaveLength(2);
@@ -888,14 +902,14 @@ describe("RLS, privilege escalation and storage isolation", () => {
     expect(stillPublished).toHaveLength(1);
   });
 
-  it("AI-generated visuals policy: moderator rejection category, audit trail, and ineligibility for publication", async () => {
-    // A filmmaker creates and submits a film while confirming the declaration.
+  it("Human-Created Film Policy: substantial disclosure can be submitted, then moderator rejection category, audit trail and ineligibility for publication", async () => {
+    // A filmmaker creates and submits a film while disclosing substantial AI visual content.
     const { data: policyFilm, error: createError } = await filmmakerB.client
       .from("films")
       .insert({
         owner_id: filmmakerB.id,
         title: "AI Policy Test Film",
-        synopsis: "A film submitted to verify the No AI-Generated Visuals moderation category end to end.",
+        synopsis: "A film submitted to verify the Human-Created Film Policy moderation category end to end.",
         release_year: 2026,
         runtime_minutes: 9,
         country: "Testland",
@@ -904,15 +918,17 @@ describe("RLS, privilege escalation and storage isolation", () => {
         poster_path: `${filmmakerB.id}/ai-policy/poster.png`,
         is_original_work: true,
         has_artwork_permission: true,
-        no_ai_visuals_confirmed: true,
-        creative_process_notes: "Software with AI-assisted editing features was used only for cuts; no generated imagery.",
+        ai_visual_use: "substantial",
+        ai_visual_use_explanation: "Two sequences were built with generative image tools at the filmmaker's direction.",
+        creative_process_notes: "Live-action footage combined with generated background plates in two scenes.",
       })
-      .select("id, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at")
+      .select("id, ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at")
       .single();
     expect(createError).toBeNull();
-    expect(policyFilm?.no_ai_visuals_confirmed).toBe(true);
-    expect(policyFilm?.no_ai_policy_version).toBe(policyVersion);
-    expect(policyFilm?.no_ai_confirmed_at).toBeTruthy();
+    expect(policyFilm?.ai_visual_use).toBe("substantial");
+    expect(policyFilm?.ai_visual_use_explanation).toContain("Two sequences");
+    expect(policyFilm?.ai_policy_version).toBe(policyVersion);
+    expect(policyFilm?.ai_confirmed_at).toBeTruthy();
     const policyFilmId = policyFilm!.id as string;
 
     const { error: genreError } = await filmmakerB.client.from("film_genres").insert({ film_id: policyFilmId, genre_id: dramaId });
@@ -957,8 +973,8 @@ describe("RLS, privilege escalation and storage isolation", () => {
       p_film_id: policyFilmId,
       p_decision: "rejected",
       p_private_notes: "Background plate appears generated; filmmaker's notes did not account for it.",
-      p_filmmaker_feedback: "Rejected under the No AI-Generated Visuals policy. Please contact the moderation team with evidence of your process if you believe this is in error.",
-      p_reason: "AI-generated visual content",
+      p_filmmaker_feedback: "Rejected under the Human-Created Film Policy: the disclosed generative visuals form a substantial part of the film. Please contact the moderation team with evidence if you believe this is in error.",
+      p_reason: "Primarily/substantially AI-generated visual content",
       p_violation_category: "ai_generated_visuals",
     });
     expect(rejectError).toBeNull();
@@ -987,7 +1003,8 @@ describe("RLS, privilege escalation and storage isolation", () => {
       .single();
     expect(auditRow?.metadata).toMatchObject({
       violation_category: "ai_generated_visuals",
-      no_ai_policy_version: policyVersion,
+      ai_visual_use: "substantial",
+      ai_policy_version: policyVersion,
     });
 
     // The filmmaker is notified with the policy reason and sees the category in feedback (not private notes).
@@ -999,7 +1016,7 @@ describe("RLS, privilege escalation and storage isolation", () => {
       .order("created_at", { ascending: false })
       .limit(1)
       .single();
-    expect(notification?.body).toMatch(/No AI-Generated Visuals policy/);
+    expect(notification?.body).toMatch(/Human-Created Film Policy/);
     expect(notification?.metadata).toMatchObject({ violation_category: "ai_generated_visuals" });
 
     const { data: ownerFeedback } = await filmmakerB.client

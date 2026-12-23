@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { NoAiVisualsBadge } from "@/components/films/trust-badges";
+import { HumanCreatedFilmBadge } from "@/components/films/trust-badges";
 
 /**
  * Compact cinematic fallback for an empty catalogue. Original CSS typography
@@ -25,7 +25,7 @@ export function EmptyCatalogueHero() {
               <span className="accent-dot" aria-hidden="true" />
               Independent film, considered
             </span>
-            <NoAiVisualsBadge />
+            <HumanCreatedFilmBadge />
           </div>
 
           <h1

@@ -50,6 +50,8 @@ export default async function AdminCuratedNewPage() {
     evidenceUrl: "",
     evidenceNotes: "",
     noAiEvidence: "",
+    aiVisualUse: "none",
+    aiVisualUseExplanation: "",
     verifiedOn: new Date().toISOString().slice(0, 10),
     posterSourceUrl: "",
     posterUsageNotes: "",

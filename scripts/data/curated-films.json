@@ -392,5 +392,209 @@
     ],
     "end_credits_notes": "Official upload duration is 10:54 (654s). Verified 2026-12-23 in browser: seeked to 10:38/10:55 and confirmed the scrolling contributor credits roll.",
     "playback_notes": "Verified 2026-12-23 in Windows browser MCP (in Indie Society admin preview): official Blender YouTube-nocookie embed loaded and played; HTML5 duration 654.381s; controls visible; audio unmuted (volume 1); seeking to 10:38/10:55 displayed the credits roll. Mobile 390px Chromium test: loaded and played (readyState 4), no overflow. Full-film runtime confirmed."
+  },
+  {
+    "key": "hands",
+    "title": "Hands",
+    "slug": "hands",
+    "tagline": "My short experience in cinema.",
+    "synopsis": "A wordless black-and-white experimental short built from close-up observations of human hands, a cigarette, drifting smoke and water against darkness. The creator's only published description on the original Vimeo/Wikimedia Commons record is \"my short experience in cinema\"; no further synopsis, credits or production notes are provided.",
+    "release_year": 2009,
+    "runtime_minutes": 5,
+    "runtime_seconds": 310,
+    "country": "Not stated",
+    "language": "Not stated",
+    "primary_genre_slug": "experimental",
+    "genre_slugs": [
+      "experimental"
+    ],
+    "production_company": "Independent (Ramin Mazur)",
+    "release_info": "Uploaded to Vimeo as \"hands\" on 6 November 2009; imported to Wikimedia Commons on 3 August 2020. The original Vimeo video is no longer publicly accessible (checked 23 December 2026). No on-screen credits or production notes are published.",
+    "viewing_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c9/Hands_short_film.webm/Hands_short_film.webm.240p.vp9.webm",
+    "trailer_url": "",
+    "official_website_url": "https://commons.wikimedia.org/wiki/File:Hands_short_film.webm",
+    "credits": [
+      {
+        "person_name": "Ramin Mazur",
+        "credit_type": "director"
+      }
+    ],
+    "creator_name": "Ramin Mazur",
+    "production_studio": "Ramin Mazur (independent)",
+    "license_name": "Creative Commons Attribution 3.0 Unported (CC BY 3.0)",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "required_attribution": "Credit: Ramin Mazur, \"Hands\" (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). Poster and stills are cropped/resized frames from the original film; link the license and indicate these modifications.",
+    "copyright_notice": "© Ramin Mazur (as attributed on Wikimedia Commons)",
+    "license_exceptions": "No license exceptions are listed on the Wikimedia Commons file page. The CC BY 3.0 declaration covers the video as uploaded by Ramin Mazur; no separate credits, music/sound licence, cast/crew releases or third-party asset list are published. The original Vimeo source is no longer publicly accessible.",
+    "modifications": "The complete film is embedded unmodified as the direct WebM file from Wikimedia Commons. The poster and stills are real frames extracted from the original Wikimedia Commons WebM file, cropped and resized for web presentation; no generative AI was used to create any artwork.",
+    "original_source_url": "https://commons.wikimedia.org/wiki/File:Hands_short_film.webm",
+    "video_source_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c9/Hands_short_film.webm/Hands_short_film.webm.240p.vp9.webm",
+    "video_source_label": "Wikimedia Commons 240p VP9 WebM transcode (640x360 source)",
+    "evidence_url": "https://commons.wikimedia.org/wiki/File:Hands_short_film.webm",
+    "evidence_notes": "UNRESOLVED — DO NOT PUBLISH UNTIL HUMAN/OWNER REVIEW. Wikimedia Commons file page (https://commons.wikimedia.org/wiki/File:Hands_short_film.webm) records CC BY 3.0, attribution Ramin Mazur, date 6 November 2009 and source Vimeo 7467573 (https://vimeo.com/7467573). The license was checked by YouTubeReviewBot on 6 August 2020; the Commons template states the bot verifies only the posted license and requires human review for derivative works, freedom of panorama and other copyright issues. On 23 December 2026 the original Vimeo source was not publicly accessible (Vimeo API/oEmbed returned 404; player config returned unavailable), so licence/credits cannot be re-checked at source. Available description is only \"my short experience in cinema\". No credits, music/sound attribution, cast/crew releases, third-party footage/artwork list or production notes are published. Missing evidence: (1) creator confirmation or original-page evidence for the audio/music rights; (2) any credits/crew or performer releases; (3) documented evidence of how the visuals were created for the visual-authorship/AI-use check.",
+    "no_ai_evidence": "NOT VERIFIED — no production notes, on-screen credits or description explain how the visuals were created beyond the 2009 date and the phrase \"my short experience in cinema\". The film shows black-and-white imagery of hands, smoke and water, but visual creation evidence and audio authorship are unverified. The visual-authorship/AI-use policy question cannot be confirmed from available evidence; keep unpublished until a human curator obtains and reviews process evidence and soundtrack/third-party rights.",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://commons.wikimedia.org/wiki/File:Hands_short_film.webm",
+    "poster_usage_notes": "Poster derived by Indie Society from the original Wikimedia Commons CC BY 3.0 WebM file (File:Hands short film.webm): real film frame at 00:01, cropped to 2:3 and resized to 600x900. No generative AI used. Attribution: Ramin Mazur (CC BY 3.0).",
+    "still_sources": [
+      {
+        "source_url": "https://commons.wikimedia.org/wiki/File:Hands_short_film.webm",
+        "usage_notes": "Real film frame at 02:30 extracted from the original Wikimedia Commons CC BY 3.0 WebM file and resized to 1600x900. No generative AI used. Attribution: Ramin Mazur (CC BY 3.0)."
+      },
+      {
+        "source_url": "https://commons.wikimedia.org/wiki/File:Hands_short_film.webm",
+        "usage_notes": "Real film frame at 04:00 extracted from the original Wikimedia Commons CC BY 3.0 WebM file and resized to 1600x900. No generative AI used. Attribution: Ramin Mazur (CC BY 3.0)."
+      }
+    ],
+    "poster_file": "hands/poster.jpg",
+    "still_files": [
+      "hands/still-1.jpg",
+      "hands/still-2.jpg"
+    ],
+    "end_credits_notes": "No end credits, title cards or attribution text appear in the film (checked by frame sampling across 00:00–05:10); the source page publishes no credits.",
+    "playback_notes": "Verified 2026-12-23 in Chromium (native HTML5 video, direct WebM from Wikimedia Commons): metadata loaded, duration 310.05s (matches 5:10), video 427x240 VP9 transcode, playback started and advanced, seeked to 245.46s (basin/water sequence) and continued playing; credits/fade tail inspected from captured frames. Full end-credit text is absent in the source.",
+    "ai_visual_use": null,
+    "ai_visual_use_explanation": ""
+  },
+  {
+    "key": "travelling-light",
+    "title": "Travelling Light",
+    "slug": "travelling-light",
+    "tagline": "A stop-motion film about memory, journey and baggage.",
+    "synopsis": "A wordless stop-motion short about memory, journey and baggage. A slender puppet figure moves through a sparse room, opening a red case and gathering an accumulation of small objects and belongings around it. Created at Srishti School of Art, Design and Technology, the film was animated frame by frame from around 13,000 still photographs.",
+    "release_year": 2017,
+    "runtime_minutes": 6,
+    "runtime_seconds": 388,
+    "country": "India",
+    "language": "No dialogue",
+    "primary_genre_slug": "animation",
+    "genre_slugs": [
+      "animation",
+      "drama"
+    ],
+    "production_company": "Srishti School of Art, Design and Technology",
+    "release_info": "Student stop-motion short made at Srishti School of Art, Design and Technology (end card dated 2014); published on YouTube as \"Travelling Light - Stopmotion Film\" on 22 March 2017 and imported to Wikimedia Commons on 3 February 2018.",
+    "viewing_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fe/Travelling_Light_-_Stopmotion_Film.webm/Travelling_Light_-_Stopmotion_Film.webm.480p.vp9.webm",
+    "trailer_url": "",
+    "official_website_url": "https://alokutsav.com/travelling-light",
+    "credits": [
+      {
+        "person_name": "Alok Utsav",
+        "credit_type": "director"
+      },
+      {
+        "person_name": "Alok Utsav",
+        "credit_type": "writer"
+      }
+    ],
+    "creator_name": "Alok Utsav",
+    "production_studio": "Alok Utsav / Srishti School of Art, Design and Technology",
+    "license_name": "Creative Commons Attribution 3.0 Unported (CC BY 3.0)",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "required_attribution": "Credit: Alok Utsav, \"Travelling Light - Stopmotion Film\" (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). Poster and stills are cropped/resized frames from the original film; link the license and indicate these modifications.",
+    "copyright_notice": "© Alok Utsav",
+    "license_exceptions": "Excluded from CC BY 3.0: the Srishti School of Art, Design and Technology name and logo on the closing credit card (institutional branding/trademark is not licensed by CC BY). The rest of the film is credited to Alok Utsav; no third-party music or footage credits appear.",
+    "modifications": "The complete film is embedded unmodified as the direct WebM file from Wikimedia Commons, preserving the original credits and end cards. The poster and stills are real frames extracted from the original Wikimedia Commons WebM file, cropped and resized for web presentation; no generative AI was used to create any artwork.",
+    "original_source_url": "https://commons.wikimedia.org/wiki/File:Travelling_Light_-_Stopmotion_Film.webm",
+    "video_source_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fe/Travelling_Light_-_Stopmotion_Film.webm/Travelling_Light_-_Stopmotion_Film.webm.480p.vp9.webm",
+    "video_source_label": "Wikimedia Commons 480p VP9 WebM transcode (1080p source)",
+    "evidence_url": "https://www.youtube.com/watch?v=ZO-0FnM_IuM",
+    "evidence_notes": "Wikimedia Commons file page (https://commons.wikimedia.org/wiki/File:Travelling_Light_-_Stopmotion_Film.webm) records CC BY 3.0, attribution Alok Utsav, date 22 March 2017 and source YouTube ZO-0FnM_IuM (https://www.youtube.com/watch?v=ZO-0FnM_IuM). Commons uploader imported it on 3 February 2018; Commons reviewer Sjoerddebruin manually reviewed and confirmed the license on 27 September 2018. On 23 December 2026 the original YouTube video remained live (title \"Travelling Light - Stopmotion Film\", author Alok Utsav, duration 388s) and its metadata displayed \"Creative Commons Attribution license (reuse allowed)\". Creator portfolio https://alokutsav.com/travelling-light credits Alok Utsav as director/cinematographer/editor and describes the stop-motion process. On-screen credits verified in the film: \"a film by Alok Utsav\", special thanks list, \"written, directed, animated and sound by Alok Utsav\", and Srishti School of Art, Design and Technology 2014 card. No third-party music, artwork or footage credits found. CC BY 3.0 permits redistribution and public streaming with attribution, a link to the license and indication of modifications.",
+    "no_ai_evidence": "Verified human-created stop-motion: the creator's description (Wikimedia Commons, YouTube and alokutsav.com) states the film was made over two months at Srishti School of Art, Design and Technology, animated by shooting roughly 13,000 still frames at 24 fps over more than 20 days, with scripting, storyboarding, production design, character design, camera rig/lighting setup and post-production. On-screen credits state \"written, directed, animated and sound by Alok Utsav\". Production (2014 end card; 2017 upload) predates modern generative video/AI imagery; no generative AI tools or third-party assets are credited. Traditional stop-motion miniature animation is permitted by the policy.",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://commons.wikimedia.org/wiki/File:Travelling_Light_-_Stopmotion_Film.webm",
+    "poster_usage_notes": "Poster derived by Indie Society from the original Wikimedia Commons CC BY 3.0 WebM file (File:Travelling Light - Stopmotion Film.webm): real film frame at 03:14, cropped to 2:3 and resized to 600x900. No generative AI used. Attribution: Alok Utsav (CC BY 3.0).",
+    "still_sources": [
+      {
+        "source_url": "https://commons.wikimedia.org/wiki/File:Travelling_Light_-_Stopmotion_Film.webm",
+        "usage_notes": "Real film frame at 03:14 extracted from the original Wikimedia Commons CC BY 3.0 WebM file and resized to 1600x900. No generative AI used. Attribution: Alok Utsav (CC BY 3.0)."
+      },
+      {
+        "source_url": "https://commons.wikimedia.org/wiki/File:Travelling_Light_-_Stopmotion_Film.webm",
+        "usage_notes": "Real film frame at 05:25 extracted from the original Wikimedia Commons CC BY 3.0 WebM file and resized to 1600x900. No generative AI used. Attribution: Alok Utsav (CC BY 3.0)."
+      }
+    ],
+    "poster_file": "travelling-light/poster.jpg",
+    "still_files": [
+      "travelling-light/still-1.jpg",
+      "travelling-light/still-2.jpg"
+    ],
+    "end_credits_notes": "Full 6:28 WebM inspected: 06:00 title card; 06:06 \"a film by Alok Utsav\"; 06:08–06:16 special thanks; 06:18–06:22 \"written, directed, animated and sound by Alok Utsav\"; 06:24 Srishti School of Art, Design and Technology 2014 card. Original credits retained in the embedded film.",
+    "playback_notes": "Verified 2026-12-23 in Chromium (native HTML5 video, direct WebM from Wikimedia Commons): metadata loaded, duration 388.42s (matches 6:28), video 854x481 VP9 transcode, playback started and advanced, seeked to 366.46s and continued playing; captured end-credit frames confirm Alok Utsav's writer/director/animator/sound credit and Srishti School credit. Paused-frame screenshot saved at .local/research/app-policy-travelling-light-seek.png.",
+    "ai_visual_use": "none",
+    "ai_visual_use_explanation": ""
+  },
+  {
+    "key": "the-day-i-helped-save-the-world",
+    "title": "The Day I Helped Save the World",
+    "slug": "the-day-i-helped-save-the-world",
+    "tagline": "It's a beautiful day in suburbia, and a young boy decides to go out roller skating.",
+    "synopsis": "It's a beautiful day in suburbia and a young boy decides to go out roller skating. His curiosity leads him past the edge of the neighborhood to an old house where strange and unnatural things are happening. Stepping into the role of reluctant hero, he makes a few unusual friends and sets off a chain of events that may save the day — and maybe the world.",
+    "release_year": 2012,
+    "runtime_minutes": 10,
+    "runtime_seconds": 574,
+    "country": "United States",
+    "language": "English",
+    "primary_genre_slug": "animation",
+    "genre_slugs": [
+      "animation",
+      "action",
+      "science-fiction"
+    ],
+    "production_company": "Non Stop Stop Motion Production",
+    "release_info": "Stop-motion short written, directed, produced, photographed, lit, modelled, animated with CG effects and scored by Gary Mirabelle; uploaded to Vimeo on 19 November 2012 and imported to Wikimedia Commons on 6 June 2021. Screened at 2012 festivals including NYLA International Film Festival, Blue Plum Animation Film Festival, AniMazing Spot Light and WILLiFEST.",
+    "viewing_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bc/The_Day_I_Helped_Save_The_World.webm/The_Day_I_Helped_Save_The_World.webm.480p.vp9.webm",
+    "trailer_url": "",
+    "official_website_url": "https://garymirabelle.com/animation",
+    "credits": [
+      {
+        "person_name": "Gary Mirabelle",
+        "credit_type": "director"
+      },
+      {
+        "person_name": "Gary Mirabelle",
+        "credit_type": "writer"
+      },
+      {
+        "person_name": "Gary Mirabelle",
+        "credit_type": "producer"
+      }
+    ],
+    "creator_name": "Gary Mirabelle",
+    "production_studio": "Non Stop Stop Motion Production (Gary Mirabelle)",
+    "license_name": "Creative Commons Attribution 3.0 Unported (CC BY 3.0)",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "required_attribution": "Credit: Gary Mirabelle, \"The Day I Helped Save The World\" (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). Poster and stills are cropped/resized frames from the original film; link the license and indicate these modifications.",
+    "copyright_notice": "© Gary Mirabelle",
+    "license_exceptions": "No license exceptions are listed on the Wikimedia Commons file page. Standard trademark/logo exclusions apply. All film credits, including music composed and performed by Gary Mirabelle, name the creator; framed photo props appear within the miniature sets without separate third-party credits.",
+    "modifications": "The complete film is embedded unmodified as the direct WebM file from Wikimedia Commons, preserving the original credits and end cards. The poster and stills are real frames extracted from the original Wikimedia Commons WebM file, cropped and resized for web presentation; no generative AI was used to create any artwork.",
+    "original_source_url": "https://commons.wikimedia.org/wiki/File:The_Day_I_Helped_Save_The_World.webm",
+    "video_source_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bc/The_Day_I_Helped_Save_The_World.webm/The_Day_I_Helped_Save_The_World.webm.480p.vp9.webm",
+    "video_source_label": "Wikimedia Commons 480p VP9 WebM transcode (720p source)",
+    "evidence_url": "https://vimeo.com/53899310",
+    "evidence_notes": "Wikimedia Commons file page (https://commons.wikimedia.org/wiki/File:The_Day_I_Helped_Save_The_World.webm) records CC BY 3.0, attribution Gary Mirabelle, date 19 November 2012 and source Vimeo 53899310 (https://vimeo.com/53899310). Commons uploader imported it on 6 June 2021; license confirmed by YouTubeReviewBot on 6 June 2021. On 23 December 2026 the original Vimeo video remained public and embeddable (Vimeo API/oEmbed: author Gary Mirabelle, title \"The Day  I Helped Save The World\", duration 574s, uploaded 19 November 2012). End credits verified in the film: written, directed and produced by Gary Mirabelle; camera, lighting, model making, CG effects and music composed and performed all credited to Gary Mirabelle; \"NON STOP STOP MOTION PRODUCTION\". Vimeo description states stop-motion at 24 fps with some CG effects, close to two years to complete and worked entirely alone. No third-party music, footage or artwork credits found. CC BY 3.0 permits redistribution and public streaming with attribution, a link to the license and indication of modifications. Note: the Commons bot review checks the posted license only; a manual credits/description review was completed on 23 December 2026.",
+    "no_ai_evidence": "Verified human-created stop-motion: the creator's Vimeo/Commons description states the film is stop-motion at 24 fps with some CG effects, took close to two years to complete and was worked on entirely alone. On-screen credits verified in the film list Gary Mirabelle as writer, director, producer, camera, lighting, model maker, CG effects artist and composer/performer of the music. Production/upload in 2012 predates modern generative AI imagery; no generative AI tools are listed or implied. Puppet/miniature stop-motion, practical model making, music and traditional CG effects are permitted by the policy.",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://commons.wikimedia.org/wiki/File:The_Day_I_Helped_Save_The_World.webm",
+    "poster_usage_notes": "Poster derived by Indie Society from the original Wikimedia Commons CC BY 3.0 WebM file (File:The Day I Helped Save The World.webm): real film frame at 05:00, cropped to 2:3 and resized to 600x900. No generative AI used. Attribution: Gary Mirabelle (CC BY 3.0).",
+    "still_sources": [
+      {
+        "source_url": "https://commons.wikimedia.org/wiki/File:The_Day_I_Helped_Save_The_World.webm",
+        "usage_notes": "Real film frame at 04:30 extracted from the original Wikimedia Commons CC BY 3.0 WebM file and resized to 1600x900. No generative AI used. Attribution: Gary Mirabelle (CC BY 3.0)."
+      },
+      {
+        "source_url": "https://commons.wikimedia.org/wiki/File:The_Day_I_Helped_Save_The_World.webm",
+        "usage_notes": "Real film frame at 07:30 extracted from the original Wikimedia Commons CC BY 3.0 WebM file and resized to 1600x900. No generative AI used. Attribution: Gary Mirabelle (CC BY 3.0)."
+      }
+    ],
+    "poster_file": "the-day-i-helped-save-the-world/poster.jpg",
+    "still_files": [
+      "the-day-i-helped-save-the-world/still-1.jpg",
+      "the-day-i-helped-save-the-world/still-2.jpg"
+    ],
+    "end_credits_notes": "Full 9:34 WebM inspected: final credits at 09:02–09:20 list written/directed/produced, camera, lighting, model making, CG effects and music composed/performed all by Gary Mirabelle, plus \"NON STOP STOP MOTION PRODUCTION\". Original credits retained in the embedded film.",
+    "playback_notes": "Verified 2026-12-23 in Chromium (native HTML5 video, direct WebM from Wikimedia Commons): metadata loaded, duration 574.22s (matches 9:34), video 854x481 VP9 transcode, playback started and advanced, seeked to 542.46s and continued playing; captured end-credit frames confirm Gary Mirabelle credits and Non Stop Stop Motion Production. Screenshot saved at .local/research/app-policy-the-day-i-helped-save-the-world-seek.png.",
+    "ai_visual_use": "none",
+    "ai_visual_use_explanation": ""
   }
 ]

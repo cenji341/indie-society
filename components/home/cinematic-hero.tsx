@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowRight, ExternalLink, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FavoriteButton } from "@/components/films/favorite-button";
-import { CuratedFilmBadge, NoAiVisualsBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
+import { CuratedFilmBadge, HumanCreatedFilmBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
 import { formatRuntime, getInitials } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
@@ -114,7 +114,7 @@ export function CinematicHero({
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {film.isFeatured ? <OfficialSelectionBadge /> : null}
               {film.isCurated ? <CuratedFilmBadge /> : null}
-              <NoAiVisualsBadge />
+              <HumanCreatedFilmBadge />
             </div>
 
             <h1

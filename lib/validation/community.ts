@@ -18,7 +18,7 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   misleading: "Misleading information",
   inappropriate: "Inappropriate content",
   harassment: "Harassment",
-  ai_generated_visuals: "Suspected AI-generated visuals",
+  ai_generated_visuals: "Suspected primarily/substantially AI-generated visuals",
   other: "Other",
 };
 
@@ -54,7 +54,7 @@ export const reportSchema = z
         code: "custom",
         path: ["details"],
         message:
-          "Briefly describe what makes you suspect AI-generated visuals (at least 10 characters). A moderator will review your report — no automated detection score is used.",
+          "Briefly describe what makes you suspect the visuals are primarily or substantially AI-generated (at least 10 characters). A moderator will review your report by hand — no automated detection score is used.",
       });
     }
   });
