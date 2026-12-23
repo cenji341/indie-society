@@ -32,7 +32,8 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
   const detail = await getAdminSubmissionDetail(id);
   if (!detail) notFound();
 
-  const { film, credits, media, genres, genreIds, reviews, auditLogs, pendingRevision, signedUrls } = detail;
+  const { film, credits, media, genres, genreIds, reviews, auditLogs, pendingRevision, signedUrls, curated } = detail;
+  const isCurated = film.source_type === "curated_open_license";
   const proposedParsed = pendingRevision ? revisionProposedDataSchema.safeParse(pendingRevision.proposed_data) : null;
   const proposed = proposedParsed?.success ? proposedParsed.data : null;
 
@@ -54,15 +55,23 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
   const posterSigned = film.poster_path ? signedUrls[film.poster_path] : null;
   const proposedPosterSigned = proposed ? signedUrls[proposed.poster_path] ?? null : null;
 
-  const declarations: Array<[string, boolean]> = [
-    ["Original work or authorised", film.is_original_work],
-    ["Artwork permission", film.has_artwork_permission],
-    ["No AI-generated visuals confirmed", film.no_ai_visuals_confirmed],
-    ["Publicly available elsewhere", film.is_publicly_available],
-    ["Mature content", film.has_mature_content],
-    ["Graphic violence", film.has_graphic_violence],
-    ["Sensitive subject matter", film.has_sensitive_subject],
-  ];
+  const declarations: Array<[string, boolean]> = isCurated
+    ? [
+        ["Curated open-licensed import (not filmmaker-submitted)", true],
+        ["Licensing metadata recorded", Boolean(curated)],
+        ["Poster/still usage notes recorded", Boolean(curated?.poster_usage_notes)],
+        ["No AI-Generated Visuals evidence recorded", Boolean(curated?.no_ai_evidence)],
+        ["End credits verified in source", Boolean(curated?.end_credits_notes)],
+      ]
+    : [
+        ["Original work or authorised", film.is_original_work],
+        ["Artwork permission", film.has_artwork_permission],
+        ["No AI-generated visuals confirmed", film.no_ai_visuals_confirmed],
+        ["Publicly available elsewhere", film.is_publicly_available],
+        ["Mature content", film.has_mature_content],
+        ["Graphic violence", film.has_graphic_violence],
+        ["Sensitive subject matter", film.has_sensitive_subject],
+      ];
 
   const revisionDeclarationCurrent =
     pendingRevision?.no_ai_visuals_confirmed === true &&
@@ -95,13 +104,19 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
             <h2 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">{film.title}</h2>
             {film.tagline ? <p className="mt-1.5 text-sm italic text-secondary">{film.tagline}</p> : null}
             <p className="mt-2 text-xs text-muted">
-              Submitted by{" "}
-              {filmmakerHref ? (
-                <Link href={filmmakerHref} className="text-secondary underline-offset-4 hover:text-foreground hover:underline">@{film.owner_username}</Link>
+              {isCurated ? (
+                <>Curated open-licensed import — not filmmaker-submitted · Submitted {film.submitted_at ? formatDateTime(film.submitted_at) : "—"} · Created {formatDateTime(film.created_at)}</>
               ) : (
-                film.owner_display_name
-              )}{" "}
-              · Submitted {film.submitted_at ? formatDateTime(film.submitted_at) : "—"} · Created {formatDateTime(film.created_at)}
+                <>
+                  Submitted by{" "}
+                  {filmmakerHref ? (
+                    <Link href={filmmakerHref} className="text-secondary underline-offset-4 hover:text-foreground hover:underline">@{film.owner_username}</Link>
+                  ) : (
+                    film.owner_display_name
+                  )}{" "}
+                  · Submitted {film.submitted_at ? formatDateTime(film.submitted_at) : "—"} · Created {formatDateTime(film.created_at)}
+                </>
+              )}
             </p>
             <p className="mt-1 text-xs text-muted">
               {film.release_year ?? "Year TBA"} · {formatRuntime(film.runtime_minutes)} · {genreNames.join(", ") || "No genres"} · {[film.country, film.language].filter(Boolean).join(" · ") || "—"}
@@ -142,8 +157,45 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
         <div className="space-y-6">
           <Card className="p-5 sm:p-6">
             <h3 className="font-display text-xl text-foreground">Synopsis</h3>
-            <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-[#d2cfc8]">{film.synopsis || "No synopsis provided."}</p>
+            <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">{film.synopsis || "No synopsis provided."}</p>
           </Card>
+
+          {isCurated && curated ? (
+            <Card className="p-5 sm:p-6">
+              <h3 className="font-display text-xl text-foreground">Curated film licensing &amp; provenance</h3>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Curated Open-Licensed Film. Indie Society imported this work; it was not submitted by a
+                filmmaker account. Verify every field below before approving.
+              </p>
+              <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                {(
+                  [
+                    ["Original creator", curated.creator_name],
+                    ["Production studio", curated.production_studio],
+                    ["License", curated.license_name],
+                    ["Verified on", curated.verified_on],
+                    ["Original source", curated.original_source_url],
+                    ["Video source", `${curated.video_source_label} — ${curated.video_source_url}`],
+                    ["License evidence", curated.evidence_url],
+                    ["Required attribution", curated.required_attribution],
+                    ["Copyright notice", curated.copyright_notice],
+                    ["License exceptions", curated.license_exceptions || "None recorded"],
+                    ["Modifications", curated.modifications || "Film embedded unmodified"],
+                    ["Artwork/poster notes", `${curated.poster_source_url} — ${curated.poster_usage_notes}`],
+                    ["No AI evidence", curated.no_ai_evidence],
+                    ["End credits notes", curated.end_credits_notes || "Not recorded"],
+                    ["Playback notes", curated.playback_notes || "Not recorded"],
+                    ["Evidence notes", curated.evidence_notes],
+                  ] as Array<[string, string]>
+                ).map(([label, value]) => (
+                  <div key={label} className={label === "Evidence notes" || label === "No AI evidence" || label === "Required attribution" ? "sm:col-span-2" : undefined}>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">{label}</dt>
+                    <dd className="mt-1 break-words text-[13px] leading-relaxed text-foreground">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          ) : null}
 
           <Card className="p-5 sm:p-6">
             <h3 className="font-display text-xl text-foreground">Artwork submitted</h3>
@@ -248,7 +300,7 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 <p className="mt-2 text-xs leading-relaxed text-secondary">{NO_AI_VISUALS_STATEMENT}</p>
                 <dl className="mt-3 space-y-1.5 text-xs">
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted">Confirmed by filmmaker</dt>
+                    <dt className="text-muted">{isCurated ? "No AI evidence reviewed by curator" : "Confirmed by filmmaker"}</dt>
                     <dd className={film.no_ai_visuals_confirmed ? "text-foreground" : "text-accent-hover"}>
                       {film.no_ai_visuals_confirmed ? "Yes" : "No"}
                     </dd>
@@ -267,7 +319,7 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 {film.creative_process_notes ? (
                   <div className="mt-3 border-t border-border-subtle pt-3">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-muted">
-                      Filmmaker&apos;s creative process notes (moderators only)
+                      {isCurated ? "Curator's No AI evidence notes (staff review)" : "Filmmaker's creative process notes (moderators only)"}
                     </p>
                     <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-secondary">
                       {film.creative_process_notes}
@@ -275,7 +327,9 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                   </div>
                 ) : (
                   <p className="mt-3 border-t border-border-subtle pt-3 text-xs text-muted">
-                    No creative process notes were provided by the filmmaker.
+                    {isCurated
+                      ? "No No AI evidence notes were recorded for this curated import."
+                      : "No creative process notes were provided by the filmmaker."}
                   </p>
                 )}
                 <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
@@ -405,7 +459,7 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 Approving clears the film for publication. Publishing is a separate, explicit action.
               </p>
               <div className="mt-5">
-                <ModerationDecisionForm filmId={film.id} />
+                <ModerationDecisionForm filmId={film.id} isCurated={isCurated} />
               </div>
             </Card>
           ) : (
@@ -417,10 +471,14 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                     ? "This film is approved and published. Use the header controls to unpublish it or manage featured placement."
                     : "This film is approved but not yet published. Use Publish in the header to copy its approved artwork to public storage and make it visible in the catalogue."
                   : film.moderation_status === "draft"
-                    ? "This is an unsubmitted draft. It cannot be moderated or published until the filmmaker submits it."
+                    ? isCurated
+                      ? "This curated draft is private. An administrator must submit it for review from the curated import editor before it can be approved or published."
+                      : "This is an unsubmitted draft. It cannot be moderated or published until the filmmaker submits it."
                     : film.moderation_status === "changes_requested"
                       ? "Changes were requested from the filmmaker. It returns to the queue automatically when they resubmit."
-                      : "This submission was rejected. It stays on record with its feedback and audit history."}
+                      : isCurated
+                        ? "This curated import was rejected. Correct the licensing/metadata in the curated import editor, reopen it and resubmit for human review."
+                        : "This submission was rejected. It stays on record with its feedback and audit history."}
               </p>
             </Card>
           )}

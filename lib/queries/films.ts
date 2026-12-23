@@ -1,6 +1,12 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { FilmCredit, FilmMediaRow, Genre, PublishedFilm } from "@/types/domain";
+import type {
+  CuratedFilmMetadata,
+  FilmCredit,
+  FilmMediaRow,
+  Genre,
+  PublishedFilm,
+} from "@/types/domain";
 import type { FilmSort, RuntimeBucket } from "@/lib/validation/queries";
 
 export interface FilmListParams {
@@ -101,6 +107,7 @@ export interface PublishedFilmDetail {
   film: PublishedFilm;
   credits: FilmCredit[];
   media: FilmMediaRow[];
+  curated: CuratedFilmMetadata | null;
 }
 
 export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFilmDetail | null> {
@@ -114,7 +121,7 @@ export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFil
   if (error || !film) return null;
 
   const typedFilm = film as unknown as PublishedFilm;
-  const [creditsRes, mediaRes] = await Promise.all([
+  const [creditsRes, mediaRes, curatedRes] = await Promise.all([
     supabase
       .from("credits")
       .select("id, film_id, profile_id, person_name, credit_type, display_order, created_at")
@@ -125,6 +132,7 @@ export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFil
       .select("id, film_id, storage_path, public_path, media_type, alt_text, display_order, created_at")
       .eq("film_id", typedFilm.id)
       .order("display_order", { ascending: true }),
+    supabase.from("curated_film_metadata").select("*").eq("film_id", typedFilm.id).maybeSingle(),
   ]);
 
   const credits = ((creditsRes.data ?? []) as unknown as FilmCredit[]).sort((a, b) => {
@@ -137,6 +145,7 @@ export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFil
     film: typedFilm,
     credits,
     media: (mediaRes.data ?? []) as unknown as FilmMediaRow[],
+    curated: (curatedRes.data ?? null) as unknown as CuratedFilmMetadata | null,
   };
 }
 

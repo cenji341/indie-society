@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ADMIN_PAGE_SIZE } from "@/lib/validation/queries";
 import type {
   AuditLogRow,
+  CuratedFilmMetadata,
   FilmCredit,
   FilmMediaRow,
   FilmRevisionRow,
@@ -90,6 +91,7 @@ interface RawQueueRow {
   poster_path: string | null;
   owner: { display_name: string; username: string } | { display_name: string; username: string }[] | null;
   primary_genre: { name: string } | { name: string }[] | null;
+  source_type: "filmmaker_submission" | "curated_open_license" | null;
 }
 
 function firstEmbed<T>(value: T | T[] | null | undefined): T | null {
@@ -109,7 +111,7 @@ export async function listAdminSubmissions(
   let query = supabase
     .from("films")
     .select(
-      "id, title, slug, moderation_status, publication_status, submitted_at, updated_at, runtime_minutes, release_year, poster_path, owner:profiles!films_owner_id_fkey(display_name, username), primary_genre:genres!films_primary_genre_id_fkey(name)",
+      "id, title, slug, moderation_status, publication_status, submitted_at, updated_at, runtime_minutes, release_year, poster_path, source_type, owner:profiles!films_owner_id_fkey(display_name, username), primary_genre:genres!films_primary_genre_id_fkey(name)",
       { count: "exact" },
     );
   if (status !== "all") query = query.eq("moderation_status", status);
@@ -149,7 +151,9 @@ export async function listAdminSubmissions(
         runtime_minutes: row.runtime_minutes,
         release_year: row.release_year,
         poster_path: row.poster_path,
-        owner_name: owner?.display_name ?? "Unknown",
+        owner_name:
+          owner?.display_name ??
+          (row.source_type === "curated_open_license" ? "Curated Open Film" : "Unknown"),
         owner_username: owner?.username ?? "",
         genre_name: genre?.name ?? null,
         pending_revision: pendingRevisionFilms.has(row.id),
@@ -171,6 +175,7 @@ export interface AdminSubmissionDetail {
   auditLogs: AuditLogRow[];
   pendingRevision: FilmRevisionRow | null;
   signedUrls: Record<string, string>;
+  curated: CuratedFilmMetadata | null;
 }
 
 export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSubmissionDetail | null> {
@@ -179,9 +184,11 @@ export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSub
   if (!filmRow) return null;
   const film = filmRow as unknown as FilmRow;
 
-  const [ownerRes, creditsRes, mediaRes, genresRes, filmGenresRes, reviewsRes, logsRes, revisionRes] =
+  const [ownerRes, creditsRes, mediaRes, genresRes, filmGenresRes, reviewsRes, logsRes, revisionRes, curatedRes] =
     await Promise.all([
-      supabase.from("profiles").select("username, display_name").eq("id", film.owner_id).maybeSingle(),
+      film.owner_id
+        ? supabase.from("profiles").select("username, display_name").eq("id", film.owner_id).maybeSingle()
+        : Promise.resolve({ data: null }),
       supabase
         .from("credits")
         .select("id, film_id, profile_id, person_name, credit_type, display_order, created_at")
@@ -214,6 +221,9 @@ export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSub
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      film.source_type === "curated_open_license"
+        ? supabase.from("curated_film_metadata").select("*").eq("film_id", filmId).maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
 
   const media = (mediaRes.data ?? []) as unknown as FilmMediaRow[];
@@ -258,12 +268,16 @@ export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSub
   }
 
   const owner = (ownerRes.data ?? null) as { username: string; display_name: string } | null;
+  const curated = (curatedRes.data ?? null) as unknown as CuratedFilmMetadata | null;
 
   return {
     film: {
       ...film,
       owner_username: owner?.username ?? "",
-      owner_display_name: owner?.display_name ?? "Unknown filmmaker",
+      owner_display_name:
+        film.source_type === "curated_open_license"
+          ? "Curated Open Film"
+          : owner?.display_name ?? "Unknown filmmaker",
     },
     credits: (creditsRes.data ?? []) as unknown as FilmCredit[],
     media,
@@ -275,6 +289,7 @@ export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSub
     auditLogs: (logsRes.data ?? []) as unknown as AuditLogRow[],
     pendingRevision,
     signedUrls,
+    curated,
   };
 }
 

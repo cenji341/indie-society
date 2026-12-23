@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Calendar, Clock, ExternalLink, Globe, MapPin, Play } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, BookOpen, Calendar, Clock, ExternalLink, Globe, MapPin, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/misc";
 import { FilmGrid } from "@/components/films/film-card";
 import { FilmPoster } from "@/components/films/film-poster";
 import { ContentLabel } from "@/components/films/status-badge";
+import { CuratedFilmBadge, NoAiVisualsBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
 import { FavoriteButton } from "@/components/films/favorite-button";
 import { TrailerPlayer } from "@/components/films/trailer-player";
 import { FilmPlayer } from "@/components/films/film-player";
@@ -16,7 +17,7 @@ import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
 import { getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
 import { publicStorageUrl } from "@/lib/utils/storage";
-import { formatRuntime, getInitials, hostnameOf, toIsoDuration, truncate } from "@/lib/utils/format";
+import { formatDate, formatRuntime, getInitials, hostnameOf, toIsoDuration, truncate } from "@/lib/utils/format";
 import { parseVideoEmbed, parseViewingVideo } from "@/lib/validation/urls";
 import { getSiteUrl } from "@/lib/supabase/env";
 import type { FilmCredit } from "@/types/domain";
@@ -69,7 +70,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
   const detail = await getPublishedFilmBySlug(slug);
   if (!detail) notFound();
 
-  const { film, credits, media } = detail;
+  const { film, credits, media, curated } = detail;
   const ctx = await getAuthContext();
   const [related, genres, favoriteIds] = await Promise.all([
     getRelatedPublishedFilms(film, 4),
@@ -84,13 +85,26 @@ export default async function FilmDetailPage({ params }: PageProps) {
   const posterUrl = publicStorageUrl("film-posters", film.poster_public_path);
   const stills = media.filter((item) => item.public_path);
   const backdropUrl = stills[0] ? publicStorageUrl("film-stills", stills[0].public_path) : null;
+  const heroBackdropUrl = backdropUrl ?? posterUrl;
   const avatarUrl = publicStorageUrl("avatars", film.filmmaker_avatar_path);
   const embed = film.trailer_url ? parseVideoEmbed(film.trailer_url) : null;
   // Viewing links are played on this page when they are an allowlisted
   // YouTube/Vimeo embed or a direct MP4/WebM/OGV file URL.
   const viewingEmbed = film.viewing_url ? parseViewingVideo(film.viewing_url) : null;
+  const isCurated = film.source_type === "curated_open_license";
   const isFilmmaker = film.filmmaker_role === "filmmaker";
-  const filmmakerHref = isFilmmaker ? `/filmmakers/${film.filmmaker_username}` : `/members/${film.filmmaker_username}`;
+  const filmmakerHref =
+    !isCurated && film.filmmaker_username
+      ? isFilmmaker
+        ? `/filmmakers/${film.filmmaker_username}`
+        : `/members/${film.filmmaker_username}`
+      : null;
+  const runtimeLabel =
+    isCurated && curated
+      ? `${Math.floor(curated.runtime_seconds / 60)}m ${String(curated.runtime_seconds % 60).padStart(2, "0")}s`
+      : film.runtime_minutes
+        ? formatRuntime(film.runtime_minutes)
+        : "—";
   const viewingHost = hostnameOf(film.viewing_url);
   const websiteHost = hostnameOf(film.official_website_url);
   const grouped = groupCredits(credits);
@@ -111,8 +125,21 @@ export default async function FilmDetailPage({ params }: PageProps) {
     url: `${siteUrl}/films/${film.slug}`,
     ...(posterUrl ? { image: posterUrl } : {}),
     ...(film.release_year ? { datePublished: String(film.release_year) } : {}),
-    ...(film.runtime_minutes ? { duration: toIsoDuration(film.runtime_minutes) } : {}),
+    ...(film.runtime_minutes
+      ? {
+          duration:
+            isCurated && curated ? `PT${curated.runtime_seconds}S` : toIsoDuration(film.runtime_minutes),
+        }
+      : {}),
     ...(genreNames.length > 0 ? { genre: genreNames } : {}),
+    ...(isCurated && curated
+      ? {
+          creator: { "@type": "Person", name: curated.creator_name },
+          productionCompany: { "@type": "Organization", name: curated.production_studio },
+          license: curated.license_url,
+          creditText: curated.required_attribution,
+        }
+      : {}),
     ...(directors.length > 0
       ? { director: directors.map((name) => ({ "@type": "Person", name })) }
       : { director: { "@type": "Person", name: film.filmmaker_name } }),
@@ -153,15 +180,15 @@ export default async function FilmDetailPage({ params }: PageProps) {
 
       {/* Cinematic header ----------------------------------------------------- */}
       <header className="relative overflow-hidden border-b border-border-subtle">
-        {backdropUrl ? (
+        {heroBackdropUrl ? (
           <div className="absolute inset-0" aria-hidden="true">
             <Image
-              src={backdropUrl}
+              src={heroBackdropUrl}
               alt=""
               fill
               priority
               sizes="100vw"
-              className="object-cover opacity-35"
+              className="scale-105 object-cover opacity-30 blur-[1px]"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-background via-background/85 to-background/45" />
           </div>
@@ -196,8 +223,13 @@ export default async function FilmDetailPage({ params }: PageProps) {
             </div>
 
             <div className="min-w-0 text-center sm:text-left">
+              <div className="mb-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                {isCurated ? <CuratedFilmBadge /> : null}
+                {film.is_featured ? <OfficialSelectionBadge /> : null}
+                <NoAiVisualsBadge />
+              </div>
               <p className="flex items-center justify-center gap-2 text-[11px] uppercase tracking-[0.2em] text-secondary sm:justify-start">
-                <span className="red-dot" aria-hidden="true" />
+                <span className="accent-dot" aria-hidden="true" />
                 {directors.length > 0 ? `A film by ${directors.join(", ")}` : `A film by ${film.filmmaker_name}`}
               </p>
               <h1 className="display-title mt-3 text-[clamp(2.3rem,5.5vw,4.6rem)] text-foreground text-shadow-cinema">
@@ -211,7 +243,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
                 {film.release_year ? <span>{film.release_year}</span> : null}
                 {film.runtime_minutes ? (
                   <span className="flex items-center gap-1.5">
-                    <span className="text-muted" aria-hidden="true">·</span> {formatRuntime(film.runtime_minutes)}
+                    <span className="text-muted" aria-hidden="true">·</span> {runtimeLabel}
                   </span>
                 ) : null}
                 {film.country ? (
@@ -324,7 +356,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="eyebrow flex items-center gap-2">
-                  <span className="red-dot" aria-hidden="true" /> Watch the film
+                  <span className="accent-dot" aria-hidden="true" /> Watch the film
                 </p>
                 <h2 id="watch-film-heading" className="mt-2 font-display text-3xl leading-tight text-foreground sm:text-4xl">
                   Watch {film.title}
@@ -344,16 +376,16 @@ export default async function FilmDetailPage({ params }: PageProps) {
       ) : null}
 
       {/* Body ----------------------------------------------------------------- */}
-      <div className="container-page grid gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16">
+      <div className="container-page grid grid-cols-1 gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16">
         <div className="min-w-0 space-y-12">
           <section aria-labelledby="synopsis-heading">
             <div className="mb-4 flex items-center gap-3">
-              <span className="red-dot" aria-hidden="true" />
+              <span className="accent-dot" aria-hidden="true" />
               <h2 id="synopsis-heading" className="eyebrow text-secondary">
                 Synopsis
               </h2>
             </div>
-            <p className="max-w-3xl whitespace-pre-line text-[17px] leading-[1.8] text-[#d2cfc8]">
+            <p className="max-w-3xl whitespace-pre-line text-[17px] leading-[1.8] text-foreground/90">
               {film.synopsis}
             </p>
           </section>
@@ -361,7 +393,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
           {creditSections.length > 0 || film.production_company || film.release_info ? (
             <section aria-labelledby="credits-heading" className="border-t border-border-subtle pt-10">
               <div className="mb-5 flex items-center gap-3">
-                <span className="red-dot" aria-hidden="true" />
+                <span className="accent-dot" aria-hidden="true" />
                 <h2 id="credits-heading" className="eyebrow text-secondary">
                   Credits &amp; release
                 </h2>
@@ -395,7 +427,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
             <section aria-labelledby="stills-heading" className="border-t border-border-subtle pt-10">
               <div className="mb-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <span className="red-dot" aria-hidden="true" />
+                  <span className="accent-dot" aria-hidden="true" />
                   <h2 id="stills-heading" className="eyebrow text-secondary">
                     Film stills
                   </h2>
@@ -427,38 +459,210 @@ export default async function FilmDetailPage({ params }: PageProps) {
               </div>
             </section>
           ) : null}
+
+          {isCurated && curated ? (
+            <section aria-labelledby="licensing-heading" className="border-t border-border-subtle pt-10">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="accent-dot" aria-hidden="true" />
+                  <h2 id="licensing-heading" className="eyebrow text-secondary">
+                    Film credits &amp; licensing
+                  </h2>
+                </div>
+                <CuratedFilmBadge />
+              </div>
+              <div className="min-w-0 break-words rounded-md border border-border-subtle bg-card p-5 sm:p-6">
+                <div className="flex items-start gap-3">
+                  <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-accent-hover" aria-hidden="true" />
+                  <div>
+                    <h3 className="font-display text-xl text-foreground">Curated Open-Licensed Film</h3>
+                    <p className="mt-1.5 break-words text-sm leading-relaxed text-secondary">
+                      {film.title} is presented by Indie Society under its {curated.license_name} license. It
+                      was not submitted by a filmmaker account, and Indie Society does not claim ownership.
+                      The complete film, including its original end credits, is embedded from the verified
+                      official source below.
+                    </p>
+                  </div>
+                </div>
+
+                <dl className="mt-5 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-border-subtle pt-5 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Original creator</dt>
+                    <dd className="mt-1 text-foreground">{curated.creator_name}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Production studio</dt>
+                    <dd className="mt-1 text-foreground">{curated.production_studio}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">License</dt>
+                    <dd className="mt-1">
+                      <a
+                        href={curated.license_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-foreground underline underline-offset-4 hover:text-accent-hover"
+                      >
+                        {curated.license_name}
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Original source</dt>
+                    <dd className="mt-1">
+                      <a
+                        href={curated.original_source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-foreground underline underline-offset-4 hover:text-accent-hover"
+                      >
+                        {hostnameOf(curated.original_source_url)}
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Required attribution</dt>
+                    <dd className="mt-1 text-foreground">{curated.required_attribution}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Copyright notice</dt>
+                    <dd className="mt-1 text-foreground">{curated.copyright_notice}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Verified video source</dt>
+                    <dd className="mt-1 text-secondary">
+                      <a
+                        href={curated.video_source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-4 hover:text-foreground"
+                      >
+                        {curated.video_source_label}
+                      </a>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">License evidence</dt>
+                    <dd className="mt-1 text-secondary">
+                      <a
+                        href={curated.evidence_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-4 hover:text-foreground"
+                      >
+                        Official licensing record
+                      </a>{" "}
+                      · Verified {formatDate(curated.verified_on)}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                      License exceptions &amp; exclusions
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-secondary">
+                      {curated.license_exceptions ||
+                        "None recorded beyond the license's standard attribution terms; third-party logos and trademarks remain excluded."}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                      Modifications &amp; artwork notes
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-secondary">
+                      {curated.modifications || "The film is embedded unmodified from the official source."}{" "}
+                      {curated.poster_usage_notes}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                      No AI-Generated Visuals evidence
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-secondary">{curated.no_ai_evidence}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                      End credits &amp; playback verification
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-secondary">
+                      {curated.end_credits_notes || "Original end credits retained in the embedded film."}{" "}
+                      {curated.playback_notes}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2 border-t border-border-subtle pt-4">
+                    <dt className="text-[11px] uppercase tracking-[0.16em] text-muted">Review evidence notes</dt>
+                    <dd className="mt-1 leading-relaxed text-secondary">{curated.evidence_notes}</dd>
+                  </div>
+                </dl>
+              </div>
+            </section>
+          ) : null}
         </div>
 
         {/* Sidebar ------------------------------------------------------------ */}
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-md border border-border-subtle bg-card p-5">
-            <p className="eyebrow">Filmmaker</p>
-            <div className="mt-4 flex items-center gap-3.5">
-              {avatarUrl ? (
-                <Image
-                  src={avatarUrl}
-                  alt=""
-                  width={52}
-                  height={52}
-                  className="h-[52px] w-[52px] rounded-full border border-border object-cover"
-                />
-              ) : (
-                <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border border-border bg-elevated font-display text-lg text-secondary">
-                  {getInitials(film.filmmaker_name)}
+          {isCurated && curated ? (
+            <div className="min-w-0 break-words rounded-md border border-border-subtle bg-card p-5">
+              <p className="eyebrow">Curated Open Film</p>
+              <div className="mt-4 flex items-center gap-3.5">
+                <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full border border-accent/40 bg-elevated text-accent-hover">
+                  <BookOpen className="h-5 w-5" aria-hidden="true" />
                 </span>
-              )}
-              <div className="min-w-0">
-                <p className="truncate font-medium text-foreground">{film.filmmaker_name}</p>
-                <p className="truncate text-xs text-muted">@{film.filmmaker_username}</p>
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-foreground">{curated.creator_name}</p>
+                  <p className="truncate text-xs text-muted">{curated.production_studio}</p>
+                </div>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-secondary">
+                Not a filmmaker submission. Curated by Indie Society under {curated.license_name}; the
+                original creators have not created an Indie Society profile for this work.
+              </p>
+              <div className="mt-4 flex flex-col gap-2">
+                <Button asChild variant="secondary" size="sm" className="w-full">
+                  <a href={curated.original_source_url} target="_blank" rel="noopener noreferrer">
+                    Original source <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <a href={curated.license_url} target="_blank" rel="noopener noreferrer">
+                    License details <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                </Button>
               </div>
             </div>
-            <Button asChild variant="secondary" size="sm" className="mt-4 w-full">
-              <Link href={filmmakerHref}>
-                {isFilmmaker ? "View filmmaker profile" : "View member profile"}
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
+          ) : (
+            <div className="rounded-md border border-border-subtle bg-card p-5">
+              <p className="eyebrow">Filmmaker</p>
+              <div className="mt-4 flex items-center gap-3.5">
+                {avatarUrl ? (
+                  <Image
+                    src={avatarUrl}
+                    alt=""
+                    width={52}
+                    height={52}
+                    className="h-[52px] w-[52px] rounded-full border border-border object-cover"
+                  />
+                ) : (
+                  <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border border-border bg-elevated font-display text-lg text-secondary">
+                    {getInitials(film.filmmaker_name)}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-foreground">{film.filmmaker_name}</p>
+                  <p className="truncate text-xs text-muted">@{film.filmmaker_username}</p>
+                </div>
+              </div>
+              {filmmakerHref ? (
+                <Button asChild variant="secondary" size="sm" className="mt-4 w-full">
+                  <Link href={filmmakerHref}>
+                    {isFilmmaker ? "View filmmaker profile" : "View member profile"}
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          )}
 
           <div className="rounded-md border border-border-subtle bg-card p-5">
             <p className="eyebrow">Film details</p>
@@ -469,7 +673,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
               </div>
               <div className="flex items-start justify-between gap-4">
                 <dt className="flex items-center gap-2 text-muted"><Clock className="h-3.5 w-3.5" aria-hidden="true" /> Runtime</dt>
-                <dd className="text-right text-foreground">{formatRuntime(film.runtime_minutes)}</dd>
+                <dd className="text-right text-foreground">{runtimeLabel}</dd>
               </div>
               {film.country ? (
                 <div className="flex items-start justify-between gap-4">
@@ -551,9 +755,9 @@ export default async function FilmDetailPage({ params }: PageProps) {
                 ) : null}
               </ul>
               <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
-                Films play in-page through embedded YouTube/Vimeo players or directly from a filmmaker-supplied
-                MP4/WebM/OGV URL. Other links open on the filmmaker&apos;s chosen platform. Indie Society does
-                not upload, host or transcode film files.
+                Films play in-page through embedded YouTube/Vimeo players or directly from an approved
+                MP4/WebM/OGV URL. Other links open on the original platform. Indie Society does not upload,
+                host or transcode film files or alter embedded playlists.
               </p>
             </div>
           ) : null}

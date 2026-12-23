@@ -58,7 +58,13 @@ const DECISIONS: Array<{ value: "approved" | "changes_requested" | "rejected"; l
   { value: "rejected", label: "Reject", description: "Closes the submission as not accepted. Feedback is required." },
 ];
 
-export function ModerationDecisionForm({ filmId }: { filmId: string }) {
+export function ModerationDecisionForm({
+  filmId,
+  isCurated = false,
+}: {
+  filmId: string;
+  isCurated?: boolean;
+}) {
   const { state, pending, onSubmit } = useServerForm(moderateFilmAction);
   const [decision, setDecision] = useState<"" | "approved" | "changes_requested" | "rejected">("");
   const [violationCategory, setViolationCategory] = useState("");
@@ -75,14 +81,18 @@ export function ModerationDecisionForm({ filmId }: { filmId: string }) {
       <input type="hidden" name="filmId" value={filmId} />
 
       <p className="rounded-sm border border-border-subtle bg-surface/60 px-3.5 py-2.5 text-xs leading-relaxed text-secondary">
-        <span className="font-medium text-foreground">Human review only.</span> Never reject a film based solely
-        on an automated AI-detection score. Review the filmmaker&apos;s declaration and creative process notes,
-        and use feedback to ask for clarification or evidence of their process when needed.
+        <span className="font-medium text-foreground">Human review only.</span>{" "}
+        {isCurated
+          ? "This is a curated open-licensed import, not a filmmaker submission. Verify the license, attribution, source rights, original end credits and No AI evidence before approving. Curated records can be approved or rejected; edits happen in the curated import editor."
+          : "Never reject a film based solely on an automated AI-detection score. Review the filmmaker's declaration and creative process notes, and use feedback to ask for clarification or evidence of their process when needed."}
       </p>
 
       <fieldset className="space-y-2.5">
         <legend className="text-[13px] font-medium text-foreground">Decision</legend>
-        {DECISIONS.map((item) => (
+        {(isCurated
+          ? DECISIONS.filter((item) => item.value !== "changes_requested")
+          : DECISIONS
+        ).map((item) => (
           <label
             key={item.value}
             className={cn(
@@ -99,7 +109,7 @@ export function ModerationDecisionForm({ filmId }: { filmId: string }) {
                 setDecision(item.value);
                 if (item.value !== "rejected") setViolationCategory("");
               }}
-              className="mt-1 h-4 w-4 accent-[#c4423b]"
+              className="mt-1 h-4 w-4 accent-[#D4AF37]"
               required
             />
             <span>
@@ -145,7 +155,7 @@ export function ModerationDecisionForm({ filmId }: { filmId: string }) {
       ) : null}
 
       <Field
-        label="Feedback for the filmmaker"
+        label={isCurated ? "Review note (required for rejection)" : "Feedback for the filmmaker"}
         htmlFor="filmmakerFeedback"
         hint={decision === "approved" ? "Optional" : "Required for changes / rejection"}
         error={state.fieldErrors?.filmmakerFeedback?.[0]}
@@ -155,7 +165,11 @@ export function ModerationDecisionForm({ filmId }: { filmId: string }) {
           name="filmmakerFeedback"
           rows={4}
           maxLength={4000}
-          placeholder="Explain your decision clearly and respectfully. This is visible to the filmmaker."
+          placeholder={
+            isCurated
+              ? "Record the evidence checked and reason for approval or rejection."
+              : "Explain your decision clearly and respectfully. This is visible to the filmmaker."
+          }
           aria-invalid={Boolean(state.fieldErrors?.filmmakerFeedback)}
         />
       </Field>
@@ -391,13 +405,13 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
               setDecision("approved");
               setViolationCategory("");
             }}
-            className="accent-[#c4423b]"
+            className="accent-[#D4AF37]"
             required
           />
           Approve &amp; apply changes
         </label>
         <label className={cn("flex cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-sm", decision === "rejected" ? "border-accent/60 bg-accent/10 text-foreground" : "border-border text-secondary")}>
-          <input type="radio" name="decision" value="rejected" checked={decision === "rejected"} onChange={() => setDecision("rejected")} className="accent-[#c4423b]" required />
+          <input type="radio" name="decision" value="rejected" checked={decision === "rejected"} onChange={() => setDecision("rejected")} className="accent-[#D4AF37]" required />
           Reject proposal
         </label>
       </fieldset>

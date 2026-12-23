@@ -11,7 +11,13 @@ export function AdminNav({ isAdmin }: { isAdmin: boolean }) {
     { href: "/admin/submissions", label: "Submissions" },
     { href: "/admin/films", label: "Films & featured" },
     { href: "/admin/reports", label: "Reports" },
-    ...(isAdmin ? [{ href: "/admin/users", label: "Users & roles" }] : []),
+    ...(isAdmin
+      ? [
+          { href: "/admin/users", label: "Users & roles" },
+          { href: "/admin/curated", label: "Curated open films" },
+          { href: "/admin/emails", label: "Emails" },
+        ]
+      : []),
     { href: "/admin/audit", label: "Audit log" },
   ];
 

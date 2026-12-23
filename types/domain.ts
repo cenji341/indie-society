@@ -13,6 +13,28 @@ export interface Profile {
   website_url: string | null;
   social_links: Record<string, string>;
   role: Role;
+  email_notifications_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmailOutboxRow {
+  id: string;
+  user_id: string | null;
+  notification_id: string | null;
+  recipient_email: string;
+  type: string;
+  title: string;
+  body: string;
+  link_path: string | null;
+  status: "queued" | "sending" | "sent" | "failed";
+  attempts: number;
+  max_attempts: number;
+  next_attempt_at: string;
+  locked_at: string | null;
+  last_error: string | null;
+  provider_message_id: string | null;
+  sent_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -59,18 +81,52 @@ export interface PublishedFilm {
   published_at: string | null;
   created_at: string;
   primary_genre_id: string | null;
-  filmmaker_id: string;
-  filmmaker_username: string;
+  source_type: "filmmaker_submission" | "curated_open_license";
+  filmmaker_id: string | null;
+  filmmaker_username: string | null;
   filmmaker_name: string;
   filmmaker_avatar_path: string | null;
-  filmmaker_role: Role;
+  filmmaker_role: Role | null;
   primary_genre_name: string | null;
   primary_genre_slug: string | null;
 }
 
+export interface CuratedFilmMetadata {
+  film_id: string;
+  creator_name: string;
+  production_studio: string;
+  license_name: string;
+  license_url: string;
+  required_attribution: string;
+  copyright_notice: string;
+  license_exceptions: string;
+  modifications: string;
+  original_source_url: string;
+  video_source_url: string;
+  video_source_label: string;
+  evidence_url: string;
+  evidence_notes: string;
+  no_ai_evidence: string;
+  verified_on: string;
+  runtime_seconds: number;
+  poster_source_url: string;
+  poster_usage_notes: string;
+  still_sources: Array<{
+    source_url?: string;
+    usage_notes?: string;
+    modification?: string;
+    [key: string]: unknown;
+  }>;
+  end_credits_notes: string;
+  playback_notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface FilmRow {
   id: string;
-  owner_id: string;
+  owner_id: string | null;
+  source_type: "filmmaker_submission" | "curated_open_license";
   slug: string | null;
   title: string;
   tagline: string | null;

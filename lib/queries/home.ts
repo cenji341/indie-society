@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { listFeaturedFilms, listGenres, listRecentFilms } from "./films";
-import type { FilmmakerDirectoryEntry } from "./filmmakers";
+import type { FilmmakerDirectoryEntry, FilmmakerListItem } from "./filmmakers";
 import type { Genre, PublishedFilm } from "@/types/domain";
 
 export interface SpotlightFilmmaker {
@@ -9,21 +9,94 @@ export interface SpotlightFilmmaker {
   films: PublishedFilm[];
 }
 
+export interface GenreFilmRow {
+  genre: Genre;
+  films: PublishedFilm[];
+}
+
 export interface HomeData {
   featured: PublishedFilm[];
   recent: PublishedFilm[];
+  shortFilms: PublishedFilm[];
   genres: Genre[];
+  genreRows: GenreFilmRow[];
+  featuredFilmmakers: FilmmakerListItem[];
+  /** film_id -> public still object path (inside film-stills) when one exists */
+  backdrops: Record<string, string>;
   spotlight: SpotlightFilmmaker | null;
 }
 
 export async function getHomeData(): Promise<HomeData> {
   const supabase = await createClient();
 
-  const [featured, recent, genres] = await Promise.all([
-    listFeaturedFilms(6),
-    listRecentFilms(8),
+  const [featured, recent, genres, shortRes] = await Promise.all([
+    listFeaturedFilms(12),
+    listRecentFilms(12),
     listGenres(),
+    supabase
+      .from("published_films")
+      .select("*")
+      .not("runtime_minutes", "is", null)
+      .lt("runtime_minutes", 20)
+      .order("published_at", { ascending: false })
+      .limit(12),
   ]);
+  const shortFilms = (shortRes.data ?? []) as unknown as PublishedFilm[];
+
+  // Populate genre rows only from real published films. A genre without any
+  // published films is omitted (never rendered as an empty/fake shelf).
+  const { data: genreFilms } = await supabase
+    .from("published_films")
+    .select("*")
+    .order("published_at", { ascending: false })
+    .limit(80);
+  const allFilms = (genreFilms ?? []) as unknown as PublishedFilm[];
+  const genreRows: GenreFilmRow[] = genres
+    .map((genre) => ({
+      genre,
+      films: allFilms.filter((film) => film.genre_slugs?.includes(genre.slug)).slice(0, 12),
+    }))
+    .filter((row) => row.films.length > 0)
+    .slice(0, 5);
+
+  // Real still artwork for the first hero slides (falls back to the poster).
+  const heroCandidates = (featured.length > 0 ? featured : recent).slice(0, 4);
+  const backdrops: Record<string, string> = {};
+  if (heroCandidates.length > 0) {
+    const { data: stillRows } = await supabase
+      .from("film_media")
+      .select("film_id, public_path, display_order")
+      .in(
+        "film_id",
+        heroCandidates.map((film) => film.id),
+      )
+      .not("public_path", "is", null)
+      .order("display_order", { ascending: true });
+    for (const row of (stillRows ?? []) as Array<{ film_id: string; public_path: string | null }>) {
+      if (row.public_path && !backdrops[row.film_id]) backdrops[row.film_id] = row.public_path;
+    }
+  }
+
+  // Featured filmmakers are real active filmmaker profiles with published work,
+  // ordered by published film count (no invented rankings/labels).
+  const [{ data: filmmakerRows }, { data: ownerRows }] = await Promise.all([
+    supabase.from("filmmaker_directory").select("*").order("created_at", { ascending: false }).limit(100),
+    supabase.from("published_films").select("filmmaker_username"),
+  ]);
+  const counts = new Map<string, number>();
+  for (const row of (ownerRows ?? []) as Array<{ filmmaker_username: string | null }>) {
+    if (!row.filmmaker_username) continue;
+    counts.set(row.filmmaker_username, (counts.get(row.filmmaker_username) ?? 0) + 1);
+  }
+  const featuredFilmmakers: FilmmakerListItem[] = (
+    ((filmmakerRows ?? []) as unknown as FilmmakerDirectoryEntry[]).map((entry) => ({
+      ...entry,
+      publishedCount: counts.get(entry.username) ?? 0,
+    }))
+  )
+    .filter((entry) => entry.publishedCount > 0)
+    .sort((a, b) => b.publishedCount - a.publishedCount || a.professional_name.localeCompare(b.professional_name))
+    .slice(0, 4);
 
   let spotlight: SpotlightFilmmaker | null = null;
   const { data: setting } = await supabase
@@ -55,5 +128,14 @@ export async function getHomeData(): Promise<HomeData> {
     }
   }
 
-  return { featured, recent, genres, spotlight };
+  return {
+    featured,
+    recent,
+    shortFilms,
+    genres,
+    genreRows,
+    featuredFilmmakers,
+    backdrops,
+    spotlight,
+  };
 }

@@ -1,0 +1,396 @@
+[
+  {
+    "key": "sintel",
+    "title": "Sintel",
+    "slug": "sintel",
+    "tagline": "A lone girl, a lost dragon, and a journey across a frozen world.",
+    "synopsis": "Sintel follows a young woman named Sintel as she searches for the dragon she raised and lost, crossing harsh mountains and distant ruins. Her journey tests her memory, her resolve and the cost of holding on to what she loves.",
+    "release_year": 2010,
+    "runtime_minutes": 15,
+    "runtime_seconds": 888,
+    "country": "Netherlands",
+    "language": "English",
+    "primary_genre_slug": "animation",
+    "genre_slugs": [
+      "animation",
+      "drama",
+      "action"
+    ],
+    "production_company": "Blender Foundation",
+    "release_info": "Durian Open Movie Project (2010); produced at the Blender Institute, Amsterdam.",
+    "viewing_url": "https://www.youtube.com/watch?v=eRsGyueVLvQ",
+    "trailer_url": "https://www.youtube.com/watch?v=HOfdboHvshg",
+    "official_website_url": "https://durian.blender.org/",
+    "credits": [
+      {
+        "person_name": "Colin Levy",
+        "credit_type": "director"
+      },
+      {
+        "person_name": "Esther Wouda",
+        "credit_type": "writer"
+      },
+      {
+        "person_name": "Ton Roosendaal",
+        "credit_type": "producer"
+      },
+      {
+        "person_name": "Halina Reijn",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Thom Hoffman",
+        "credit_type": "cast"
+      }
+    ],
+    "creator_name": "Colin Levy",
+    "production_studio": "Blender Foundation — Durian Open Movie Project",
+    "license_name": "Creative Commons Attribution 3.0 Unported (CC BY 3.0)",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "required_attribution": "Include the entire credits scroll when redistributing, screening or broadcasting the film. In all other cases attribute the work as: © copyright Blender Foundation | durian.blender.org (or www.sintel.org).",
+    "copyright_notice": "© copyright Blender Foundation | durian.blender.org",
+    "license_exceptions": "Excluded from the Creative Commons license: all logos on the website (including Blender, Durian and Creative Commons logos) and associated trademarks; material clearly not resulting from the Durian project such as magazine covers.",
+    "modifications": "The film is embedded unmodified from the official full upload, preserving the original credits scroll. The poster and stills are derived from licensed official film frames/stills by cropping and resizing for web presentation; no logos or third-party artwork are included.",
+    "original_source_url": "https://durian.blender.org/about/",
+    "video_source_url": "https://www.youtube.com/watch?v=eRsGyueVLvQ",
+    "video_source_label": "Official Blender YouTube upload — Sintel - Open Movie by Blender Foundation (14:48)",
+    "evidence_url": "https://durian.blender.org/sharing/",
+    "evidence_notes": "durian.blender.org/sharing/ licenses the Durian Open Movie results, website contents and DVD data under Creative Commons Attribution 3.0 and requires retaining the full credits scroll. durian.blender.org/download/ links the official YouTube upload. YouTube oEmbed lists author 'Blender' (@BlenderOfficial), embeddable; metadata duration 888s matches the official about page's stated 14m:48s runtime.",
+    "no_ai_evidence": "Produced 2009–2010 by the Blender Institute using Blender and other open-source tools. Official about/team pages and film credits document the human director, writer, producers, artists, animators and composer. No generative AI tools are listed in the production pipeline and the production predates modern generative AI imagery; traditional 3D CGI, animation and compositing are permitted by the policy.",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://durian.blender.org/wp-content/uploads/2010/06/02.d_comp_000411.jpg",
+    "poster_usage_notes": "Poster derived by Indie Society from an official Sintel film still in the durian.blender.org gallery (crop to 2:3 and resize). Website content is licensed CC BY 3.0 per durian.blender.org/sharing/; no logos are included. Attribution: © copyright Blender Foundation | durian.blender.org.",
+    "still_sources": [
+      {
+        "source_url": "https://durian.blender.org/wp-content/uploads/2010/06/02.g_comp_000106.jpg",
+        "usage_notes": "Official Sintel film still from durian.blender.org gallery; resized for web. Licensed CC BY 3.0 as website/project content; no logos. Attribution: © copyright Blender Foundation | durian.blender.org."
+      },
+      {
+        "source_url": "https://durian.blender.org/wp-content/uploads/2010/06/01a_comp_000197.jpg",
+        "usage_notes": "Official Sintel film still from durian.blender.org gallery; resized for web. Licensed CC BY 3.0 as website/project content; no logos. Attribution: © copyright Blender Foundation | durian.blender.org."
+      }
+    ],
+    "poster_file": "sintel/poster.jpg",
+    "still_files": [
+      "sintel/still-1.jpg",
+      "sintel/still-2.jpg"
+    ],
+    "end_credits_notes": "Official upload duration is 14:48 (888s), matching the official about page. Verified 2026-12-23 in browser: seeked to 14:32/14:48 and confirmed the scrolling contributor credit roll before the end.",
+    "playback_notes": "Verified 2026-12-23 in Windows browser MCP (in Indie Society admin preview): official YouTube-nocookie embed loaded and played; HTML5 duration 888.061s; controls visible; audio unmuted (volume 1); seeking to 14:32 worked and displayed the credit roll. Mobile 390px Chromium test: video loaded and played (readyState 4), no horizontal overflow. Full-film runtime and credits confirmed."
+  },
+  {
+    "key": "tears-of-steel",
+    "title": "Tears of Steel",
+    "slug": "tears-of-steel",
+    "tagline": "A desperate mission to rewrite the past in a future Amsterdam.",
+    "synopsis": "In a future Amsterdam, a group of scientists and warriors stages a desperate re-enactment at the Oude Kerk. Their goal is to change a pivotal moment from the past and prevent destructive robots from ending the world.",
+    "release_year": 2012,
+    "runtime_minutes": 12,
+    "runtime_seconds": 734,
+    "country": "Netherlands",
+    "language": "English",
+    "primary_genre_slug": "science-fiction",
+    "genre_slugs": [
+      "science-fiction",
+      "action",
+      "thriller"
+    ],
+    "production_company": "Blender Foundation",
+    "release_info": "Mango Open Movie Project (2012); produced at the Blender Institute, Amsterdam.",
+    "viewing_url": "https://www.youtube.com/watch?v=OHOpb2fS-cM",
+    "trailer_url": "",
+    "official_website_url": "https://mango.blender.org/",
+    "credits": [
+      {
+        "person_name": "Ian Hubert",
+        "credit_type": "director"
+      },
+      {
+        "person_name": "Ian Hubert",
+        "credit_type": "writer"
+      },
+      {
+        "person_name": "Ton Roosendaal",
+        "credit_type": "producer"
+      },
+      {
+        "person_name": "Derek de Lint",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Sergio Hasselbaink",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Rogier Schippers",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Vanja Rukavina",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Denise Rebergen",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Jody Bhe",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Chris Haley",
+        "credit_type": "cast"
+      }
+    ],
+    "creator_name": "Ian Hubert",
+    "production_studio": "Blender Foundation — Mango Open Movie Project",
+    "license_name": "Creative Commons Attribution 3.0 Unported (CC BY 3.0)",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "required_attribution": "Keep the entire credit scroll included when sharing or showing the film. Otherwise attribute as: (CC) Blender Foundation | mango.blender.org.",
+    "copyright_notice": "(CC) Blender Foundation | mango.blender.org",
+    "license_exceptions": "Excluded from the Creative Commons license: all logos on this website (including Blender, Mango and Creative Commons logos) and associated trademarks or sponsor logos; material clearly not resulting from the Mango project such as magazine covers.",
+    "modifications": "The film is embedded unmodified from the official 4K-release upload, preserving the original credits scroll. The poster and stills are derived from licensed official 4K-render film stills on mango.blender.org by cropping and resizing for web presentation; no logos are included.",
+    "original_source_url": "https://mango.blender.org/about/",
+    "video_source_url": "https://www.youtube.com/watch?v=OHOpb2fS-cM",
+    "video_source_label": "Official Blender YouTube upload — Tears of Steel in 4k - Official Blender Foundation release (12:14)",
+    "evidence_url": "https://mango.blender.org/sharing/",
+    "evidence_notes": "mango.blender.org/about/ states Tears of Steel is licensed Creative Commons Attribution 3.0 and may be shared/shown with the credit scroll included; mango.blender.org/sharing/ licenses project results and website data under CC BY 3.0 and lists exclusions. The official project page links the official 4K-release YouTube upload. YouTube oEmbed lists author 'Blender' (@BlenderOfficial), embeddable; metadata duration 734s matches the 12-minute official runtime.",
+    "no_ai_evidence": "Produced 2011–2012 by the Blender Institute using Blender and open-source tools, combining live-action footage shot in Amsterdam with human-built CGI and VFX. Official about/team pages document the human director, cast, crew and pipeline. No generative AI tools are listed; the production predates modern generative AI imagery. Traditional VFX/CGI and live action are permitted by the policy.",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://mango.blender.org/wp-content/gallery/4k-renders/01_thom_celia_bridge.jpg",
+    "poster_usage_notes": "Poster derived by Indie Society from an official 4K-render film still in the mango.blender.org gallery (crop to 2:3 and resize). Licensed CC BY 3.0 as Mango project website content per mango.blender.org/sharing/; no logos are included. Attribution: (CC) Blender Foundation | mango.blender.org.",
+    "still_sources": [
+      {
+        "source_url": "https://mango.blender.org/wp-content/gallery/4k-renders/01_thom_celia_bridge.jpg",
+        "usage_notes": "Official Tears of Steel 4K-render still from mango.blender.org gallery; resized for web. Licensed CC BY 3.0; no logos. Attribution: (CC) Blender Foundation | mango.blender.org."
+      },
+      {
+        "source_url": "https://mango.blender.org/wp-content/gallery/4k-renders/03_captain_brain.jpg",
+        "usage_notes": "Official Tears of Steel 4K-render still from mango.blender.org gallery; resized for web. Licensed CC BY 3.0; no logos. Attribution: (CC) Blender Foundation | mango.blender.org."
+      }
+    ],
+    "poster_file": "tears-of-steel/poster.jpg",
+    "still_files": [
+      "tears-of-steel/still-1.jpg",
+      "tears-of-steel/still-2.jpg"
+    ],
+    "end_credits_notes": "Official upload duration is 12:14 (734s). Verified 2026-12-23 in browser: the credits sequence appears within the complete upload around 9:50–10:30 (at 10:01/12:14 \"Music and Sound — JORAM LETWORY\" is visible), followed by the final epilogue scene through ~12:10. Original credits retained.",
+    "playback_notes": "Verified 2026-12-23 in Windows browser MCP (in Indie Society admin preview): official Blender YouTube-nocookie embed loaded and played; HTML5 duration 734.021s; controls visible; audio unmuted (volume 1); seeking to 10:01/12:14 displayed the credits roll and seeking to 12:06/12:08 confirmed the final scene. Mobile 390px Chromium test: loaded and played (readyState 4), no overflow. Full-film runtime confirmed."
+  },
+  {
+    "key": "big-buck-bunny",
+    "title": "Big Buck Bunny",
+    "slug": "big-buck-bunny",
+    "tagline": "Don't mess with the bunny.",
+    "synopsis": "A gentle giant rabbit enjoys a peaceful morning in a sunny meadow until three bullying rodents disrupt his home and torment the smaller creatures around him. Big Buck Bunny responds with a good-natured but elaborate plan to set things right.",
+    "release_year": 2008,
+    "runtime_minutes": 10,
+    "runtime_seconds": 597,
+    "country": "Netherlands",
+    "language": "No dialogue",
+    "primary_genre_slug": "animation",
+    "genre_slugs": [
+      "animation",
+      "comedy"
+    ],
+    "production_company": "Blender Foundation",
+    "release_info": "Peach Open Movie Project (2008); produced at the Blender Institute, Amsterdam.",
+    "viewing_url": "https://www.youtube.com/watch?v=YE7VzlLtp-4",
+    "trailer_url": "",
+    "official_website_url": "https://peach.blender.org/",
+    "credits": [
+      {
+        "person_name": "Sacha Goedegebure",
+        "credit_type": "director"
+      },
+      {
+        "person_name": "Ton Roosendaal",
+        "credit_type": "producer"
+      }
+    ],
+    "creator_name": "Sacha Goedegebure",
+    "production_studio": "Blender Foundation — Peach Open Movie Project",
+    "license_name": "Creative Commons Attribution 3.0 Unported (CC BY 3.0)",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "required_attribution": "If screening or broadcasting the entire film, include the entire credits roll. If reusing or screening parts of the film or duplicating the film, attribute: (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org.",
+    "copyright_notice": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org",
+    "license_exceptions": "Excluded from the Creative Commons license: all logos on the website (including Blender, Peach and Creative Commons logos) and associated trademarks; the DVD cover (inlay) and DVD disc print; some texture files on the DVDs have their own attribution notices. The derivative poster/stills here use only official film frames without logos or DVD cover art.",
+    "modifications": "The film is embedded unmodified from the official YouTube upload linked by peach.blender.org, preserving the original credits. Poster and stills are derived from official film frames in the peach.blender.org media gallery by cropping/resizing for web; no logos or DVD cover artwork are included.",
+    "original_source_url": "https://peach.blender.org/about/",
+    "video_source_url": "https://www.youtube.com/watch?v=YE7VzlLtp-4",
+    "video_source_label": "Official Blender YouTube upload — Big Buck Bunny (9:57)",
+    "evidence_url": "https://peach.blender.org/about/",
+    "evidence_notes": "peach.blender.org/about/ states results of the Peach open movie project are licensed Creative Commons Attribution 3.0, including website content and published data, with attribution terms and exclusions. peach.blender.org/download/ links the official YouTube upload. YouTube oEmbed lists author 'Blender' (@BlenderOfficial), embeddable; metadata duration 597s matches the official ~10-minute runtime.",
+    "no_ai_evidence": "Produced 2007–2008 by the Blender Institute using Blender and open-source tools. Official about/team pages and the film credits document the human director, producer, artists, animators and composer. No generative AI tools are listed and the production predates modern generative AI imagery; traditional CGI and animation are permitted by the policy.",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://peach.blender.org/wp-content/uploads/bbb-splash.png",
+    "poster_usage_notes": "Poster derived by Indie Society from the official 'Big Buck Bunny' film frame (bbb-splash.png) in the peach.blender.org media gallery (crop to 2:3 and resize). Licensed CC BY 3.0 as Peach project website content per /about/; no logos or DVD cover art. Attribution: (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org.",
+    "still_sources": [
+      {
+        "source_url": "https://peach.blender.org/wp-content/uploads/bbb-splash.png",
+        "usage_notes": "Official Big Buck Bunny frame from peach.blender.org media gallery; resized for web. Licensed CC BY 3.0; no logos. Attribution: (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org."
+      },
+      {
+        "source_url": "https://peach.blender.org/wp-content/uploads/bunny-bow.png",
+        "usage_notes": "Official Big Buck Bunny frame from peach.blender.org media gallery; resized for web. Licensed CC BY 3.0; no logos. Attribution: (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org."
+      }
+    ],
+    "poster_file": "big-buck-bunny/poster.jpg",
+    "still_files": [
+      "big-buck-bunny/still-1.jpg",
+      "big-buck-bunny/still-2.jpg"
+    ],
+    "end_credits_notes": "Official upload duration is 9:57 (597s). Verified 2026-12-23 in browser: seeked to 9:30/9:57 and confirmed the closing credit card (\"Big Buck Bunny has been realised with financial support from Digital Pioneers fund / Blender Foundation\") before the end.",
+    "playback_notes": "Verified 2026-12-23 in Windows browser MCP (in Indie Society admin preview): official Blender YouTube-nocookie embed loaded and played; HTML5 duration 596.501s; controls visible; audio unmuted (volume 1); seeking to 9:30/9:57 displayed the credit roll. Mobile 390px Chromium test: loaded and played (readyState 4), no overflow. Full-film runtime confirmed."
+  },
+  {
+    "key": "spring",
+    "title": "Spring",
+    "slug": "spring",
+    "tagline": "A shepherd girl and her dog face ancient spirits to continue the cycle of life.",
+    "synopsis": "Spring is the story of a shepherd girl and her dog who face ancient spirits in order to continue the cycle of life. Inspired by the director's childhood in the mountains of Germany, this poetic and wordless short film follows them through a world of snow, forest and renewal.",
+    "release_year": 2019,
+    "runtime_minutes": 8,
+    "runtime_seconds": 464,
+    "country": "Netherlands",
+    "language": "No dialogue",
+    "primary_genre_slug": "animation",
+    "genre_slugs": [
+      "animation",
+      "drama"
+    ],
+    "production_company": "Blender Foundation",
+    "release_info": "Blender Animation Studio open movie (2019); produced at Blender Studio, Amsterdam.",
+    "viewing_url": "https://www.youtube.com/watch?v=WhWc3b3KhnY",
+    "trailer_url": "",
+    "official_website_url": "https://studio.blender.org/projects/spring/",
+    "credits": [
+      {
+        "person_name": "Andy Goralczyk",
+        "credit_type": "director"
+      },
+      {
+        "person_name": "Andy Goralczyk",
+        "credit_type": "writer"
+      },
+      {
+        "person_name": "Francesco Siddi",
+        "credit_type": "producer"
+      },
+      {
+        "person_name": "Ton Roosendaal",
+        "credit_type": "producer"
+      }
+    ],
+    "creator_name": "Andy Goralczyk",
+    "production_studio": "Blender Animation Studio (Blender Foundation)",
+    "license_name": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "required_attribution": "Attribute the work as: © Blender Foundation | cloud.blender.org/spring (unless specifically mentioned otherwise in the project licensing notice).",
+    "copyright_notice": "© Blender Foundation | cloud.blender.org/spring",
+    "license_exceptions": "Excluded from the Creative Commons license: all logos on this website (including Blender, Spring and Creative Commons logos) and associated trademarks; material clearly not produced by the Spring project such as magazine covers. The official poster artwork contains excluded logos, so it is not used here; Indie Society uses licensed film frames instead.",
+    "modifications": "The film is embedded unmodified from the official Blender Studio YouTube upload, preserving original credits. Poster and stills are derived from official licensed Spring film frames published on the project site/Content Gallery by cropping/resizing; no logos are included.",
+    "original_source_url": "https://studio.blender.org/projects/spring/",
+    "video_source_url": "https://www.youtube.com/watch?v=WhWc3b3KhnY",
+    "video_source_label": "Official Blender Studio YouTube upload — Spring - Blender Open Movie (7:44)",
+    "evidence_url": "https://studio.blender.org/projects/spring/pages/about/",
+    "evidence_notes": "studio.blender.org/projects/spring/pages/about/ states the Spring Open Movie is released under Creative Commons Attribution 4.0, including all data published on the website, with attribution © Blender Foundation | cloud.blender.org/spring and listed logo/trademark exclusions. The official project page links the Blender Studio YouTube upload. YouTube oEmbed lists author 'Blender Studio' (@BlenderStudio), embeddable; metadata duration 464s matches the official 7:44 runtime.",
+    "no_ai_evidence": "Produced 2016–2019 by Blender Animation Studio using Blender 2.80, GIMP and Krita. Official project about/credits and production logs document the human director, crew, artists, riggers and composer. No generative AI tools are listed and production predates modern generative AI imagery; traditional 3D CGI and animation are permitted by the policy.",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://studio.blender.org/files/public/thumbnail/ea/65/ea65feaacf95911f39844e2ea97e68b5_m.webp",
+    "poster_usage_notes": "Poster derived by Indie Society from the official Spring project page/OG film frame (crop to 2:3 and resize). Licensed CC BY 4.0 as Spring project website content per the official About/Licensing page; no logos. Attribution: © Blender Foundation | cloud.blender.org/spring. The official poster with excluded logos was intentionally not used.",
+    "still_sources": [
+      {
+        "source_url": "https://studio.blender.org/files/public/thumbnail/ea/65/ea65feaacf95911f39844e2ea97e68b5_m.webp",
+        "usage_notes": "Official Spring film frame published on the project site; resized for web. Licensed CC BY 4.0; no logos. Attribution: © Blender Foundation | cloud.blender.org/spring."
+      },
+      {
+        "source_url": "https://studio.blender.org/projects/spring/gallery/",
+        "source_asset": "Frames Selection (asset 889) — single frame cropped",
+        "usage_notes": "One frame cropped from the official 'Frames Selection' contact sheet in the Spring Content Gallery and resized for web. Licensed CC BY 4.0 as project website data; no logos. Attribution: © Blender Foundation | cloud.blender.org/spring."
+      }
+    ],
+    "poster_file": "spring/poster.jpg",
+    "still_files": [
+      "spring/still-1.jpg",
+      "spring/still-2.jpg"
+    ],
+    "end_credits_notes": "Official upload duration is 7:44 (464s). Verified 2026-12-23 in browser: seeked to 7:28/7:44 and confirmed the closing credits (\"Blender Cloud subscribers and Blender Developers Community\", studio staff and thanks lists).",
+    "playback_notes": "Verified 2026-12-23 in Windows browser MCP (in Indie Society admin preview): official Blender Studio YouTube-nocookie embed loaded and played; HTML5 duration 464.141s; controls visible; audio unmuted (volume 1); seeking to 7:28/7:44 displayed the credits roll. Mobile 390px Chromium test: loaded and played (readyState 4), no overflow. Full-film runtime confirmed."
+  },
+  {
+    "key": "elephants-dream",
+    "title": "Elephants Dream",
+    "slug": "elephants-dream",
+    "tagline": "The world's first 3D animated open movie.",
+    "synopsis": "Elephants Dream tells the story of two travelers, the elder Proog and his skeptical protégé Emo, exploring a vast and capricious machine. As their journey unfolds, Proog's confident tour-guide logic begins to unravel and their trust is tested.",
+    "release_year": 2006,
+    "runtime_minutes": 11,
+    "runtime_seconds": 654,
+    "country": "Netherlands",
+    "language": "English",
+    "primary_genre_slug": "animation",
+    "genre_slugs": [
+      "animation",
+      "experimental",
+      "science-fiction"
+    ],
+    "production_company": "Blender Foundation",
+    "release_info": "Orange Open Movie Project (2006); produced by the Blender Foundation and the Netherlands Media Art Institute.",
+    "viewing_url": "https://www.youtube.com/watch?v=TLkA0RELQ1g",
+    "trailer_url": "",
+    "official_website_url": "https://orange.blender.org/",
+    "credits": [
+      {
+        "person_name": "Bassam Kurdali",
+        "credit_type": "director"
+      },
+      {
+        "person_name": "Ton Roosendaal",
+        "credit_type": "producer"
+      },
+      {
+        "person_name": "Tygo Gernandt",
+        "credit_type": "cast"
+      },
+      {
+        "person_name": "Cas Jansen",
+        "credit_type": "cast"
+      }
+    ],
+    "creator_name": "Bassam Kurdali",
+    "production_studio": "Blender Foundation / Netherlands Media Art Institute — Orange Open Movie Project",
+    "license_name": "Creative Commons Attribution 2.5 (CC BY 2.5)",
+    "license_url": "https://creativecommons.org/licenses/by/2.5/",
+    "required_attribution": "If you screen or broadcast the entire movie/documentary, include the entire credits roll. If you reuse or screen parts of the movie, attribute: (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org.",
+    "copyright_notice": "(c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org",
+    "license_exceptions": "Excluded from the Creative Commons license: all logos on the website (including Blender, Orange and Creative Commons logos) and associated trademarks; the DVD cover (inlay) and DVD disc print. The additional standalone soundtrack audio files offered on the website are under CC BY-NC-ND 2.5, not CC BY; this import embeds the complete film (including its original soundtrack) from the official upload and does not reuse standalone soundtrack downloads. Some texture files may carry their own attribution notices.",
+    "modifications": "The film is embedded unmodified from the official Blender YouTube upload, preserving the original credits roll. Poster and stills are derived from official still images published in the orange.blender.org gallery by cropping/resizing for web; no logos or DVD cover artwork are included.",
+    "original_source_url": "https://orange.blender.org/download/",
+    "video_source_url": "https://www.youtube.com/watch?v=TLkA0RELQ1g",
+    "video_source_label": "Official Blender YouTube upload — Elephants Dream (10:54)",
+    "evidence_url": "https://orange.blender.org/blog/creative-commons-license-2/",
+    "evidence_notes": "orange.blender.org/blog/creative-commons-license-2/ and the official press release state the movie and published project data are licensed Creative Commons Attribution 2.5, with attribution cases and exclusions. orange.blender.org/media-gallery/ says most website content including images is freely distributable under CC BY. studio.blender.org/films/elephants-dream links the official Blender YouTube upload. YouTube oEmbed lists author 'Blender' (@BlenderOfficial), embeddable; metadata duration 654s matches the ~10:54 official runtime.",
+    "no_ai_evidence": "Produced 2005–2006 by the Orange team / Blender Foundation with the Netherlands Media Art Institute using Blender and open-source tools. Official press/about pages and credits document the human director, art director, lead artists, technical director, voice actors and composer. No generative AI tools are listed and the production predates modern generative AI imagery; traditional CGI and animation are permitted by the policy.",
+    "verified_on": "2026-12-23",
+    "poster_source_url": "https://orange.blender.org/wp-content/themes/orange/images/media/gallery/s2_bridge.jpg",
+    "poster_usage_notes": "Poster derived by Indie Society from an official Elephants Dream gallery still on orange.blender.org (crop to 2:3 around the characters and resize). Website content is licensed CC BY 2.5 per the official Creative Commons license post; no logos or DVD cover art. Attribution: (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org.",
+    "still_sources": [
+      {
+        "source_url": "https://orange.blender.org/wp-content/themes/orange/images/media/gallery/s2_bridge.jpg",
+        "usage_notes": "Official Elephants Dream still from orange.blender.org media gallery; resized for web. Licensed CC BY 2.5; no logos. Attribution: (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org."
+      },
+      {
+        "source_url": "https://orange.blender.org/wp-content/themes/orange/images/media/gallery/s5_proog.jpg",
+        "usage_notes": "Official Elephants Dream still from orange.blender.org media gallery; resized for web. Licensed CC BY 2.5; no logos. Attribution: (c) copyright 2006, Blender Foundation / Netherlands Media Art Institute / www.elephantsdream.org."
+      }
+    ],
+    "poster_file": "elephants-dream/poster.jpg",
+    "still_files": [
+      "elephants-dream/still-1.jpg",
+      "elephants-dream/still-2.jpg"
+    ],
+    "end_credits_notes": "Official upload duration is 10:54 (654s). Verified 2026-12-23 in browser: seeked to 10:38/10:55 and confirmed the scrolling contributor credits roll.",
+    "playback_notes": "Verified 2026-12-23 in Windows browser MCP (in Indie Society admin preview): official Blender YouTube-nocookie embed loaded and played; HTML5 duration 654.381s; controls visible; audio unmuted (volume 1); seeking to 10:38/10:55 displayed the credits roll. Mobile 390px Chromium test: loaded and played (readyState 4), no overflow. Full-film runtime confirmed."
+  }
+]

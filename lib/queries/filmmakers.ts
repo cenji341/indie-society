@@ -51,8 +51,10 @@ export async function listFilmmakers(q: string, page: number): Promise<Filmmaker
         "filmmaker_username",
         entries.map((entry) => entry.username),
       );
-    for (const row of (filmRows ?? []) as Array<{ filmmaker_username: string }>) {
-      counts.set(row.filmmaker_username, (counts.get(row.filmmaker_username) ?? 0) + 1);
+    for (const row of (filmRows ?? []) as Array<{ filmmaker_username: string | null }>) {
+      if (row.filmmaker_username) {
+        counts.set(row.filmmaker_username, (counts.get(row.filmmaker_username) ?? 0) + 1);
+      }
     }
   }
 
