@@ -4,8 +4,10 @@
 Phase 1 is implemented and verified end-to-end against the linked hosted Supabase project (`indie-society`). The app is buildable, tested (unit, component, DB security, Playwright E2E, responsive) and ready to run locally or deploy following `docs/DEPLOYMENT.md`.
 
 - Branch: `main`
+- Commits: `600a612` (Phase 1 foundation), `84e4c8d` (No AI-Generated Visuals policy, inline video playback, hardening/tests), `701d88a` (Phase 1 documentation, scripts, env template), plus this handoff update
 - Working tree: clean after the final commit on `main`
 - Remote: none configured for this new repository (not pushed)
+- Hosted database state at handoff: reference data only (10 genres, empty `featured_filmmaker` setting); zero users, films, reports, storage objects or audit rows. Test-generated audit rows were purged via owner SQL maintenance with the immutability trigger re-enabled; this is not an application-feature path.
 - Stack: Next.js 16.5.3 (App Router, Turbopack), React 19.3.1, TypeScript 5 (strict), Tailwind CSS 4.3.3, Supabase JS 2.121.0 + Supabase SSR 0.12.7, Zod 4.6.7, React Hook Form 7.94.0, Vitest 5.1.2, Playwright 1.66.1, pnpm 12.30.1
 - Node: 26.14.0 on the build machine (Node ≥ 20.9 required by Next 16; Node 22 LTS recommended for Vercel)
 
