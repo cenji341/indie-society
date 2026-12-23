@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "./wordmark";
+import { DiscordIcon } from "@/components/icons/discord-icon";
 import { cn } from "@/lib/utils/cn";
 import type { Role } from "@/lib/permissions/roles";
 
@@ -39,7 +40,7 @@ function RailLink({ href, label, icon: Icon, active, badge }: RailLinkProps) {
       aria-label={label}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex h-11 w-11 items-center justify-center rounded-sm transition-colors duration-150 focus-visible:outline-offset-2",
+        "group relative flex h-10 w-10 items-center justify-center rounded-md transition-colors duration-150 focus-visible:outline-offset-2",
         active
           ? "bg-elevated text-accent-hover"
           : "text-secondary hover:bg-elevated/70 hover:text-foreground",
@@ -47,7 +48,7 @@ function RailLink({ href, label, icon: Icon, active, badge }: RailLinkProps) {
     >
       {active ? (
         <span
-          className="absolute -left-[14px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent"
+          className="absolute -left-[13px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent"
           aria-hidden="true"
         />
       ) : null}
@@ -57,7 +58,7 @@ function RailLink({ href, label, icon: Icon, active, badge }: RailLinkProps) {
       ) : null}
       <span
         role="tooltip"
-        className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-sm border border-border bg-elevated px-2.5 py-1.5 text-xs font-medium text-foreground shadow-xl group-hover:block group-focus-visible:block"
+        className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 hidden -translate-y-1/2 whitespace-nowrap rounded-sm border border-border bg-elevated px-2.5 py-1.5 text-xs font-medium text-foreground shadow-xl group-hover:block group-focus-visible:block"
       >
         {label}
       </span>
@@ -66,12 +67,20 @@ function RailLink({ href, label, icon: Icon, active, badge }: RailLinkProps) {
 }
 
 /**
- * Compact fixed navigation rail for desktop visitors, inspired by editorial
- * streaming layouts. Navigation semantics live in normal links so the proxy,
- * route protection and browser keyboard behavior continue to work unchanged.
- * Hidden below lg so mobile/tablet keep the uncluttered top bar + drawer.
+ * Compact fixed 64px navigation rail for desktop visitors. Navigation
+ * semantics live in normal links so proxy, route protection and keyboard
+ * behavior continue to work unchanged. Hidden below lg so mobile/tablet keep
+ * the uncluttered top bar + drawer.
  */
-export function SideRail({ user, unreadCount = 0 }: { user: RailUser | null; unreadCount?: number }) {
+export function SideRail({
+  user,
+  unreadCount = 0,
+  discordUrl = null,
+}: {
+  user: RailUser | null;
+  unreadCount?: number;
+  discordUrl?: string | null;
+}) {
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
   const sort = searchParams?.get("sort") ?? null;
@@ -89,26 +98,26 @@ export function SideRail({ user, unreadCount = 0 }: { user: RailUser | null; unr
   return (
     <aside
       aria-label="Desktop navigation"
-      className="fixed inset-y-0 left-0 z-50 hidden w-[72px] flex-col items-center border-r border-border-subtle bg-background/95 py-4 backdrop-blur-md lg:flex"
+      className="fixed inset-y-0 left-0 z-50 hidden w-16 flex-col items-center border-r border-border-subtle bg-background/95 py-3 backdrop-blur-md lg:flex"
     >
       <Link
         href="/"
         aria-label="Indie Society home"
         title="Indie Society home"
-        className="group relative flex h-11 w-11 items-center justify-center rounded-sm text-foreground transition-colors hover:bg-elevated focus-visible:outline-offset-2"
+        className="group relative flex h-10 w-10 items-center justify-center rounded-md text-foreground transition-colors hover:bg-elevated focus-visible:outline-offset-2"
       >
         <BrandMark className="h-7 w-7" />
         <span
           role="tooltip"
-          className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-sm border border-border bg-elevated px-2.5 py-1.5 font-display text-base text-foreground shadow-xl group-hover:block group-focus-visible:block"
+          className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 hidden -translate-y-1/2 whitespace-nowrap rounded-sm border border-border bg-elevated px-2.5 py-1.5 font-display text-base text-foreground shadow-xl group-hover:block group-focus-visible:block"
         >
           Indie <span className="italic">Society</span>
         </span>
       </Link>
 
-      <div className="my-4 h-px w-7 bg-border-subtle" aria-hidden="true" />
+      <div className="my-3 h-px w-6 bg-border-subtle" aria-hidden="true" />
 
-      <nav aria-label="Primary navigation" className="flex flex-col items-center gap-1.5">
+      <nav aria-label="Primary navigation" className="flex flex-col items-center gap-1">
         <RailLink href="/" label="Home" icon={Home} active={pathname === "/"} />
         <RailLink href="/films" label="Discover" icon={Compass} active={discover} />
         <RailLink
@@ -120,9 +129,9 @@ export function SideRail({ user, unreadCount = 0 }: { user: RailUser | null; unr
         <RailLink href="/filmmakers" label="Filmmakers" icon={Users} active={onFilmmakers} />
       </nav>
 
-      <div className="my-4 h-px w-7 bg-border-subtle" aria-hidden="true" />
+      <div className="my-3 h-px w-6 bg-border-subtle" aria-hidden="true" />
 
-      <nav aria-label="Library navigation" className="flex flex-col items-center gap-1.5">
+      <nav aria-label="Library navigation" className="flex flex-col items-center gap-1">
         <RailLink
           href="/dashboard/watchlist"
           label="Watchlist"
@@ -132,14 +141,35 @@ export function SideRail({ user, unreadCount = 0 }: { user: RailUser | null; unr
         <RailLink href="/submit" label="Submit Film" icon={Upload} active={onSubmit} />
       </nav>
 
-      <div className="mt-auto flex flex-col items-center gap-2">
+      <div className="mt-auto flex flex-col items-center gap-1.5">
+        {discordUrl ? (
+          <>
+            <a
+              href={discordUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Join Indie Society on Discord (opens in a new tab)"
+              className="group relative flex h-10 w-10 items-center justify-center rounded-md text-secondary transition-colors duration-150 hover:bg-elevated/70 hover:text-accent-hover focus-visible:outline-offset-2"
+            >
+              <DiscordIcon className="h-[19px] w-[19px]" />
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 hidden -translate-y-1/2 whitespace-nowrap rounded-sm border border-border bg-elevated px-2.5 py-1.5 text-xs font-medium text-foreground shadow-xl group-hover:block group-focus-visible:block"
+              >
+                Join our Discord
+              </span>
+            </a>
+            <div className="my-0.5 h-px w-6 bg-border-subtle" aria-hidden="true" />
+          </>
+        ) : null}
+
         {user?.avatarUrl ? (
           <Link
             href="/dashboard"
             aria-label={onDashboard ? "Dashboard (current page)" : "Dashboard"}
             aria-current={onDashboard ? "page" : undefined}
             className={cn(
-              "group relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border transition-colors focus-visible:outline-offset-2",
+              "group relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border transition-colors focus-visible:outline-offset-2",
               onDashboard ? "border-accent" : "border-border hover:border-accent/60",
             )}
           >
@@ -150,7 +180,7 @@ export function SideRail({ user, unreadCount = 0 }: { user: RailUser | null; unr
             ) : null}
             <span
               role="tooltip"
-              className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-sm border border-border bg-elevated px-2.5 py-1.5 text-xs font-medium text-foreground shadow-xl group-hover:block group-focus-visible:block"
+              className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 hidden -translate-y-1/2 whitespace-nowrap rounded-sm border border-border bg-elevated px-2.5 py-1.5 text-xs font-medium text-foreground shadow-xl group-hover:block group-focus-visible:block"
             >
               Dashboard · {user.displayName}
             </span>

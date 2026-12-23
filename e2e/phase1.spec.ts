@@ -97,39 +97,46 @@ test.afterAll(async () => {
   }
 });
 
-test("Workflow 0 — zero-film launch state, honest empty states and SEO", async ({ page }) => {
+test("Public catalogue — film-first homepage, published curated films and honest filter empty state", async ({ page }) => {
   await page.goto("/");
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: /A screening room for stories\s+outside the mainstream\./,
+      name: /Elephants Dream|Spring|Big Buck Bunny|Tears of Steel|Sintel/,
     }),
   ).toBeVisible();
-  await expect(page.getByText("The programme is taking shape").first()).toBeVisible();
-  await expect(page.getByText(/no placeholder listings, invented reviews, ratings or/)).toBeVisible();
-  await expect(page.getByRole("link", { name: /Explore the catalogue/ }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /Meet the filmmakers/ }).first()).toBeVisible();
-  // No nonfunctional Watch Film action before a film exists.
-  await expect(page.getByRole("link", { name: /Watch film/i })).toHaveCount(0);
+  await expect(page.getByText("Curated Open-Licensed Film").first()).toBeVisible();
   await expect(page.getByText("No AI-Generated Visuals").first()).toBeVisible();
-  const discordLink = page.getByRole("link", { name: "Join Indie Society on Discord (opens in a new tab)" }).first();
-  await expect(discordLink).toBeVisible();
-  await expect(discordLink).toHaveAttribute("href", "https://discord.gg/qPZKWvzjXE");
-  await expect(discordLink).toHaveAttribute("target", "_blank");
-  // No fake film rows/cards before the first real publication.
-  await expect(page.getByRole("heading", { name: "Featured Films" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Recently Added" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Watch film/i }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /More info/i }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recently Added" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Short Films" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Animation films" })).toBeVisible();
+  // Removed out-of-place sidebar widget; no invented rankings or ratings.
+  await expect(page.getByText("New on Indie Society")).toHaveCount(0);
+  await expect(page.getByText(/Trending|Top 10/)).toHaveCount(0);
+  await expect(page.getByText(/\bratings?\b/i)).toHaveCount(0);
+
+  // Verified Discord invite is an icon in the left rail above the account icon.
+  const rail = page.locator('aside[aria-label="Desktop navigation"]');
+  await expect(rail.getByRole("link", { name: "Join Indie Society on Discord (opens in a new tab)" })).toBeVisible();
 
   await page.goto("/films");
+  await expect(page.getByRole("heading", { level: 1, name: "Discover independent film" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Elephants Dream/ }).first()).toBeVisible();
+  await page.goto("/films?q=zzzz-no-such-film");
   await expect(page.getByText("No published films found")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No films match those filters" })).toBeVisible();
 
-  // Zero-film sitemap: static routes only, no film/profile URLs, no structured film data.
+  // Public sitemap lists real published films only, no private areas or structured ratings.
   const sitemap = await (await page.request.get("/sitemap.xml")).text();
-  expect(sitemap).not.toContain("/films/");
-  expect(sitemap).not.toContain("/filmmakers/");
+  expect(sitemap).toContain("/films/sintel");
+  expect(sitemap).not.toContain("/dashboard");
+  expect(sitemap).not.toContain("/admin");
+  const filmHtml = await (await page.request.get("/films/sintel")).text();
+  expect(filmHtml).toContain('"@type":"Movie"');
+  expect(filmHtml).not.toContain('"ratingValue"');
   const homeHtml = await (await page.request.get("/")).text();
-  expect(homeHtml).not.toContain('"@type":"Movie"');
   expect(homeHtml).not.toContain('"ratingValue"');
   const robots = await (await page.request.get("/robots.txt")).text();
   expect(robots).toContain("Sitemap:");
@@ -602,7 +609,8 @@ test("Policy — moderator rejects for AI-generated visual content with a record
     .fill("Internal: automated detector score was not used; human review of supplied stills.");
   await mod.page.locator("#reason").fill("No AI-Generated Visuals policy violation");
   await mod.page.getByRole("button", { name: "Record decision" }).click();
-  await expect(mod.page.getByRole("heading", { name: "Current state" })).toBeVisible();
+  // Hosted Supabase RPC + RSC refresh can occasionally exceed the default expect timeout.
+  await expect(mod.page.getByRole("heading", { name: "Current state" })).toBeVisible({ timeout: 30_000 });
   await expect(mod.page.getByText("AI-generated visual content").first()).toBeVisible();
 
   const { data: rejected } = await admin
@@ -872,7 +880,7 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   await expect(publicPage.getByText("No AI-Generated Visuals").first()).toBeVisible();
   await expect(publicPage.getByText("Official Selection").first()).toBeVisible();
   await expect(publicPage.getByRole("link", { name: /Watch film/ }).first()).toBeVisible();
-  await expect(publicPage.getByRole("link", { name: /Details/ }).first()).toBeVisible();
+  await expect(publicPage.getByRole("link", { name: /More info/ }).first()).toBeVisible();
   await expect(
     publicPage.getByRole("link", { name: "Sign in to save this film to your watchlist" }).first(),
   ).toBeVisible();
@@ -881,19 +889,22 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   await expect(publicPage.getByRole("heading", { name: "Short Films" })).toBeVisible();
   await expect(publicPage.getByRole("heading", { name: "Drama films" })).toBeVisible();
   await expect(publicPage.getByRole("heading", { name: "Staff Picks" })).toBeVisible();
-  // Verified Discord community invitation with brand icon, external-link safeguards and dismissal.
-  const communityCard = publicPage.getByRole("complementary", { name: "Community invitation" });
-  await expect(communityCard).toBeVisible();
-  await expect(communityCard.getByRole("heading", { name: "Join our Discord" })).toBeVisible();
-  const discordInvite = communityCard.getByRole("link", { name: /Join Discord/ });
-  await expect(discordInvite).toHaveAttribute("href", "https://discord.gg/qPZKWvzjXE");
-  await expect(discordInvite).toHaveAttribute("target", "_blank");
-  await expect(discordInvite).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(communityCard.locator("svg").first()).toBeVisible();
-  await communityCard.getByRole("button", { name: "Dismiss community invitation" }).click();
-  await expect(communityCard).toHaveCount(0);
+  // Removed out-of-place "New on Indie Society" widget; new films live in the Recently Added row.
+  await expect(publicPage.getByText("New on Indie Society")).toHaveCount(0);
+  await expect(publicPage.getByRole("complementary", { name: "Community invitation" })).toHaveCount(0);
+  // Verified Discord invite lives as a rail icon above the profile/account icon.
+  const railDiscord = publicPage
+    .locator('aside[aria-label="Desktop navigation"]')
+    .getByRole("link", { name: "Join Indie Society on Discord (opens in a new tab)" });
+  await expect(railDiscord).toHaveAttribute("href", "https://discord.gg/qPZKWvzjXE");
+  await expect(railDiscord).toHaveAttribute("target", "_blank");
+  await expect(railDiscord).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(railDiscord.locator("svg").first()).toBeVisible();
+  await expect(railDiscord).toHaveAttribute("href", "https://discord.gg/qPZKWvzjXE");
+  await railDiscord.hover();
+  await expect(railDiscord.getByRole("tooltip")).toHaveText("Join our Discord");
   await expect(
-    publicPage.getByRole("link", { name: "Join Indie Society on Discord (opens in a new tab)" }).first(),
+    publicPage.getByRole("link", { name: "Join Indie Society on Discord (opens in a new tab)" }).last(),
   ).toBeVisible();
   const featuredRow = publicPage.getByRole("region", { name: "Featured Films films" });
   await expect(featuredRow).toBeVisible();
@@ -1309,12 +1320,34 @@ test("Phase 1.5 — security headers, CSP, health probe and authenticated email 
   }
 });
 
-test("Curated open-licensed films — private drafts, verified licensing metadata and admin-only editor", async ({ browser }) => {
-  // The five prepared curated films are private drafts: no public pages or catalogue entries yet.
-  for (const slug of ["sintel", "tears-of-steel", "big-buck-bunny", "spring", "elephants-dream"]) {
-    const response = await fetch(`${BASE}/films/${slug}`);
-    expect(response.status).toBe(404);
+test("Curated open-licensed films — published licensing pages, verified metadata and admin-only editor", async ({ browser }) => {
+  // The five prepared curated films are published with verified licensing records.
+  const curatedFilms = [
+    { slug: "sintel", title: "Sintel", creator: "Colin Levy", license: "Creative Commons Attribution 3.0 Unported (CC BY 3.0)" },
+    { slug: "tears-of-steel", title: "Tears of Steel", creator: "Ian Hubert", license: "Creative Commons Attribution 3.0 Unported (CC BY 3.0)" },
+    { slug: "big-buck-bunny", title: "Big Buck Bunny", creator: "Sacha Goedegebure", license: "Creative Commons Attribution 3.0 Unported (CC BY 3.0)" },
+    { slug: "spring", title: "Spring", creator: "Andy Goralczyk", license: "Creative Commons Attribution 4.0 International (CC BY 4.0)" },
+    { slug: "elephants-dream", title: "Elephants Dream", creator: "Bassam Kurdali", license: "Creative Commons Attribution 2.5 (CC BY 2.5)" },
+  ];
+  for (const film of curatedFilms) {
+    const response = await fetch(`${BASE}/films/${film.slug}`);
+    expect(response.status).toBe(200);
   }
+
+  const publicCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  contextsToClose.push(publicCtx);
+  const publicPage = await publicCtx.newPage();
+  await publicPage.goto("/films/sintel");
+  await expect(publicPage.getByRole("heading", { level: 1, name: "Sintel" })).toBeVisible();
+  await expect(publicPage.getByText("Curated Open-Licensed Film").first()).toBeVisible();
+  await expect(publicPage.getByRole("heading", { name: "Film credits & licensing" })).toBeVisible();
+  await expect(publicPage.getByText("Creative Commons Attribution 3.0 Unported (CC BY 3.0)").first()).toBeVisible();
+  await expect(publicPage.getByText("Colin Levy").first()).toBeVisible();
+  await expect(publicPage.getByRole("link", { name: /Original source/ })).toBeVisible();
+  await expect(publicPage.getByRole("link", { name: /License details/ })).toBeVisible();
+  // Curated films are not filmmaker submissions: no fabricated filmmaker profile link.
+  await expect(publicPage.getByRole("link", { name: /View filmmaker profile/i })).toHaveCount(0);
+  await expect(publicPage.getByRole("button", { name: "Play Sintel on this page" })).toBeVisible();
 
   const adminCtx = await newSignedInContext(browser, adminUser.email, adminUser.password);
   const adminPage = adminCtx.page;
@@ -1322,29 +1355,130 @@ test("Curated open-licensed films — private drafts, verified licensing metadat
   await expect(adminPage.getByRole("heading", { name: "Curated open-licensed films" })).toBeVisible();
   await expect(adminPage.getByRole("link", { name: "New curated import" }).first()).toBeVisible();
 
-  const titles = ["Sintel", "Tears of Steel", "Big Buck Bunny", "Spring", "Elephants Dream"];
-  for (const title of titles) {
-    await expect(adminPage.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  for (const film of curatedFilms) {
+    await expect(adminPage.getByRole("heading", { name: film.title, exact: true })).toBeVisible();
   }
   await expect(adminPage.getByRole("link", { name: "Edit curated record" })).toHaveCount(5);
-  await expect(adminPage.getByRole("button", { name: "Submit for review" })).toHaveCount(5);
+  await expect(adminPage.getByRole("button", { name: "Submit for review" })).toHaveCount(0);
 
   const sintelCard = adminPage.locator("li", { hasText: "Sintel" }).filter({ hasText: "Curated Open-Licensed Film" }).first();
-  await expect(sintelCard).toContainText("Draft");
-  await expect(sintelCard).toContainText("Unpublished");
+  await expect(sintelCard).toContainText("Approved");
+  await expect(sintelCard).toContainText("Published");
   await expect(sintelCard).toContainText("Colin Levy");
   await expect(sintelCard).toContainText("Creative Commons Attribution 3.0 Unported (CC BY 3.0)");
   await expect(sintelCard).toContainText("Verified Dec 23, 2026");
+  await expect(sintelCard.getByRole("link", { name: "View public page" })).toHaveAttribute("href", "/films/sintel");
 
   await sintelCard.getByRole("link", { name: "Edit curated record" }).click();
   await adminPage.waitForURL(/\/admin\/curated\/[0-9a-f-]{36}$/);
   await expect(adminPage.getByRole("heading", { name: "Private playback & end-credits verification" })).toBeVisible();
   await expect(adminPage.getByRole("button", { name: "Play Sintel on this page" })).toBeVisible();
-  await expect(adminPage.getByLabel("Original creator *")).toHaveValue("Colin Levy");
-  await expect(adminPage.getByLabel("Exact seconds *")).toHaveValue("888");
-  await expect(adminPage.getByLabel("License URL *")).toHaveValue("https://creativecommons.org/licenses/by/3.0/");
-  await expect(adminPage.getByLabel("No AI-Generated Visuals compliance evidence *")).toHaveValue(/Produced 2009–2010/);
-  await expect(adminPage.getByLabel("Film stills")).toBeVisible();
+  await expect(adminPage.getByRole("heading", { name: "Current media" })).toBeVisible();
+  await expect(adminPage.getByAltText("Sintel poster")).toBeVisible();
+  // Approved/published curated records are locked from direct editing; changes go through staff review.
+  await expect(adminPage.getByText(/can no longer be edited directly/)).toBeVisible();
+  await expect(adminPage.getByLabel("Original creator *")).toHaveCount(0);
+});
+
+test("Streaming layout — full-bleed film hero, dense poster rows/grid, rail Discord icon and film detail player", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  contextsToClose.push(ctx);
+  const page = await ctx.newPage();
+
+  // Clear the test film's featured flag so the hero uses the newest published
+  // catalogue films (multiple real slides/thumbnails) for this layout check.
+  await admin.from("films").update({ is_featured: false }).eq("id", filmId);
+
+  await page.goto("/");
+  const metrics = await page.evaluate(() => {
+    const hero = document.querySelector('section[aria-roledescription="carousel"]');
+    const row = document.querySelector('section[aria-labelledby="recent-films-heading"]');
+    const rail = document.querySelector('aside[aria-label="Desktop navigation"]');
+    const discord = rail?.querySelector('a[aria-label*="Discord"]');
+    const account = rail?.querySelector('a[aria-label="Log in"]');
+    const heroRect = hero?.getBoundingClientRect();
+    const rowRect = row?.getBoundingClientRect();
+    const railRect = rail?.getBoundingClientRect();
+    const discordRect = discord?.getBoundingClientRect();
+    const accountRect = account?.getBoundingClientRect();
+    const backdrop = hero?.querySelector("img");
+    const thumbs = document.querySelectorAll('button[aria-label^="Show featured film thumbnail"]').length;
+    return {
+      heroHeight: Math.round(heroRect?.height ?? 0),
+      heroWidth: Math.round(heroRect?.width ?? 0),
+      rowTop: Math.round(rowRect?.top ?? 0),
+      railWidth: Math.round(railRect?.width ?? 0),
+      discordAboveAccount: Boolean(discordRect && accountRect && discordRect.bottom <= accountRect.top),
+      heroImageLoaded: Boolean(backdrop && (backdrop as HTMLImageElement).complete && (backdrop as HTMLImageElement).naturalWidth > 0),
+      thumbnails: thumbs,
+      inlineSize: window.innerWidth,
+    };
+  });
+  expect(metrics.railWidth).toBe(64);
+  expect(metrics.heroHeight).toBeGreaterThanOrEqual(500);
+  expect(metrics.heroHeight).toBeLessThanOrEqual(650);
+  expect(metrics.heroWidth).toBeGreaterThanOrEqual(metrics.inlineSize - 64);
+  expect(metrics.rowTop).toBeLessThan(760);
+  expect(metrics.discordAboveAccount).toBe(true);
+  expect(metrics.heroImageLoaded).toBe(true);
+  expect(metrics.thumbnails).toBe(4);
+
+  // Poster row points at real published films with real poster images.
+  const recentRow = page.getByRole("region", { name: "Recently Added films" });
+  await expect(recentRow.getByRole("link", { name: /Sintel/ }).first()).toBeVisible();
+  const posterLoaded = await recentRow
+    .locator('img[alt="Sintel poster"]')
+    .first()
+    .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
+  expect(posterLoaded).toBe(true);
+
+  // Discover page: compact heading and poster grid visible in the first desktop viewport.
+  await page.goto("/films");
+  await expect(page.getByRole("heading", { level: 1, name: "Discover independent film" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Elephants Dream/ }).first()).toBeVisible();
+  const discover = await page.evaluate(() => {
+    const grid = document.querySelector("main .grid");
+    return {
+      headingSize: parseFloat(getComputedStyle(document.querySelector("main h1")!).fontSize),
+      gridTop: Math.round(grid?.getBoundingClientRect().top ?? 9999),
+      columns: grid ? getComputedStyle(grid).gridTemplateColumns.split(" ").length : 0,
+    };
+  });
+  expect(discover.headingSize).toBeLessThan(34);
+  expect(discover.gridTop).toBeLessThan(320);
+  expect(discover.columns).toBeGreaterThanOrEqual(5);
+
+  // Film detail: real backdrop + poster, player, original credits/licensing section.
+  await page.goto("/films/sintel");
+  await expect(page.getByRole("heading", { level: 1, name: "Sintel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Watch Sintel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Film credits & licensing" })).toBeVisible();
+  await expect(page.locator("#watch-film iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: "Play Sintel on this page" }).click();
+  await expect(page.locator("#watch-film iframe")).toBeVisible();
+  const detailImages = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("header img, main figure img")).filter(
+      (img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0,
+    ).length,
+  );
+  expect(detailImages).toBeGreaterThanOrEqual(2);
+
+  // Mobile: compact fallback for navigation + rail hidden, no horizontal overflow.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const mobile = await page.evaluate(() => ({
+    railDisplay: getComputedStyle(document.querySelector('aside[aria-label="Desktop navigation"]')!).display,
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(mobile.railDisplay).toBe("none");
+  expect(mobile.scrollWidth).toBeLessThanOrEqual(mobile.clientWidth + 1);
+  await page.getByRole("button", { name: "Open navigation menu" }).click();
+  await expect(page.getByRole("link", { name: "Join our Discord" })).toHaveAttribute("href", "https://discord.gg/qPZKWvzjXE");
+
+  // Restore the test film's featured placement for the remaining responsive pass.
+  await admin.from("films").update({ is_featured: true, featured_order: 1 }).eq("id", filmId);
 });
 
 test("Responsive layout checks across 320–1920px viewports", async ({ page, browser }) => {

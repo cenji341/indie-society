@@ -7,6 +7,8 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Home, Menu, X, Search, Film, Users, Info, LogOut, LayoutDashboard, Shield, Star, Settings, Bell } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DiscordIcon } from "@/components/icons/discord-icon";
+import { getVerifiedDiscordInviteUrl } from "@/lib/config/community";
 import { Wordmark } from "./wordmark";
 import { isStaff } from "@/lib/permissions/roles";
 import type { Role } from "@/lib/permissions/roles";
@@ -21,6 +23,7 @@ export function MobileNav({
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const discordUrl = getVerifiedDiscordInviteUrl();
 
   const primary = [
     { href: "/", label: "Home", icon: Home },
@@ -105,6 +108,18 @@ export function MobileNav({
                   </Link>
                 );
               })}
+              {discordUrl ? (
+                <a
+                  href={discordUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-3 rounded-sm px-3 py-3 text-[15px] text-secondary transition-colors hover:bg-elevated hover:text-foreground"
+                >
+                  <DiscordIcon className="h-[18px] w-[18px] text-muted" />
+                  Join our Discord
+                </a>
+              ) : null}
             </nav>
 
             {user ? (

@@ -45,8 +45,8 @@ export function SiteFooter() {
 
   return (
     <footer className="mt-auto border-t border-border-subtle bg-surface/50">
-      <div className="container-page py-14">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="mx-auto w-full max-w-[1800px] px-4 py-10 sm:px-6 lg:px-8">
+        <div className="grid gap-8 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div className="max-w-sm">
             <div className="flex items-center gap-2.5 text-foreground">
               <BrandMark className="h-6 w-6" />
@@ -109,7 +109,7 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-border-subtle pt-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 flex flex-col gap-3 border-t border-border-subtle pt-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} Indie Society. All filmmaker works remain the property of their creators.</p>
           <p className="flex items-center gap-2">
             <span className="accent-dot" aria-hidden="true" />

@@ -9,8 +9,6 @@ import {
   FeaturedFilmmakersWidget,
   StaffPicksWidget,
 } from "@/components/home/discovery-widgets";
-import { CommunityCard } from "@/components/home/community-card";
-import { getVerifiedDiscordInviteUrl } from "@/lib/config/community";
 import { FilmRow } from "@/components/films/film-row";
 import { FilmPoster } from "@/components/films/film-poster";
 import { getHomeData } from "@/lib/queries/home";
@@ -64,38 +62,44 @@ export default async function HomePage() {
     await Promise.all([getHomeData(), getAuthContext()]);
   const favoriteIds = ctx ? await getFavoriteFilmIds(ctx.user.id) : new Set<string>();
 
-  // Only real featured films form the selectable hero slides; with none, the
-  // newest real published film is the hero. Enough featured films -> thumbnail stack.
-  const heroFilms = featured.length > 0 ? featured.slice(0, 4) : recent.slice(0, 1);
+  // Real published films drive the hero: admin-featured films first, otherwise
+  // the newest published films (up to four selectable previews).
+  const heroFilms = featured.length > 0 ? featured.slice(0, 4) : recent.slice(0, 4);
   const heroSlides = toHeroSlides(heroFilms, backdrops);
   const hasFilms = featured.length > 0 || recent.length > 0;
-  const communityUrl = getVerifiedDiscordInviteUrl();
+
+  // Staff Picks are admin-featured films only — never relabel the newest
+  // arrivals. New films already appear in the "Recently Added" row and /films.
+  const staffPicks = featured.slice(0, 4);
+  const hasSidebar = staffPicks.length > 0 || featuredFilmmakers.length > 0;
   const spotlightAvatar = spotlight ? publicStorageUrl("avatars", spotlight.filmmaker.avatar_path) : null;
 
   return (
     <>
       {heroSlides.length > 0 ? (
-        <div className="mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6 sm:pt-5 lg:px-8">
-          <CinematicHero
-            slides={heroSlides}
-            favoriteIds={[...favoriteIds]}
-            isAuthenticated={Boolean(ctx)}
-          />
-        </div>
+        <CinematicHero
+          slides={heroSlides}
+          favoriteIds={[...favoriteIds]}
+          isAuthenticated={Boolean(ctx)}
+        />
       ) : (
         <EmptyCatalogueHero />
       )}
 
-      <div className="mx-auto w-full max-w-[1600px] px-4 pb-16 pt-7 sm:px-6 sm:pb-20 sm:pt-9 lg:px-8">
+      <div className="mx-auto w-full max-w-[1800px] px-4 pb-12 pt-5 sm:px-6 sm:pb-14 sm:pt-6 lg:px-8">
         {hasFilms ? (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_252px] xl:grid-cols-[minmax(0,1fr)_292px]">
-            <div className="min-w-0 space-y-9">
+          <div
+            className={
+              hasSidebar
+                ? "grid gap-7 xl:grid-cols-[minmax(0,1fr)_296px]"
+                : "grid grid-cols-1"
+            }
+          >
+            <div className="min-w-0 space-y-6 sm:space-y-7">
               {featured.length > 0 ? (
                 <FilmRow
                   id="featured-films"
-                  eyebrow="Staff picks"
                   title="Featured Films"
-                  description="Chosen and placed by the Indie Society team from approved, published films."
                   films={featured}
                   viewAllHref="/films"
                   viewAllLabel="See all"
@@ -106,9 +110,7 @@ export default async function HomePage() {
               {recent.length > 0 ? (
                 <FilmRow
                   id="recent-films"
-                  eyebrow="New to the catalogue"
                   title="Recently Added"
-                  description="The latest approved films published on Indie Society."
                   films={recent}
                   viewAllHref="/films?sort=recent"
                   viewAllLabel="See all"
@@ -118,9 +120,7 @@ export default async function HomePage() {
               {shortFilms.length > 0 ? (
                 <FilmRow
                   id="short-films"
-                  eyebrow="Under 20 minutes"
                   title="Short Films"
-                  description="Bite-sized independent work under twenty minutes."
                   films={shortFilms}
                   viewAllHref="/films?runtime=short"
                   viewAllLabel="See all"
@@ -131,7 +131,6 @@ export default async function HomePage() {
                 <FilmRow
                   key={genre.id}
                   id={`genre-${genre.slug}`}
-                  eyebrow={genre.slug === "documentary" ? "Non-fiction" : "Genre collection"}
                   title={genre.slug === "documentary" ? "Documentaries" : `${genre.name} films`}
                   films={films}
                   viewAllHref={`/films?genre=${encodeURIComponent(genre.slug)}`}
@@ -140,113 +139,57 @@ export default async function HomePage() {
               ))}
             </div>
 
-            <aside aria-label="Discovery highlights" className="min-w-0 space-y-4">
-              <StaffPicksWidget
-                films={featured.length > 0 ? featured.slice(0, 4) : recent.slice(0, 4)}
-                title={featured.length > 0 ? "Staff Picks" : "New on Indie Society"}
-              />
-              <FeaturedFilmmakersWidget filmmakers={featuredFilmmakers} />
-              <CommunityCard inviteUrl={communityUrl} />
-            </aside>
+            {hasSidebar ? (
+              <aside aria-label="Discovery highlights" className="hidden min-w-0 space-y-4 xl:block">
+                {staffPicks.length > 0 ? <StaffPicksWidget films={staffPicks} /> : null}
+                <FeaturedFilmmakersWidget filmmakers={featuredFilmmakers} />
+              </aside>
+            ) : null}
           </div>
         ) : (
-          <div className="space-y-10">
-            <section aria-labelledby="programme-heading">
-              <div className="relative overflow-hidden rounded-md border border-border-subtle bg-card p-6 sm:p-8">
-                <div className="darkroom-grid pointer-events-none absolute inset-0 opacity-20" aria-hidden="true" />
-                <div className="relative grid gap-8 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
-                  <div>
-                    <p className="eyebrow flex items-center gap-2">
-                      <span className="accent-dot" aria-hidden="true" /> The programme is taking shape
-                    </p>
-                    <h2
-                      id="programme-heading"
-                      className="mt-3 font-display text-3xl leading-[1.08] text-foreground sm:text-[34px]"
-                    >
-                      The first selections arrive after review, never before.
-                    </h2>
-                    <p className="mt-4 max-w-xl text-sm leading-relaxed text-secondary">
-                      There are no published films yet — no placeholder listings, invented reviews, ratings or
-                      sample rankings. The first rows will appear here as soon as a filmmaker&apos;s work
-                      passes human review and is published.
-                    </p>
-                    <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                      <Button asChild>
-                        <Link href="/films">
-                          Explore the catalogue <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </Link>
-                      </Button>
-                      <Button asChild variant="outline">
-                        <Link href="/filmmakers">Meet the filmmakers</Link>
-                      </Button>
-                    </div>
-                  </div>
-                  <ul className="space-y-5 border-l border-accent/30 pl-6">
-                    {[
-                      [
-                        "Curated collections",
-                        "Staff picks, genre collections and short-film rows appear once real films are published and selected.",
-                      ],
-                      [
-                        "Human-reviewed, never auto-published",
-                        "Every film in the catalogue is watched and approved by a moderator before it appears.",
-                      ],
-                      [
-                        "A watchlist for what moves you",
-                        "Sign in to save films and return when you are ready to watch.",
-                      ],
-                    ].map(([title, body]) => (
-                      <li key={title}>
-                        <h3 className="text-sm font-medium text-foreground">{title}</h3>
-                        <p className="mt-1 text-[13px] leading-relaxed text-secondary">{body}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+          <section aria-labelledby="genre-heading">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="genre-heading" className="font-display text-xl text-foreground sm:text-2xl">
+                  Browse by genre
+                </h2>
+                <p className="mt-1 text-[13px] text-secondary">
+                  The programme is taking shape. Films appear here after human review — never
+                  placeholder listings.
+                </p>
               </div>
-            </section>
-
-            {/* Real genre reference links (no fake films) */}
-            <section aria-labelledby="genre-heading">
-              <div className="mb-4 flex items-end justify-between gap-4">
-                <div>
-                  <p className="eyebrow flex items-center gap-2">
-                    <span className="accent-dot" aria-hidden="true" /> Explore the catalogue
-                  </p>
-                  <h2 id="genre-heading" className="mt-2 font-display text-2xl text-foreground">
-                    Follow your curiosity
-                  </h2>
-                </div>
-              </div>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-                {genres.map((genre) => (
-                  <li key={genre.id}>
-                    <Link
-                      href={`/films?genre=${encodeURIComponent(genre.slug)}`}
-                      className="group flex items-center justify-between gap-2 rounded-sm border border-border-subtle bg-card px-3.5 py-3 text-sm text-foreground transition-colors hover:border-accent/50 focus-visible:outline-offset-2"
-                    >
-                      {genre.name}
-                      <ArrowUpRight
-                        className="h-3.5 w-3.5 text-muted transition-colors group-hover:text-accent-hover"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </div>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/films">
+                  Open the catalogue <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+            <ul className="flex flex-wrap gap-2">
+              {genres.map((genre) => (
+                <li key={genre.id}>
+                  <Link
+                    href={`/films?genre=${encodeURIComponent(genre.slug)}`}
+                    className="group inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-card px-3.5 py-1.5 text-[13px] text-foreground transition-colors hover:border-accent/50 focus-visible:outline-offset-2"
+                  >
+                    {genre.name}
+                    <ArrowUpRight
+                      className="h-3 w-3 text-muted transition-colors group-hover:text-accent-hover"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {/* Optional editorial filmmaker spotlight when an administrator has selected one */}
         {spotlight ? (
-          <section className="mt-12 sm:mt-14" aria-labelledby="spotlight-heading">
-            <div className="mb-4 flex items-end justify-between gap-4">
+          <section className="mt-10" aria-labelledby="spotlight-heading">
+            <div className="mb-3 flex items-end justify-between gap-4">
               <div>
-                <p className="eyebrow flex items-center gap-2">
-                  <span className="accent-dot" aria-hidden="true" /> The people behind the frames
-                </p>
-                <h2 id="spotlight-heading" className="mt-2 font-display text-2xl text-foreground sm:text-[28px]">
+                <p className="eyebrow">The people behind the frames</p>
+                <h2 id="spotlight-heading" className="mt-1 font-display text-xl text-foreground sm:text-2xl">
                   Filmmaker spotlight
                 </h2>
               </div>
@@ -257,24 +200,24 @@ export default async function HomePage() {
               </Button>
             </div>
 
-            <div className="grid min-w-0 gap-7 rounded-md border border-border-subtle bg-card p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
+            <div className="grid min-w-0 gap-6 rounded-md border border-border-subtle bg-card p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
               <div className="min-w-0">
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3.5">
                   {spotlightAvatar ? (
                     <Image
                       src={spotlightAvatar}
                       alt=""
-                      width={56}
-                      height={56}
-                      className="h-14 w-14 rounded-full border border-accent/40 object-cover"
+                      width={48}
+                      height={48}
+                      className="h-12 w-12 rounded-full border border-accent/40 object-cover"
                     />
                   ) : (
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full border border-accent/40 bg-elevated font-display text-lg text-secondary">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full border border-accent/40 bg-elevated font-display text-lg text-secondary">
                       {getInitials(spotlight.filmmaker.professional_name)}
                     </span>
                   )}
                   <div className="min-w-0">
-                    <h3 className="truncate font-display text-xl text-foreground sm:text-2xl">
+                    <h3 className="truncate font-display text-xl text-foreground">
                       {spotlight.filmmaker.professional_name}
                     </h3>
                     <p className="truncate text-sm text-secondary">
@@ -283,17 +226,17 @@ export default async function HomePage() {
                     </p>
                   </div>
                 </div>
-                <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-secondary">
+                <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-secondary">
                   {spotlight.filmmaker.biography}
                 </p>
-                <Button asChild variant="secondary" size="sm" className="mt-5">
+                <Button asChild variant="secondary" size="sm" className="mt-4">
                   <Link href={`/filmmakers/${spotlight.filmmaker.username}`}>
                     View filmmaker profile <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
               </div>
               {spotlight.films.length > 0 ? (
-                <div className="grid min-w-0 grid-cols-3 gap-3 sm:gap-4">
+                <div className="grid min-w-0 grid-cols-3 gap-3">
                   {spotlight.films.map((film) => (
                     <Link
                       key={film.id}
@@ -305,7 +248,7 @@ export default async function HomePage() {
                         alt=""
                         title={film.title}
                       />
-                      <p className="mt-2 line-clamp-2 font-display text-sm leading-tight text-foreground transition-colors group-hover:text-accent-hover">
+                      <p className="mt-1.5 line-clamp-2 font-display text-sm leading-tight text-foreground transition-colors group-hover:text-accent-hover">
                         {film.title}
                       </p>
                     </Link>

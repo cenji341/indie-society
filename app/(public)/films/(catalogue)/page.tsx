@@ -35,55 +35,41 @@ export default async function FilmsPage({
   const outOfRange = result.total > 0 && result.films.length === 0 && params.page > result.pageCount;
 
   return (
-    <div className="container-page py-12 sm:py-16">
-      <header className="max-w-3xl">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="accent-dot" aria-hidden="true" />
-          <span className="eyebrow">The catalogue</span>
-        </div>
-        <h1 className="display-title text-[clamp(2.4rem,5.5vw,4rem)] text-foreground">
+    <div className="mx-auto w-full max-w-[1800px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h1 className="font-display text-[24px] leading-tight text-foreground sm:text-[28px]">
           Discover independent film
         </h1>
-        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-secondary sm:text-base">
-          Every film here has been reviewed and published by Indie Society moderators. Search by title or
-          filmmaker, follow a genre, or narrow the catalogue by year and runtime.
-        </p>
-      </header>
-
-      <div className="mt-9 space-y-6">
-        <FilmFilters params={params} genres={genres} years={years} />
-
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm text-secondary" aria-live="polite">
-            {result.total === 0
-              ? "No published films found"
-              : `Showing ${result.films.length} of ${pluralize(result.total, "film")}`}
-            {params.q ? (
-              <>
-                {" "}
-                for <span className="text-foreground">“{params.q}”</span>
-              </>
-            ) : null}
-          </p>
-          {result.pageCount > 1 ? (
-            <p className="text-xs text-muted">
-              Page {result.page} of {result.pageCount}
-            </p>
+        <p className="text-xs text-secondary" aria-live="polite">
+          {result.total === 0
+            ? "No published films found"
+            : `Showing ${result.films.length} of ${pluralize(result.total, "film")}`}
+          {params.q ? (
+            <>
+              {" "}
+              for <span className="text-foreground">“{params.q}”</span>
+            </>
           ) : null}
-        </div>
+          {result.pageCount > 1 ? ` · Page ${result.page} of ${result.pageCount}` : null}
+        </p>
+      </div>
+
+      <div className="space-y-4">
+        <FilmFilters params={params} genres={genres} years={years} />
 
         {result.films.length > 0 ? (
           <>
-            <FilmGrid films={result.films} priorityCount={4} />
+            <FilmGrid films={result.films} priorityCount={6} />
             <Pagination
               page={result.page}
               pageCount={result.pageCount}
               hrefFor={(page) => buildFilmsHref(params, { page: page > 1 ? page : undefined })}
-              className="pt-10"
+              className="pt-8"
             />
           </>
         ) : outOfRange ? (
           <EmptyState
+            className="py-10"
             title="That page is past the end of the catalogue"
             description={`There ${result.total === 1 ? "is" : "are"} only ${pluralize(result.pageCount, "page")} of results for these filters.`}
             action={
@@ -94,14 +80,15 @@ export default async function FilmsPage({
           />
         ) : (
           <EmptyState
+            className="py-10"
             title="No films match those filters"
             description="Try a different title, filmmaker or genre — or clear the filters to browse the whole catalogue. New films appear as soon as they pass review."
             action={
-              <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex flex-col gap-2.5 sm:flex-row">
                 <Button asChild variant="secondary">
                   <Link href="/films">Clear all filters</Link>
                 </Button>
-                <Button asChild>
+                <Button asChild variant="ghost">
                   <Link href="/submit">Submit your film</Link>
                 </Button>
               </div>

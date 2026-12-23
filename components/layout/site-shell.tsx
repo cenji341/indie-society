@@ -3,6 +3,7 @@ import { SiteFooter } from "./site-footer";
 import { SideRail } from "./side-rail";
 import { getAuthContext } from "@/lib/auth/session";
 import { publicStorageUrl } from "@/lib/utils/storage";
+import { getVerifiedDiscordInviteUrl } from "@/lib/config/community";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -56,8 +57,9 @@ export async function SiteShell({
             : null
         }
         unreadCount={unreadCount}
+        discordUrl={getVerifiedDiscordInviteUrl()}
       />
-      <div className="flex min-h-dvh flex-col lg:pl-[72px]">
+      <div className="flex min-h-dvh flex-col lg:pl-16">
         <SiteHeader unreadCount={unreadCount} />
         <main id="main" className="flex flex-1 flex-col">
           {children}

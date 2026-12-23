@@ -1,9 +1,9 @@
 # Curated Open-Licensed Films — Import Record & Licensing
 
 Date verified: **23 December 2026**
-Status of all five records: **PRIVATE DRAFTS — unpublished, awaiting a real administrator's human review and publication.** No fake filmmaker/creator accounts were created; no original creator is represented as an Indie Society member; none of the films was claimed to be personally submitted to Indie Society.
+Status of all five records: **APPROVED & PUBLISHED** in the hosted catalogue. The owner's verified account `cenji` was granted administrator via `pnpm admin:grant`, and the owner published all five films through the existing staff review/publication workflow on 23 December 2026. No fake filmmaker/creator accounts were created; no original creator is represented as an Indie Society member; none of the films was claimed to be personally submitted to Indie Society.
 
-The five curated films have been prepared as private records in the linked Supabase project (`npxhpftsogmnwakgfrkz`). They are **not** visible on the public catalogue, sitemap, homepage or film URLs (`/films/sintel`, etc. return 404) until an actual administrator submits each record for review, a moderator/admin approves it through human review, and an administrator publishes it. Because the hosted project currently has **0 users**, no real staff approval/publication has been performed.
+The five curated films are approved and published records in the linked Supabase project (`npxhpftsogmnwakgfrkz`). They are visible on the public homepage, catalogue, sitemap and film URLs (`/films/sintel`, `/films/tears-of-steel`, `/films/big-buck-bunny`, `/films/spring`, `/films/elephants-dream`) with full licensing sections and the existing privacy-enhanced player. Each film went through the audited workflow (prepared draft → submitted for review → staff approval → publication); the publication steps below are retained as the exact record of that process. Default secret/service credentials remain server-only; no fake filmmaker or staff accounts exist.
 
 ## 1. Why these sources and how playback is provided
 
@@ -25,9 +25,9 @@ The five curated films have been prepared as private records in the linked Supab
 - **Exceptions recorded:** logos on the site (Blender, Durian, Creative Commons) and trademarks; unrelated material such as magazine covers.
 - **Artwork sources & permission:** Poster derived (2:3 crop/resize) from official gallery film still `https://durian.blender.org/wp-content/uploads/2010/06/02.d_comp_000411.jpg`; stills from `.../02.g_comp_000106.jpg` and `.../01a_comp_000197.jpg` (resized). Website project content is CC BY 3.0 per `/sharing/`; no logos; attribution as above. Official poster with sponsor logos was not used.
 - **No AI compliance evidence:** Produced 2009–2010 by Blender Institute with Blender/open-source tools; human team, director/writer/artists/animator/composer listed on official about/credits; predates generative AI imagery; no generative AI tools listed; traditional CGI/animation permitted.
-- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded, played with audio unmuted (volume 1), HTML5 duration 888.061s, controls visible; seeked to 14:32/14:48 and confirmed scrolling contributor credits; mobile 390px Chromium: played (readyState 4), no overflow. Draft record ID: `38cc8086-7532-47f5-b3e4-c7856ff0dd32`.
-- **Publication status:** **PRIVATE DRAFT (unpublished)** — requires real admin review/publication.
-- **Remaining issues:** none on source/license/artwork/playback; publication blocked only by absence of a real administrator account.
+- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded, played with audio unmuted (volume 1), HTML5 duration 888.061s, controls visible; seeked to 14:32/14:48 and confirmed scrolling contributor credits; mobile 390px Chromium: played (readyState 4), no overflow. Film record ID: `38cc8086-7532-47f5-b3e4-c7856ff0dd32`.
+- **Publication status:** **APPROVED & PUBLISHED** via the audited admin workflow (23 December 2026).
+- **Remaining issues:** none on source/license/artwork/playback. Re-check official YouTube/Blender availability at production launch; if an official upload becomes unavailable, unpublish or replace with a verified official source.
 
 ### 2. Tears of Steel (2012)
 - **Actual runtime:** 12:14 (734 seconds; DB minutes = 12, exact seconds = 734)
@@ -38,9 +38,9 @@ The five curated films have been prepared as private records in the linked Supab
 - **Exceptions recorded:** logos on the site (Blender, Mango, Creative Commons), trademarks/sponsor logos; unrelated material such as magazine covers.
 - **Artwork sources & permission:** Poster derived from official 4K-render gallery still `https://mango.blender.org/wp-content/gallery/4k-renders/01_thom_celia_bridge.jpg`; stills from that still and `03_captain_brain.jpg` (resized). Mango website project content is CC BY 3.0 per `/sharing/`; no logos. The EU Parliament event poster (`EU-poster.png`) contained event/organisation logos and was deliberately not used.
 - **No AI compliance evidence:** Produced 2011–2012 by Blender Institute with Blender/open-source tools combining live-action Amsterdam footage with human-built CGI/VFX; human cast/crew listed on official about page; predates generative AI imagery; no generative AI tools listed; traditional VFX/CGI permitted.
-- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded and played, audio unmuted (volume 1), duration 734.021s, controls visible; seeked to **10:01/12:14** and confirmed the credits roll (**“Music and Sound — JORAM LETWORY”**), and to 12:06–12:08 confirming final scene; mobile 390px Chromium: played (readyState 4), no overflow. Draft record ID: `437b497a-3c60-4a39-82a0-b696838499fd`.
-- **Publication status:** **PRIVATE DRAFT (unpublished)** — requires real admin review/publication.
-- **Remaining issues:** none on source/license/artwork/playback; publication blocked only by absence of a real administrator account.
+- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded and played, audio unmuted (volume 1), duration 734.021s, controls visible; seeked to **10:01/12:14** and confirmed the credits roll (**“Music and Sound — JORAM LETWORY”**), and to 12:06–12:08 confirming final scene; mobile 390px Chromium: played (readyState 4), no overflow. Film record ID: `437b497a-3c60-4a39-82a0-b696838499fd`.
+- **Publication status:** **APPROVED & PUBLISHED** via the audited admin workflow (23 December 2026).
+- **Remaining issues:** none on source/license/artwork/playback. Re-check official YouTube/Blender availability at production launch; if an official upload becomes unavailable, unpublish or replace with a verified official source.
 
 ### 3. Big Buck Bunny (2008)
 - **Actual runtime:** 9:57 (597 seconds; DB minutes = 10, exact seconds = 597)
@@ -51,9 +51,9 @@ The five curated films have been prepared as private records in the linked Supab
 - **Exceptions recorded:** website logos (Blender, Peach, Creative Commons) and trademarks; DVD cover/inlay and disc print; some DVD texture files have their own attribution. Official poster with Peach logo and DVD cover art were not used.
 - **Artwork sources & permission:** Poster derived from official film frame `https://peach.blender.org/wp-content/uploads/bbb-splash.png`; stills from that frame and `bunny-bow.png` (resized). Website project content is CC BY 3.0 per `/about/`; no logos.
 - **No AI compliance evidence:** Produced 2007–2008 by Blender Institute with Blender/open-source tools; human team/credits documented on official pages; predates generative AI imagery; no generative AI tools listed; traditional CGI/animation permitted.
-- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded and played, audio unmuted (volume 1), duration 596.501s, controls visible; seeked to 9:30/9:57 and confirmed closing credit card (**“Big Buck Bunny has been realised with financial support from Digital Pioneers fund / Blender Foundation”**); mobile 390px Chromium: played (readyState 4), no overflow. Draft record ID: `aecdd110-07e7-45b5-b000-bfb4507b6877`.
-- **Publication status:** **PRIVATE DRAFT (unpublished)** — requires real admin review/publication.
-- **Remaining issues:** none on source/license/artwork/playback; publication blocked only by absence of a real administrator account.
+- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded and played, audio unmuted (volume 1), duration 596.501s, controls visible; seeked to 9:30/9:57 and confirmed closing credit card (**“Big Buck Bunny has been realised with financial support from Digital Pioneers fund / Blender Foundation”**); mobile 390px Chromium: played (readyState 4), no overflow. Film record ID: `aecdd110-07e7-45b5-b000-bfb4507b6877`.
+- **Publication status:** **APPROVED & PUBLISHED** via the audited admin workflow (23 December 2026).
+- **Remaining issues:** none on source/license/artwork/playback. Re-check official YouTube/Blender availability at production launch; if an official upload becomes unavailable, unpublish or replace with a verified official source.
 
 ### 4. Spring (2019)
 - **Actual runtime:** 7:44 (464 seconds; DB minutes = 8, exact seconds = 464)
@@ -64,9 +64,9 @@ The five curated films have been prepared as private records in the linked Supab
 - **Exceptions recorded:** logos on the website (Blender, Spring, Creative Commons) and trademarks; unrelated material such as magazine covers. Official Spring poster (`Poster - 'Pillar'`) contains excluded Blender/Blender Cloud/Creative Commons logos and was deliberately not used.
 - **Artwork sources & permission:** Poster derived from the official project page/OG film frame `https://studio.blender.org/files/public/thumbnail/ea/65/ea65feaacf95911f39844e2ea97e68b5_m.webp`; still 1 uses that frame resized; still 2 is one frame cropped from the official “Frames Selection” contact sheet (asset 889) in https://studio.blender.org/projects/spring/gallery/ and resized. Project website content is CC BY 4.0 per About/Licensing; no logos.
 - **No AI compliance evidence:** Produced 2016–2019 by Blender Animation Studio using Blender 2.80, GIMP and Krita; official credits/production logs document human director/crew/artists/composer; predates modern generative AI imagery; no generative AI tools listed; traditional CGI/animation permitted.
-- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded and played, audio unmuted (volume 1), duration 464.141s, controls visible; seeked to 7:28/7:44 and confirmed credits (**“Blender Cloud subscribers and Blender Developers Community”**, studio staff and thanks lists); mobile 390px Chromium: played (readyState 4), no overflow. Draft record ID: `b28fee84-f6d4-476c-bc2c-12bb7033f818`.
-- **Publication status:** **PRIVATE DRAFT (unpublished)** — requires real admin review/publication.
-- **Remaining issues:** none on source/license/artwork/playback; publication blocked only by absence of a real administrator account.
+- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded and played, audio unmuted (volume 1), duration 464.141s, controls visible; seeked to 7:28/7:44 and confirmed credits (**“Blender Cloud subscribers and Blender Developers Community”**, studio staff and thanks lists); mobile 390px Chromium: played (readyState 4), no overflow. Film record ID: `b28fee84-f6d4-476c-bc2c-12bb7033f818`.
+- **Publication status:** **APPROVED & PUBLISHED** via the audited admin workflow (23 December 2026).
+- **Remaining issues:** none on source/license/artwork/playback. Re-check official YouTube/Blender availability at production launch; if an official upload becomes unavailable, unpublish or replace with a verified official source.
 
 ### 5. Elephants Dream (2006)
 - **Actual runtime:** 10:54 (654 seconds; DB minutes = 11, exact seconds = 654)
@@ -77,9 +77,9 @@ The five curated films have been prepared as private records in the linked Supab
 - **Exceptions recorded:** website logos (Blender, Orange, Creative Commons) and trademarks; DVD cover/inlay and DVD disc print; standalone soundtrack audio files on the website are under CC BY-NC-ND 2.5 (not used here; the film's own soundtrack is embedded as part of the film); some textures may have their own attribution. DVD cover art not used.
 - **Artwork sources & permission:** Poster derived from official gallery still `https://orange.blender.org/wp-content/themes/orange/images/media/gallery/s2_bridge.jpg` (crop to 2:3 around characters); stills from that still and `s5_proog.jpg` (resized). Website content is CC BY 2.5 per the official license post; no logos/DVD cover.
 - **No AI compliance evidence:** Produced 2005–2006 by Orange team/Blender Foundation with Netherlands Media Art Institute using Blender/open-source tools; human director, art director, lead artists, technical director, voice actors and composer documented in official press/credits; predates generative AI imagery; no generative AI tools listed; traditional CGI/animation permitted.
-- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded and played, audio unmuted (volume 1), duration 654.381s, controls visible; seeked to 10:38/10:55 and confirmed scrolling contributor credits; mobile 390px Chromium: played (readyState 4), no overflow. Draft record ID: `9859e254-b0c6-4d98-8a89-8cffaffa283a`.
-- **Publication status:** **PRIVATE DRAFT (unpublished)** — requires real admin review/publication.
-- **Remaining issues:** none on source/license/artwork/playback; publication blocked only by absence of a real administrator account.
+- **Playback test (2026-12-23):** Windows browser MCP inside admin preview: loaded and played, audio unmuted (volume 1), duration 654.381s, controls visible; seeked to 10:38/10:55 and confirmed scrolling contributor credits; mobile 390px Chromium: played (readyState 4), no overflow. Film record ID: `9859e254-b0c6-4d98-8a89-8cffaffa283a`.
+- **Publication status:** **APPROVED & PUBLISHED** via the audited admin workflow (23 December 2026).
+- **Remaining issues:** none on source/license/artwork/playback. Re-check official YouTube/Blender availability at production launch; if an official upload becomes unavailable, unpublish or replace with a verified official source.
 
 ## 3. What was implemented
 
@@ -91,10 +91,10 @@ The five curated films have been prepared as private records in the linked Supab
 - Existing `moderate_film` and `set_film_publication` updated to skip fake-owner notifications for `owner_id NULL` records and to disallow `changes_requested` on curated records; approval/rejection/publication still go through existing human staff workflows and audit log.
 
 ### Admin UI
-- `/admin/curated` lists private/public curated records with status, creator, license, verification date and actions.
+- `/admin/curated` lists curated records with status, creator, license, verification date and actions (currently all five Approved/Published).
 - `/admin/curated/new` + `/admin/curated/[id]` provide the administrator-only import/editor form: film details, media uploads, credits, license/attribution/provenance, artwork usage notes, No AI evidence, verification date, plus a staff-only private playback/end-credits preview. Saving never publishes; submit-for-review is a separate action.
 - `/admin/submissions/[id]` shows a Curated Open-Licensed Film licensing/provenance card for staff review; approvals/rejections and publication remain on the existing staff review page.
-- `scripts/prepare-curated-films.mjs` (with `scripts/data/curated-films.json`) prepares/updates the five private drafts from verified data and private artwork uploads without publishing.
+- `scripts/prepare-curated-films.mjs` (with `scripts/data/curated-films.json`) prepares/updates the five curated records from verified data and artwork uploads without publishing.
 
 ### Public film page
 - Clearly labelled **Curated Open-Licensed Film** badge (plus No AI-Generated Visuals; Official Selection only if staff feature it).
@@ -102,9 +102,9 @@ The five curated films have been prepared as private records in the linked Supab
 - **Film credits & licensing** section lists original creator, studio, license + link, required attribution, copyright, original source, verified video source, evidence URL + date, exceptions, modifications/artwork notes, No AI evidence, end-credits/playback notes and review notes.
 - Existing player/embed, watchlist, reports, stills, related films and SEO structured data (now adding `license`, `creator`, `productionCompany`, `creditText` for curated films) remain.
 
-## 4. Owner/admin steps to publish the five prepared films
+## 4. Owner/admin publication workflow (completed)
 
-Publication is intentionally blocked until a real administrator completes human review. After creating the first real admin (see `docs/ADMIN_SETUP.md`):
+Publication is never bypassed in code. The owner's real account (`cenji`) was granted administrator (see `docs/ADMIN_SETUP.md`) and completed this workflow for all five films; the steps remain documented for future curated imports:
 
 1. Sign in and open `/admin/curated`.
 2. For each film: review **Edit curated record** (licensing fields, artwork previews, private playback/end-credit preview), correct anything needed, save.
@@ -114,4 +114,4 @@ Publication is intentionally blocked until a real administrator completes human 
 6. Optionally set Featured placement (admin) on `/admin/submissions/[id]` or `/admin/films`; featured published films drive the homepage hero thumbnail stack; published films automatically populate the homepage rows and catalogue.
 7. Verify `/films/<slug>` shows the Curated Open-Licensed Film badge, credits & licensing section and plays the complete film; then verify the homepage film-first hero/rows populate automatically.
 
-Until step 5, all five remain private drafts, public `/films/<slug>` returns 404, and the homepage shows the audience-first empty-catalogue hero.
+All five films are now approved and published, so their `/films/<slug>` pages return 200 with full licensing sections and the film-first homepage renders real backdrops/posters/rows. Any newly prepared draft remains private and its public `/films/<slug>` returns 404 until the same steps are completed.

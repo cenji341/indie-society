@@ -1,5 +1,8 @@
+"use client";
+
+import { useRef } from "react";
 import Link from "next/link";
-import { Search, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/form-controls";
 import type { Genre } from "@/types/domain";
@@ -13,6 +16,11 @@ import {
 } from "@/lib/validation/queries";
 import { cn } from "@/lib/utils/cn";
 
+/**
+ * Compact, poster-first catalogue controls. Genre chips are URL-driven links;
+ * dropdowns auto-submit the GET form so filters persist in the URL. Keeps
+ * accessible labels and an explicit Apply button for keyboard/no-JS use.
+ */
 export function FilmFilters({
   params,
   genres,
@@ -22,6 +30,7 @@ export function FilmFilters({
   genres: Genre[];
   years: number[];
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
   const activeGenre = genres.find((genre) => genre.slug === params.genre);
   const hasFilters = Boolean(params.q || params.genre || params.year || params.runtime);
 
@@ -31,20 +40,26 @@ export function FilmFilters({
   if (params.year) chips.push({ key: "year", label: String(params.year), href: buildFilmsHref(params, { year: undefined, page: undefined }) });
   if (params.runtime) chips.push({ key: "runtime", label: RUNTIME_BUCKET_LABELS[params.runtime], href: buildFilmsHref(params, { runtime: undefined, page: undefined }) });
 
+  const submitOnChange = () => formRef.current?.requestSubmit();
+
   return (
-    <div className="space-y-4">
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="navigation" aria-label="Filter by genre">
+    <div className="space-y-3">
+      <div
+        className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
+        role="navigation"
+        aria-label="Filter by genre"
+      >
         <Link
           href={buildFilmsHref(params, { genre: undefined, page: undefined })}
           aria-current={!params.genre ? "true" : undefined}
           className={cn(
-            "shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] transition-colors",
+            "shrink-0 rounded-full border px-3 py-1 text-xs transition-colors",
             !params.genre
               ? "border-accent/60 bg-accent/10 text-foreground"
-              : "border-border text-secondary hover:border-secondary/60 hover:text-foreground",
+              : "border-border-subtle text-secondary hover:border-accent/40 hover:text-foreground",
           )}
         >
-          All genres
+          All
         </Link>
         {genres.map((genre) => (
           <Link
@@ -52,10 +67,10 @@ export function FilmFilters({
             href={buildFilmsHref(params, { genre: genre.slug, page: undefined })}
             aria-current={params.genre === genre.slug ? "true" : undefined}
             className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] transition-colors",
+              "shrink-0 rounded-full border px-3 py-1 text-xs transition-colors",
               params.genre === genre.slug
                 ? "border-accent/60 bg-accent/10 text-foreground"
-                : "border-border text-secondary hover:border-secondary/60 hover:text-foreground",
+                : "border-border-subtle text-secondary hover:border-accent/40 hover:text-foreground",
             )}
           >
             {genre.name}
@@ -63,92 +78,108 @@ export function FilmFilters({
         ))}
       </div>
 
-      <form
-        method="get"
-        action="/films"
-        role="search"
-        className="rounded-md border border-border-subtle bg-card p-4 sm:p-5"
-      >
-        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-          <div className="relative min-w-0 lg:min-w-[240px] lg:flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <Input
-              type="search"
-              name="q"
-              defaultValue={params.q}
-              placeholder="Search titles or filmmakers"
-              aria-label="Search by title or filmmaker"
-              className="pl-9"
-              maxLength={80}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:flex lg:items-center">
-            <NativeSelect name="genre" defaultValue={params.genre ?? ""} aria-label="Genre" className="lg:w-[140px]">
-              <option value="">All genres</option>
-              {genres.map((genre) => (
-                <option key={genre.id} value={genre.slug}>
-                  {genre.name}
-                </option>
-              ))}
-            </NativeSelect>
-
-            <NativeSelect name="year" defaultValue={params.year ? String(params.year) : ""} aria-label="Release year" className="lg:w-[118px]">
-              <option value="">Any year</option>
-              {years.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </NativeSelect>
-
-            <NativeSelect name="runtime" defaultValue={params.runtime ?? ""} aria-label="Runtime" className="lg:w-[150px]">
-              <option value="">Any runtime</option>
-              {RUNTIME_BUCKETS.map((bucket) => (
-                <option key={bucket} value={bucket}>
-                  {RUNTIME_BUCKET_LABELS[bucket]}
-                </option>
-              ))}
-            </NativeSelect>
-
-            <NativeSelect name="sort" defaultValue={params.sort} aria-label="Sort results" className="lg:w-[180px]">
-              {FILM_SORTS.map((sort) => (
-                <option key={sort} value={sort}>
-                  {FILM_SORT_LABELS[sort]}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button type="submit" size="md" className="flex-1 lg:flex-none">
-              Apply filters
-            </Button>
-            {hasFilters ? (
-              <Button asChild variant="ghost" size="md">
-                <Link href="/films">Clear</Link>
-              </Button>
-            ) : null}
-          </div>
+      <form ref={formRef} method="get" action="/films" role="search" className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 basis-full sm:basis-[220px] lg:basis-[260px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <Input
+            type="search"
+            name="q"
+            defaultValue={params.q}
+            placeholder="Search titles or filmmakers"
+            aria-label="Search by title or filmmaker"
+            className="h-9 pl-8 text-[13px]"
+            maxLength={80}
+          />
         </div>
 
-        {chips.length > 0 ? (
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-4">
-            <span className="text-xs text-muted">Active:</span>
-            {chips.map((chip) => (
-              <Link
-                key={chip.key}
-                href={chip.href}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-elevated px-2.5 py-1 text-xs text-foreground transition-colors hover:border-secondary/60"
-                aria-label={`Remove filter ${chip.label}`}
-              >
-                {chip.label}
-                <X className="h-3 w-3 text-muted" aria-hidden="true" />
-              </Link>
-            ))}
-          </div>
-        ) : null}
+        <NativeSelect
+          name="genre"
+          defaultValue={params.genre ?? ""}
+          aria-label="Genre"
+          onChange={submitOnChange}
+          className="h-9 w-auto min-w-[112px] text-[13px]"
+        >
+          <option value="">All genres</option>
+          {genres.map((genre) => (
+            <option key={genre.id} value={genre.slug}>
+              {genre.name}
+            </option>
+          ))}
+        </NativeSelect>
+
+        <NativeSelect
+          name="year"
+          defaultValue={params.year ? String(params.year) : ""}
+          aria-label="Release year"
+          onChange={submitOnChange}
+          className="h-9 w-auto min-w-[104px] text-[13px]"
+        >
+          <option value="">Any year</option>
+          {years.map((year) => (
+            <option key={year} value={year}>
+              {year}
+            </option>
+          ))}
+        </NativeSelect>
+
+        <NativeSelect
+          name="runtime"
+          defaultValue={params.runtime ?? ""}
+          aria-label="Runtime"
+          onChange={submitOnChange}
+          className="h-9 w-auto min-w-[122px] text-[13px]"
+        >
+          <option value="">Any runtime</option>
+          {RUNTIME_BUCKETS.map((bucket) => (
+            <option key={bucket} value={bucket}>
+              {RUNTIME_BUCKET_LABELS[bucket]}
+            </option>
+          ))}
+        </NativeSelect>
+
+        <NativeSelect
+          name="sort"
+          defaultValue={params.sort}
+          aria-label="Sort results"
+          onChange={submitOnChange}
+          className="h-9 w-auto min-w-[144px] text-[13px]"
+        >
+          {FILM_SORTS.map((sort) => (
+            <option key={sort} value={sort}>
+              {FILM_SORT_LABELS[sort]}
+            </option>
+          ))}
+        </NativeSelect>
+
+        <div className="flex items-center gap-1.5">
+          <Button type="submit" size="sm" className="h-9 px-3.5">
+            <SlidersHorizontal className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />
+            <span>Apply filters</span>
+          </Button>
+          {hasFilters ? (
+            <Button asChild variant="ghost" size="sm" className="h-9 px-2.5">
+              <Link href="/films">Clear</Link>
+            </Button>
+          ) : null}
+        </div>
       </form>
+
+      {chips.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] uppercase tracking-[0.14em] text-muted">Active</span>
+          {chips.map((chip) => (
+            <Link
+              key={chip.key}
+              href={chip.href}
+              className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 text-xs text-foreground transition-colors hover:border-accent/60"
+              aria-label={`Remove filter ${chip.label}`}
+            >
+              {chip.label}
+              <X className="h-3 w-3 text-muted" aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

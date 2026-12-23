@@ -12,11 +12,11 @@ Legend: **PASS** (implemented and verified locally) · **BLOCKED** (requires own
 | Area | Status | Notes |
 | --- | --- | --- |
 | Application build/typecheck/lint | PASS | TypeScript 0 errors, ESLint 0 errors, production build succeeds |
-| Unit/component tests | PASS | 95 tests / 6 files |
+| Unit/component tests | PASS | 96 tests / 6 files |
 | Database security/outbox/curated tests | PASS | 29 tests / 3 files against linked hosted Supabase |
-| End-to-end browser tests | PASS | 12 serial Playwright tests against production build |
+| End-to-end browser tests | PASS | 13 serial Playwright tests against production build |
 | Responsive/browser visual verification | PASS | 19 routes × 8 widths (320, 375, 390, 430, 768, 1024, 1440, 1920) + mobile nav; 153 screenshots; in-app browser inspection |
-| Classic Darkroom palette & film-first redesign | PASS | Exact palette tokens; film hero, streaming rows, sidebar rail, right discovery column, empty-catalogue hero; no fake films/ratings/reviews |
+| Classic Darkroom palette & streaming-style redesign | PASS | Exact palette tokens; full-bleed film hero with selectable previews, dense poster rows, poster-first Discover, 64px rail with Discord icon, right discovery column when real data exists, compact empty-catalogue hero; no fake films/ratings/reviews |
 | No AI-Generated Visuals policy | PASS | Unchanged enforcement in schema/actions/DB/RPC/revision/moderation; original CSS/SVG placeholders only |
 | Secret cleanup & key rotation | PASS | Local history cleaned; exposed Supabase secret key rotated/revoked and verified |
 | CSP/security headers/redirect/RLS hardening | PASS | Verified via unit, DB and browser tests |
@@ -28,22 +28,22 @@ Legend: **PASS** (implemented and verified locally) · **BLOCKED** (requires own
 | Production canonical URL/redirect URLs | **BLOCKED** | Only localhost configured; production `NEXT_PUBLIC_SITE_URL`, Supabase Site URL/Redirect URLs must be set after domain exists |
 | Legal/Privacy/Terms review | **BLOCKED** | Drafts explicitly flagged for owner/legal review; operator legal entity/address/contact still to be inserted |
 | Operator contact email | **BLOCKED** | `/contact` honestly states details are not published; no forwarding inbox configured |
-| First real administrator | **BLOCKED** | Hosted DB has 0 users; admin must be created after real signup + email verification via `pnpm admin:grant` |
-| Real published films | **PRIVATE DRAFTS PREPARED** | Hosted catalogue has 0 public films. Five verified open-licensed films (Sintel, Tears of Steel, Big Buck Bunny, Spring, Elephants Dream) are prepared as private curated drafts with official embeds, artwork, licenses, attribution, No-AI evidence and browser playback/credit verification; publication requires a real administrator's human review/publication (see `docs/CURATED_OPEN_FILMS.md`) |
-| Curated import workflow & public licensing page | PASS | Admin `/admin/curated` editor/list/preview, RPC/RLS/audit tests, private draft 404 isolation, public curated film licensing layout verified at 1440/390 (no overflow, no fake filmmaker link, license/attribution present) |
-| Community Discord invite | PASS | Verified invite `https://discord.gg/qPZKWvzjXE` wired with Discord icon in community card + footer; dismissible; URL allow-list enforced |
+| First real administrator | **PASS (owner action done)** | Owner's verified account `cenji` was bootstrapped via `pnpm admin:grant` and is the sole administrator; no fake/test admin accounts remain |
+| Real published films | **PASS** | Five verified open-licensed films (Sintel, Tears of Steel, Big Buck Bunny, Spring, Elephants Dream) are approved and published in the hosted catalogue with official embeds, real artwork, licenses, attribution, No-AI evidence and verified playback/end credits. The film-first homepage, catalogue, sitemap and detail pages render real films (`docs/CURATED_OPEN_FILMS.md`). None is admin-featured yet |
+| Curated import workflow & public licensing page | PASS | Admin `/admin/curated` editor/list/preview, RPC/RLS/audit tests, private draft 404 isolation, all five public curated film licensing pages return 200 with full `Film credits & licensing` sections; layout verified at 1440/390 (no overflow, no fake filmmaker link) |
+| Community Discord invite | PASS | Verified invite `https://discord.gg/qPZKWvzjXE` rendered as a Discord icon in the left rail above the profile/account icon, in the mobile drawer and in the footer; URL allow-list enforced. The out-of-place "New on Indie Society" sidebar widget was removed |
 
 ## 2. Design & public experience checklist
 
 - [x] Official palette only: `#0E0E0D` background, `#181816` cards/surfaces, `#F2EFE9` primary text, `#8F8C84` muted text, `#D4AF37` primary gold, `#C9A44C` secondary gold; dark text on gold buttons.
 - [x] Fraunces/Inter preserved; original Indie Society wordmark and gold cue dot preserved.
 - [x] Desktop (≥1024px) left navigation rail: brand, Home, Discover, Films A–Z, Filmmakers, Watchlist, Submit Film, account/dashboard; Lucide icons, aria-labels, hover/focus tooltips, subtle gold active indicator; route protection unchanged via proxy/RLS.
-- [x] Refined global search in upper bar on desktop/tablet; mobile search icon/drawer; submits to existing catalogue `?q=` filtering/sorting.
-- [x] Film-first hero when films exist: real backdrop (film still) or real poster fallback, title, synopsis, year/runtime/genre/filmmaker, Watch Film, Details, Watchlist; selectable thumbnail stack + dots when multiple real featured films exist; no autoplay video/audio.
-- [x] Horizontal poster carousels only from real published records: Featured Films, Recently Added, Short Films (under 20 min), Documentaries/genre collections; 2:3 posters, compact spacing, scroll arrows, See All links, touch scroll, keyboard focus, disabled states when no overflow.
-- [x] Right discovery column (large screens): Staff Picks (real featured/recent films), Featured Filmmakers (real profiles with published films), dismissible Discord community card; no fabricated rankings, Top 10, ratings, reviews, viewing counts or upcoming releases.
-- [x] Film detail: real poster/backdrop, Watch Film in-page player (YouTube nocookie/Vimeo click-to-play, HTML5 MP4/WebM/OGV or external fallback), trailer, stills, synopsis, credits/cast/crew, filmmaker link, content notes, details sidebar, watchlist, related films, real-media-only structured data.
-- [x] Empty catalogue (current hosted state): audience-first original typographic/CSS/SVG hero (`A screening room for stories outside the mainstream.`), Explore the catalogue + Meet the filmmakers CTAs, quiet secondary filmmaker policy link, honest programme panel, real genre links, no nonfunctional Watch Film button, no fake films/artwork/ratings, no submission-process panel or CTA band.
+- [x] Compact 56px global top bar with search on desktop/tablet; mobile search icon/drawer; submits to existing catalogue `?q=` filtering/sorting.
+- [x] Full-bleed film-first hero below the top bar: real backdrop (film still) or real poster fallback, left-aligned title/metadata/synopsis, Watch Film, More info, Watchlist; selectable thumbnail stack on the right + dots when multiple real films exist; no autoplay video/audio; at 1920×1080 hero is 600px (row begins at ~681px) and the first poster row is visible without scrolling.
+- [x] Dense horizontal poster carousels only from real published records: Featured Films (admin-featured only), Recently Added, Short Films (under 20 min), Documentaries/genre collections; 2:3 posters, 10px gaps, scroll arrows, See All links, touch scroll, keyboard focus, disabled states when no overflow.
+- [x] Right discovery column (xl+ desktop, shown only when real content exists): Staff Picks from admin-featured films and Featured Filmmakers from real profiles with published films; no fabricated rankings, Top 10, ratings, reviews, viewing counts or upcoming releases. The redundant "New on Indie Society" widget was removed (new arrivals live in Recently Added and `/films`). Discord moved to a left-rail icon above the account icon.
+- [x] Film detail: large real backdrop hero with poster, actions row, in-page player directly below the hero (YouTube nocookie/Vimeo click-to-play, HTML5 MP4/WebM/OGV or external fallback), trailer/website links, synopsis, credits/cast/crew, stills, `Film credits & licensing`, details sidebar, watchlist, related films, real-media-only structured data.
+- [x] Empty catalogue fallback (only when zero films are published): compact audience-first original CSS/typography hero (`A screening room for stories outside the mainstream.`), Explore the catalogue + Meet the filmmakers CTAs, quiet filmmaker policy link, real genre chips, no nonfunctional Watch Film button, no fake films/artwork/ratings, no submission-process panel or CTA band. Covered by a component unit test; the hosted catalogue currently has five published films.
 - [x] Filmmaker actions secondary: Submit a Film remains in header/rail and dedicated pages; submission steps/human review/No AI policy explanations live on `/submission-guidelines`, `/about`, `/submit`; Digital Darkroom copy preserved on `/about`.
 - [x] Dashboard/admin/wizard/auth/settings/legals use the same Classic Darkroom tokens and remain responsive.
 - [x] Reduced-motion preference respected globally; visible focus rings; semantic labels for carousels/nav/badges.
@@ -81,7 +81,7 @@ Legend: **PASS** (implemented and verified locally) · **BLOCKED** (requires own
 
 ## 5. Deployment & operations checklist
 
-- [x] Migrations applied to hosted project; hosted DB clean of users/films/outbox/notifications/reports/storage objects/audit test rows at handoff.
+- [x] Migrations applied to hosted project; hosted DB at handoff: 1 real admin (`cenji`), 5 published curated films, 0 test users/outbox/notifications/reports; test-generated audit rows cleaned via owner SQL maintenance (trigger re-enabled).
 - [x] Production build succeeds; production server runs locally; health endpoint ok; sitemap/robots/canonical/JSON-LD verified zero-film and with real published film.
 - [x] Deployment/env/cron/health/email docs and `.env.example` current.
 - [x] Backup/recovery and incident response documented (`docs/SECURITY_CHECKLIST.md`).
@@ -90,8 +90,8 @@ Legend: **PASS** (implemented and verified locally) · **BLOCKED** (requires own
 - [ ] **BLOCKED:** owner connects custom domain/DNS, sets `NEXT_PUBLIC_SITE_URL=https://…` and Supabase Site URL/Redirect URLs; updates Resend domain/DNS if new.
 - [ ] **NOT VERIFIED:** production smoke test (home/films/detail/auth callback/admin/health/cron; HTTPS headers; real email).
 - [ ] **BLOCKED:** update/replace legal drafts with reviewed operator details; publish contact email.
-- [ ] **BLOCKED:** first real administrator bootstrap after verified signup + curated film publication.
-- [ ] **BLOCKED:** real administrator human review + publication of the five prepared curated drafts (and any real filmmaker submissions); they are private/unpublished until then, so the public homepage shows the audience-first empty-catalogue hero.
+- [x] **DONE:** first real administrator bootstrap after verified signup (`cenji`) and publication of the five curated films through the admin workflow.
+- [ ] **OPEN (owner):** actually submit/onboard a real filmmaker account (none yet; curated films are not filmmaker submissions), and optionally set Featured placement on curated films to populate Staff Picks/Featured Films.
 - [ ] **NOT VERIFIED:** re-check official YouTube/Blender embeds and licensing pages remain available/unchanged at launch; if an official upload disappears or embedding changes, leave that film unpublished or replace with another verified official source. Self-hosting large video files would require storage/egress cost approval and was intentionally not done.
 
 ## 6. Launch order recommended
@@ -100,6 +100,6 @@ Legend: **PASS** (implemented and verified locally) · **BLOCKED** (requires own
 2. Create remote/deploy to Vercel (approval) and domain/DNS; set canonical HTTPS URL and Supabase Auth URLs.
 3. Configure custom SMTP + Resend outbox env and run the real-inbox verification in `docs/EMAIL_SETUP.md` §8.
 4. Establish backup strategy and run a restore drill.
-5. Create the first real admin (`pnpm admin:grant --email …`) after owner signup/verification.
-6. Onboard the first real filmmaker and publish the first real film; verify the film-first homepage automatically replaces the empty-catalogue hero.
+5. (Done) Real admin `cenji` was bootstrapped and published the five curated films; optionally feature selected films to populate Staff Picks/Featured Films.
+6. Onboard the first real filmmaker and publish the first real film submission; verify its public page and the `Official Selection`/featured behavior.
 7. Re-run production smoke/screenshot pass and update this checklist from **NOT READY** only when every BLOCKED/NOT VERIFIED item above is closed.

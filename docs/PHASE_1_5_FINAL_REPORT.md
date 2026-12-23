@@ -170,4 +170,37 @@ Use a real filmmaker (not a test account): send invite to `/signup`; verify emai
 
 ## 15. Verdict
 
-**NOT READY FOR PUBLIC LAUNCH YET.** Indie Society is technically and visually ready for staging/owner acceptance: the film-first redesigned public experience, Classic Darkroom palette, empty-catalogue state, security hardening, transactional email architecture, curated-film import and five legally reusable films are implemented and verified locally. It is not launch-ready only because owner-controlled production requirements are still open: no production deployment/domain, no real SMTP/Resend configuration or verified inbox delivery, legal/operator-contact review outstanding, no backup/PITR strategy verified, no real administrator account, and curated films awaiting that real admin's human review/publication. Closing Sections 12–13 items allows a controlled public launch; do not claim email delivery, backups, legal approval, deployment or curated publication until actually completed.
+**NOT READY FOR PUBLIC LAUNCH YET.** (Status updated in the Streaming Redesign Addendum at the end of this document: the owner's verified account `cenji` is now the first real administrator and all five curated films are published. Original Phase 1.5 findings below are retained as history.) Indie Society is technically and visually ready for staging/owner acceptance: the film-first redesigned public experience, Classic Darkroom palette, empty-catalogue state, security hardening, transactional email architecture, curated-film import and five legally reusable films are implemented and verified locally. It is not launch-ready only because owner-controlled production requirements are still open: no production deployment/domain, no real SMTP/Resend configuration or verified inbox delivery, legal/operator-contact review outstanding, no backup/PITR strategy verified, no real administrator account, and curated films awaiting that real admin's human review/publication. Closing Sections 12–13 items allows a controlled public launch; do not claim email delivery, backups, legal approval, deployment or curated publication until actually completed.
+
+---
+
+## Streaming Redesign & Catalogue Activation Addendum (23 December 2026)
+
+### Why
+Owner review found the first Phase 1.5 public layout still felt like a submission-oriented editorial site: the homepage hero was a centered editorial panel, `/films` was a large search form, and the right column repeated a "New on Indie Society" widget. The owner had also published the five curated films using their verified real administrator account.
+
+### Changes
+- **Real administrator & catalogue activation:** owner account `cenji` was bootstrapped as administrator with the existing audited `pnpm admin:grant` flow, then all five curated films (Sintel, Tears of Steel, Big Buck Bunny, Spring, Elephants Dream) were approved and published. All five public pages return 200 with real backdrops/posters, embedded official videos and complete **Film credits & licensing** sections. No draft was duplicated or fake account created.
+- **Streaming-style homepage:** full-bleed hero using a real film still/backdrop (poster fallback) with left-aligned title/metadata/synopsis, Watch Film / More info / Watchlist, dots and a selectable right-side thumbnail stack when multiple real films exist. When no film is admin-featured the hero uses the newest published films (up to four); hero height is 600px at 1920×1080 and the first poster row begins at ~681px, visible in the first viewport. Dense poster rows use real published films only (Featured Films only when admin-featured, Recently Added, Short Films, real genre rows).
+- **Removed out-of-place sidebar widget:** the "New on Indie Society" section was removed from the right discovery column; new arrivals live in the Recently Added row and the Discover catalogue. The right column now appears only when real data exists (Staff Picks from admin-featured films, Featured Filmmakers from real profiles).
+- **Discord invite relocated:** the Discord community invitation is now a Discord icon in the fixed left rail, directly above the profile/account icon (with tooltip and verified allow-listed invite `https://discord.gg/qPZKWvzjXE`), plus a link in the mobile drawer and footer. The dismissible sidebar card was removed from the homepage.
+- **Compact 64px rail and 56px top bar:** rail icons/tooltips/active gold indicator preserved; top bar holds the global search, Submit Film and account/login actions, mobile menu and search affordance.
+- **Poster-first Discover (`/films`):** compact heading and count, genre chips, auto-submitting URL-persisted filters (search, genre, year, runtime, sort), active-filter chips, dense responsive 2:3 grid (2→3→4→5→6 columns; grid visible in the first 1920×1080 viewport), pagination and matching loading skeleton.
+- **Cinematic film detail:** large real backdrop hero with poster at right, badges/title/tagline/meta/genre chips/actions on the left, in-page player immediately below the hero, compact synopsis/credits/stills/licensing sections, sticky details/watchlist/report sidebar and related films. Curated creator/license links and no-fake-filmmaker-profile rule preserved.
+- **Compact empty-catalogue fallback:** when zero films are published, the homepage shows a short audience-first CSS/typography hero (not the old ~919px editorial panel or programme card), with Browse Films / Meet Filmmakers actions and genre chips. Covered by a unit component test.
+
+### Verification
+- `pnpm exec tsc --noEmit`: PASS (0 errors). `pnpm exec eslint .`: PASS (0 errors/warnings). `pnpm build`: PASS.
+- `pnpm test`: **96 unit/component tests / 6 files passed** (adds compact empty-catalogue hero test; existing component tests for badges/community card remain).
+- `pnpm test:db`: **29 DB tests / 3 files passed** (RLS, email outbox, curated workflow).
+- `pnpm test:e2e`: **13 serial Playwright tests passed** against the production server, including a dedicated streaming-layout test (rail width 64px, hero 500–650px, poster row top <760px at 1920×1080, loaded real hero image and 4 real preview thumbnails, Discover grid ≥5 columns and top <320px, film detail loaded images/player, 390px no overflow, mobile drawer Discord link), updated published curated-film licensing/admin checks, and 19 routes × 8 viewports responsive screenshots.
+- Manual Chromium captures at 1920, 1440, 1024, 768, 390 and 320 px for homepage, Discover and film detail; no horizontal overflow measured at any width. Existing real-browser playback/end-credit checks for all five films remain valid.
+
+### Remaining blockers (unchanged external items)
+- Production hosting/domain/remote repository and canonical HTTPS URL are still not created (owner authorization required).
+- Real transactional email delivery/SMTP/Resend/inbox test is still not verified (provider unconfigured).
+- Backups/PITR are still not configured/verified.
+- Legal/Privacy/Terms/Guidelines review and operator contact details are still owner actions.
+- Featured placement is still unset for the five curated films, so the homepage currently shows real newest-film hero previews and rows with no Staff Picks sidebar until the admin features films. No real filmmaker submission/account exists yet; curated films are explicitly not filmmaker submissions.
+
+**Verdict:** the requested streaming UI redesign and curated catalogue activation are implemented and verified. **Public launch remains NOT READY** until the owner-controlled external blockers above are closed.

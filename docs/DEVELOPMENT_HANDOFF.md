@@ -4,14 +4,14 @@ Updated: 23 December 2026 (Phase 1.5 + curated open-film import)
 
 ## Current status
 
-Phase 1.5 is implemented locally and verified against the linked hosted Supabase project. The app is production-buildable and tested (unit/component, DB security/outbox/curated, Playwright E2E, responsive screenshots and real-browser playback). **No remote, Vercel deployment, production domain, Resend/SMTP credentials, real admin account or production email delivery exists yet** — owner actions remain and are listed in `docs/LAUNCH_CHECKLIST.md`.
+Phase 1.5 is implemented locally and verified against the linked hosted Supabase project. The app is production-buildable and tested (unit/component, DB security/outbox/curated, Playwright E2E, responsive screenshots and real-browser playback). The public experience now uses a streaming-style layout: full-bleed hero, dense poster rows, poster-first Discover page, compact 64px rail with a Discord invite icon above the account icon, and a cinematic film detail page. **The owner's real account `cenji` is the first administrator and all five curated films are published.** **No remote, Vercel deployment, production domain, Resend/SMTP credentials or production email delivery exists yet** — owner actions remain and are listed in `docs/LAUNCH_CHECKLIST.md`.
 
 - Branch: `main` (local only; no remote configured; nothing pushed/deployed)
 - Baseline history after Phase 1.5 secret cleanup was rewritten locally to remove three tracked files with secret-key **filenames**: `8fcc0e4` → `197d8d5` → `d2c315e` → `cf88365`. The exposed Supabase default secret key was rotated/deleted and the replacement `indie_society_server` key works while the old key returns 401.
-- Phase 1.5 work is committed on `main` (`36b4e4a`, `7df8d7f`, `68fd502`, `7271b6a`, followed by the docs commit); run `git log --oneline` for exact hashes. `docs/PHASE_1_5_FINAL_REPORT.md` records the final state.
+- Phase 1.5 work is committed on `main` (`36b4e4a`, `7df8d7f`, `68fd502`, `7271b6a`, `0c8f0c0`, followed by the streaming-redesign commits); run `git log --oneline` for exact hashes. `docs/PHASE_1_5_FINAL_REPORT.md` records the final state and redesign addendum.
 - Stack: Next.js 16.5.3 (App Router, Turbopack), React 19.3.1, TypeScript 5 strict, Tailwind CSS 4.3.3, Supabase JS 2.121.0 + SSR 0.12.7, Zod 4.6.7, React Hook Form 7.94.0, Vitest 5.1.2, Playwright 1.66.1, pnpm 12.30.1. Node 26.14.0 locally (Node 22 LTS recommended for Vercel).
 - Hosted Supabase project: `npxhpftsogmnwakgfrkz` (`indie-society`, us-west-2, PostgreSQL 17.12). Migrations applied: 11 (`supabase/migrations/`, latest `20261223110000_curated_open_films.sql`).
-- Hosted database state at handoff: 10 genres; 0 users/profiles; **5 private curated film drafts (unpublished, `owner_id NULL`, `source_type=curated_open_license`)**; 15 private curated image objects in `submission-media/curated/...`; 0 published films/notifications/email_outbox rows; test-generated audit rows purged via owner SQL maintenance with the immutability trigger re-enabled (not an application feature). No public films are seeded/faked.
+- Hosted database state at handoff: 10 genres; 1 real admin profile (`cenji`, owner-verified account); **5 curated films approved & published (`owner_id NULL`, `source_type=curated_open_license`)** with public poster/stills copies and 15 private source image objects in `submission-media/curated/...`; 0 test users/notifications/email_outbox rows. Test-generated accounts/films/audit rows are removed in teardown/maintenance. No fake filmmaker accounts or invented films/ratings exist.
 
 ## What changed in Phase 1.5
 
@@ -25,17 +25,18 @@ Phase 1.5 is implemented locally and verified against the linked hosted Supabase
    - **Provider not configured / no real email sent**; see `docs/EMAIL_SETUP.md`.
 3. **Classic Darkroom redesign (gold palette) + film-first homepage**
    - Palette tokens `#0E0E0D/#181816/#F2EFE9/#8F8C84/#D4AF37/#C9A44C`; dark text on gold buttons; reduced-motion support; Fraunces/Inter and original wordmark.
-   - Desktop fixed left rail (`SideRail`) with Home/Discover/Films A–Z/Filmmakers/Watchlist/Submit Film/account; top global search; mobile top bar + drawer.
-   - Homepage: film-first cinematic hero from real published film/still/poster with selectable thumbnail stack/dots for multiple featured films, Watch Film/Details/Watchlist; horizontal poster rows (Featured, Recently Added, Short Films, Documentaries/genre collections); right discovery column (Staff Picks, Featured Filmmakers, dismissible Discord card using verified invite `https://discord.gg/qPZKWvzjXE` with Discord icon; footer link too); audience-first empty-catalogue hero for zero films; no submission CTA band; filmmaker spotlight only when admin-selected.
-   - Film detail preserved/refined: backdrop, badges, player (YouTube nocookie/Vimeo/direct HTML5/external fallback), structured info, credits, stills, related, watchlist, truthful badges.
+   - Streaming-style public redesign (latest): compact fixed 64px desktop rail (`SideRail`) with Home/Discover/Films A–Z/Filmmakers/Watchlist/Submit Film, Discord invite icon above the profile/account icon, and account; compact 56px top bar with global search; mobile top bar + drawer (with Discord link).
+   - Homepage: full-bleed cinematic hero using a real published film still/backdrop (real poster fallback) with left-aligned title/metadata/synopsis, Watch Film/More info/Watchlist and selectable thumbnail stack + dots when multiple real films exist; dense horizontal poster rows (Featured Films when admin-featured, Recently Added, Short Films, real genre collections); right discovery column only when real data exists (Staff Picks from admin-featured films + Featured Filmmakers from real profiles). Removed the out-of-place "New on Indie Society" sidebar widget; new arrivals live in Recently Added and `/films`. Verified Discord invite `https://discord.gg/qPZKWvzjXE` is shown as a rail icon above the account icon, in the mobile drawer and footer. Audience-first compact empty-catalogue hero remains for zero films.
+   - Discover `/films`: compact heading, genre chips, auto-submitting URL-persisted filters, active chips, dense responsive 2:3 poster grid (2→6 columns, visible in the first desktop viewport), pagination and loading skeleton.
+   - Film detail preserved/refined: large real backdrop hero with poster, actions (Watch Film/Watchlist/trailer/website), in-page player directly below, synopsis, credits, stills, licensing, related films, watchlist/report, truthful badges.
 4. **Curated open-licensed film import workflow**
    - Migration `20261223110000_curated_open_films.sql`: `source_type`, nullable `owner_id` with consistency constraint, `curated_film_metadata` RLS, updated `published_films` view, admin-only save/submit RPCs, curated-safe `moderate_film`/`set_film_publication` (skip fake-owner notifications, disallow changes_requested for curated).
    - Admin UI `/admin/curated`, `/admin/curated/new`, `/admin/curated/[id]` with private playback/end-credit preview; staff review page shows licensing/provenance card; public curated film page shows Curated Open-Licensed Film badge, creator/studio, license links, required attribution and full **Film credits & licensing** section; JSON-LD adds license/creator/credit text; no fake filmmaker profile.
-   - `scripts/prepare-curated-films.mjs` + `scripts/data/curated-films.json`; five verified private drafts prepared: **Sintel, Tears of Steel, Big Buck Bunny, Spring, Elephants Dream**. Official Blender/Blender Studio YouTube embeds (no large uploads/paid hosting); licensed film-frame posters/stills; original credits roll; No AI evidence. Full details and playback verification in `docs/CURATED_OPEN_FILMS.md`.
-   - **None of the five is published**; a real administrator must review, approve and publish them (no real admin account exists yet).
+   - `scripts/prepare-curated-films.mjs` + `scripts/data/curated-films.json`; five verified films: **Sintel, Tears of Steel, Big Buck Bunny, Spring, Elephants Dream**. Official Blender/Blender Studio YouTube embeds (no large uploads/paid hosting); licensed film-frame posters/stills; original credits roll; No AI evidence. Full details and playback verification in `docs/CURATED_OPEN_FILMS.md`.
+   - **All five are approved and published** in the hosted catalogue. The owner's verified account `cenji` was granted administrator via `pnpm admin:grant` and published them through the existing admin workflow.
 5. **Docs/tests**
    - Docs: `PHASE_1_5_AUDIT.md`, `PHASE_1_5_FINAL_REPORT.md`, `LAUNCH_CHECKLIST.md`, `EMAIL_SETUP.md`, `SECURITY_CHECKLIST.md`, `CURATED_OPEN_FILMS.md`, updated README/DEPLOYMENT/ADMIN_SETUP/DEVELOPMENT_HANDOFF.
-   - Tests: 95 unit/component tests, 29 DB tests, 12 E2E tests (see final report for exact results); screenshots saved in `.local/screenshots` (gitignored) with curated evidence in `.local/curated-evidence`.
+   - Tests: 96 unit/component tests, 29 DB tests, 13 E2E tests (see final report for exact results); screenshots saved in `.local/screenshots` (gitignored) with curated evidence in `.local/curated-evidence`.
 
 ## Commands
 
@@ -62,7 +63,7 @@ pnpm curated:prepare --dry-run   # or node scripts/prepare-curated-films.mjs --d
 
 ## Immediate next steps for the owner
 
-1. Read `docs/LAUNCH_CHECKLIST.md` and close BLOCKED/NOT VERIFIED items (legal/contact, hosting/domain, SMTP/Resend real-inbox test, backups/PITR or manual dump, first real admin).
-2. Create the real admin after signup/verification (`pnpm admin:grant --email …`).
-3. In `/admin/curated`, review the five private curated drafts, **Submit for review**, approve on `/admin/submissions/[id]`, then **Publish**; optionally feature; verify public film pages and automatically populated film-first homepage.
+1. Read `docs/LAUNCH_CHECKLIST.md` and close BLOCKED/NOT VERIFIED items (legal/contact, hosting/domain, SMTP/Resend real-inbox test, backups/PITR or manual dump).
+2. Sign in as the real administrator `cenji` and optionally feature selected curated films in `/admin/curated` or `/admin/films` to populate Staff Picks and the Featured Films row (Featured placement is still empty).
+3. Deploy only after owner approval; re-verify official Blender/Blender Studio embed availability and licensing pages on the production domain.
 4. Never commit `.env.local`, `.local/`, or secrets; do not push/deploy without owner authorization.

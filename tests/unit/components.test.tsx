@@ -7,6 +7,7 @@ import { Field, FormMessage, Input } from "@/components/ui/form-controls";
 import { EmptyState, SectionHeading } from "@/components/ui/misc";
 import { ModerationBadge, PublicationBadge } from "@/components/films/status-badge";
 import { CommunityCard } from "@/components/home/community-card";
+import { EmptyCatalogueHero } from "@/components/home/empty-catalogue-hero";
 import { NoAiVisualsBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
 
 afterEach(() => {
@@ -120,6 +121,20 @@ describe("status badges and editorial blocks", () => {
     expect(screen.getByText("Official Selection")).toBeInTheDocument();
     expect(screen.getByText("No AI-Generated Visuals")).toBeInTheDocument();
     expect(screen.queryByText(/rating/i)).not.toBeInTheDocument();
+  });
+
+  it("renders the compact audience-first empty-catalogue hero without fake film actions", () => {
+    render(<EmptyCatalogueHero />);
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: /A screening room for stories\s+outside the mainstream\./,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Explore the catalogue/ })).toHaveAttribute("href", "/films");
+    expect(screen.getByRole("link", { name: /Meet the filmmakers/ })).toHaveAttribute("href", "/filmmakers");
+    expect(screen.queryByRole("link", { name: /watch film/i })).not.toBeInTheDocument();
+    expect(screen.getByText("No AI-Generated Visuals")).toBeInTheDocument();
   });
 
   it("shows the optional community invitation only with a URL and remembers dismissal", async () => {

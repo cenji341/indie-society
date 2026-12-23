@@ -178,7 +178,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
-      {/* Cinematic header ----------------------------------------------------- */}
+      {/* Cinematic header — real backdrop, title and film metadata ------------- */}
       <header className="relative overflow-hidden border-b border-border-subtle">
         {heroBackdropUrl ? (
           <div className="absolute inset-0" aria-hidden="true">
@@ -188,83 +188,75 @@ export default async function FilmDetailPage({ params }: PageProps) {
               fill
               priority
               sizes="100vw"
-              className="scale-105 object-cover opacity-30 blur-[1px]"
+              className="object-cover object-center opacity-80"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/85 to-background/45" />
+            <div className="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/20" />
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/35 to-background/20" />
           </div>
         ) : (
           <div className="absolute inset-0" aria-hidden="true">
-            <div className="darkroom-grid absolute inset-0 opacity-25" />
-            <div className="absolute -right-32 top-[-140px] h-[420px] w-[420px] rounded-full bg-accent/[0.08] blur-3xl" />
+            <div className="absolute inset-0 bg-gradient-to-br from-elevated via-background to-background" />
             <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
           </div>
         )}
 
-        <div className="container-page relative pb-10 pt-6 sm:pb-12 lg:pb-16">
+        <div className="relative mx-auto w-full max-w-[1800px] px-4 pb-7 pt-4 sm:px-6 sm:pb-9 lg:px-8 lg:pb-11">
           <Link
             href="/films"
-            className="inline-flex items-center gap-2 rounded-sm text-sm text-secondary transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-2 rounded-sm text-xs text-secondary transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the catalogue
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to the catalogue
           </Link>
 
-          <div className="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-[190px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:items-end lg:gap-12">
-            <div className="relative mx-auto w-[168px] sm:mx-0 sm:w-full">
-              <div className="absolute -inset-2 rounded-xs border border-border-subtle" aria-hidden="true" />
-              <div className="relative rounded-xs shadow-2xl">
-                <FilmPoster
-                  src={posterUrl}
-                  alt={posterUrl ? `${film.title} poster` : ""}
-                  title={film.title}
-                  priority
-                  sizes="(min-width: 1024px) 280px, (min-width: 640px) 190px, 168px"
-                />
-              </div>
-            </div>
-
-            <div className="min-w-0 text-center sm:text-left">
-              <div className="mb-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+          <div className="mt-7 grid grid-cols-1 items-end gap-7 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_190px]">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 {isCurated ? <CuratedFilmBadge /> : null}
                 {film.is_featured ? <OfficialSelectionBadge /> : null}
                 <NoAiVisualsBadge />
               </div>
-              <p className="flex items-center justify-center gap-2 text-[11px] uppercase tracking-[0.2em] text-secondary sm:justify-start">
+              <p className="mt-4 flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-secondary">
                 <span className="accent-dot" aria-hidden="true" />
                 {directors.length > 0 ? `A film by ${directors.join(", ")}` : `A film by ${film.filmmaker_name}`}
               </p>
-              <h1 className="display-title mt-3 text-[clamp(2.3rem,5.5vw,4.6rem)] text-foreground text-shadow-cinema">
+              <h1 className="display-title mt-2 max-w-4xl text-[clamp(2.4rem,5vw,4.6rem)] leading-[0.98] text-foreground text-shadow-cinema">
                 {film.title}
               </h1>
               {film.tagline ? (
-                <p className="mt-3 text-lg italic leading-snug text-secondary sm:text-xl">{film.tagline}</p>
+                <p className="mt-2 max-w-2xl text-base italic leading-snug text-secondary sm:text-lg">
+                  {film.tagline}
+                </p>
               ) : null}
 
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-secondary sm:justify-start">
+              <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-secondary">
                 {film.release_year ? <span>{film.release_year}</span> : null}
                 {film.runtime_minutes ? (
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-muted" aria-hidden="true">·</span> {runtimeLabel}
-                  </span>
+                  <>
+                    <span className="text-muted" aria-hidden="true">·</span>
+                    <span>{runtimeLabel}</span>
+                  </>
                 ) : null}
                 {film.country ? (
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-muted" aria-hidden="true">·</span> {film.country}
-                  </span>
+                  <>
+                    <span className="text-muted" aria-hidden="true">·</span>
+                    <span>{film.country}</span>
+                  </>
                 ) : null}
                 {film.language ? (
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-muted" aria-hidden="true">·</span> {film.language}
-                  </span>
+                  <>
+                    <span className="text-muted" aria-hidden="true">·</span>
+                    <span>{film.language}</span>
+                  </>
                 ) : null}
               </div>
 
-              {film.primary_genre_name ? (
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              {genreNames.length > 0 ? (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   {genreNames.map((name) => (
                     <Link
                       key={name}
                       href={`/films?genre=${encodeURIComponent(genres.find((g) => g.name === name)?.slug ?? "")}`}
-                      className="rounded-full border border-border bg-background/60 px-3 py-1 text-xs text-secondary transition-colors hover:border-secondary/60 hover:text-foreground"
+                      className="rounded-full border border-border-subtle bg-background/50 px-2.5 py-0.5 text-[11px] text-secondary backdrop-blur-sm transition-colors hover:border-accent/50 hover:text-foreground"
                     >
                       {name}
                     </Link>
@@ -273,24 +265,24 @@ export default async function FilmDetailPage({ params }: PageProps) {
               ) : null}
 
               {contentLabels.length > 0 ? (
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-muted">Content notes:</span>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] uppercase tracking-[0.16em] text-muted">Content notes:</span>
                   {contentLabels.map((label) => (
                     <ContentLabel key={label}>{label}</ContentLabel>
                   ))}
                 </div>
               ) : null}
 
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 {viewingEmbed ? (
-                  <Button asChild size="lg">
+                  <Button asChild size="md" className="h-10">
                     <a href="#watch-film" aria-label={`Watch ${film.title} on this page`}>
                       <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                       Watch film <span className="font-normal opacity-85">· on this page</span>
                     </a>
                   </Button>
                 ) : film.viewing_url ? (
-                  <Button asChild size="lg">
+                  <Button asChild size="md" className="h-10">
                     <a
                       href={film.viewing_url}
                       target="_blank"
@@ -303,10 +295,18 @@ export default async function FilmDetailPage({ params }: PageProps) {
                     </a>
                   </Button>
                 ) : null}
+                <FavoriteButton
+                  filmId={film.id}
+                  slug={film.slug}
+                  initialSaved={favoriteIds.has(film.id)}
+                  isAuthenticated={Boolean(ctx)}
+                  loginHref={`/login?next=${encodeURIComponent(`/films/${film.slug}`)}`}
+                  className="[&>a]:h-10 [&>a]:border-foreground/20 [&>a]:bg-background/45 [&>a]:backdrop-blur-sm [&>button]:h-10 [&>button]:border-foreground/20 [&>button]:bg-background/45 [&>button]:backdrop-blur-sm"
+                />
                 {embed ? (
                   <TrailerPlayer embedUrl={embed.embedUrl} title={film.title} providerLabel={embed.label} />
                 ) : film.trailer_url ? (
-                  <Button asChild variant="secondary">
+                  <Button asChild variant="secondary" size="md" className="h-10">
                     <a href={film.trailer_url} target="_blank" rel="noopener noreferrer nofollow">
                       <Play className="h-4 w-4" aria-hidden="true" /> Watch trailer
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -314,32 +314,34 @@ export default async function FilmDetailPage({ params }: PageProps) {
                   </Button>
                 ) : null}
                 {film.official_website_url ? (
-                  <Button asChild variant="outline">
+                  <Button asChild variant="outline" size="md" className="h-10 border-foreground/20 bg-background/40 backdrop-blur-sm">
                     <a href={film.official_website_url} target="_blank" rel="noopener noreferrer nofollow">
                       <Globe className="h-4 w-4" aria-hidden="true" />
                       Official website{websiteHost ? <span className="font-normal text-muted">· {websiteHost}</span> : null}
                     </a>
                   </Button>
                 ) : null}
-                <FavoriteButton
-                  filmId={film.id}
-                  slug={film.slug}
-                  initialSaved={favoriteIds.has(film.id)}
-                  isAuthenticated={Boolean(ctx)}
-                  loginHref={`/login?next=${encodeURIComponent(`/films/${film.slug}`)}`}
-                />
               </div>
               {!film.viewing_url ? (
-                <p className="mt-4 text-xs text-muted">
-                  No viewing link has been provided for this film.
-                </p>
+                <p className="mt-3 text-xs text-muted">No viewing link has been provided for this film.</p>
               ) : null}
               {film.viewing_url && !viewingEmbed ? (
-                <p className="mt-4 text-xs text-muted">
-                  This film streams on the filmmaker&apos;s chosen platform — the Watch film button opens it
-                  there.
+                <p className="mt-3 text-xs text-muted">
+                  This film streams on the filmmaker&apos;s chosen platform — the Watch film button opens it there.
                 </p>
               ) : null}
+            </div>
+
+            <div className="relative hidden w-[132px] justify-self-end sm:block lg:w-[176px]">
+              <div className="relative rounded-xs shadow-2xl">
+                <FilmPoster
+                  src={posterUrl}
+                  alt={posterUrl ? `${film.title} poster` : ""}
+                  title={film.title}
+                  priority
+                  sizes="(min-width: 1024px) 176px, 132px"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -350,15 +352,15 @@ export default async function FilmDetailPage({ params }: PageProps) {
         <section
           id="watch-film"
           aria-labelledby="watch-film-heading"
-          className="scroll-mt-20 border-b border-border-subtle bg-surface/30 py-10 sm:py-12"
+          className="scroll-mt-16 border-b border-border-subtle bg-background py-6 sm:py-8"
         >
-          <div className="container-page">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mx-auto w-full max-w-[1500px] px-4 sm:px-6 lg:px-8">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="eyebrow flex items-center gap-2">
                   <span className="accent-dot" aria-hidden="true" /> Watch the film
                 </p>
-                <h2 id="watch-film-heading" className="mt-2 font-display text-3xl leading-tight text-foreground sm:text-4xl">
+                <h2 id="watch-film-heading" className="mt-1 font-display text-2xl leading-tight text-foreground sm:text-3xl">
                   Watch {film.title}
                 </h2>
               </div>
@@ -368,16 +370,14 @@ export default async function FilmDetailPage({ params }: PageProps) {
                   : `Plays right here on Indie Society — streamed directly from the filmmaker's ${viewingEmbed.label}.`}
               </p>
             </div>
-            <div className="mt-6">
-              <FilmPlayer video={viewingEmbed} title={film.title} posterUrl={backdropUrl ?? posterUrl} />
-            </div>
+            <FilmPlayer video={viewingEmbed} title={film.title} posterUrl={backdropUrl ?? posterUrl} />
           </div>
         </section>
       ) : null}
 
       {/* Body ----------------------------------------------------------------- */}
-      <div className="container-page grid grid-cols-1 gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16">
-        <div className="min-w-0 space-y-12">
+      <div className="mx-auto grid w-full max-w-[1800px] grid-cols-1 gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10 lg:px-8">
+        <div className="min-w-0 space-y-8">
           <section aria-labelledby="synopsis-heading">
             <div className="mb-4 flex items-center gap-3">
               <span className="accent-dot" aria-hidden="true" />
@@ -391,7 +391,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
           </section>
 
           {creditSections.length > 0 || film.production_company || film.release_info ? (
-            <section aria-labelledby="credits-heading" className="border-t border-border-subtle pt-10">
+            <section aria-labelledby="credits-heading" className="border-t border-border-subtle pt-8">
               <div className="mb-5 flex items-center gap-3">
                 <span className="accent-dot" aria-hidden="true" />
                 <h2 id="credits-heading" className="eyebrow text-secondary">
@@ -424,7 +424,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
           ) : null}
 
           {stills.length > 0 ? (
-            <section aria-labelledby="stills-heading" className="border-t border-border-subtle pt-10">
+            <section aria-labelledby="stills-heading" className="border-t border-border-subtle pt-8">
               <div className="mb-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <span className="accent-dot" aria-hidden="true" />
@@ -461,7 +461,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
           ) : null}
 
           {isCurated && curated ? (
-            <section aria-labelledby="licensing-heading" className="border-t border-border-subtle pt-10">
+            <section aria-labelledby="licensing-heading" className="border-t border-border-subtle pt-8">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span className="accent-dot" aria-hidden="true" />
@@ -601,7 +601,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
         </div>
 
         {/* Sidebar ------------------------------------------------------------ */}
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           {isCurated && curated ? (
             <div className="min-w-0 break-words rounded-md border border-border-subtle bg-card p-5">
               <p className="eyebrow">Curated Open Film</p>
@@ -776,8 +776,8 @@ export default async function FilmDetailPage({ params }: PageProps) {
       </div>
 
       {related.length > 0 ? (
-        <section className="border-t border-border-subtle bg-surface/40 py-14 sm:py-16">
-          <div className="container-page">
+        <section className="border-t border-border-subtle py-8 sm:py-10">
+          <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8">
             <SectionHeading
               index="Keep watching"
               title="Related films"
@@ -790,7 +790,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
                 </Button>
               }
             />
-            <div className="mt-9">
+            <div className="mt-5">
               <FilmGrid films={related} />
             </div>
           </div>
