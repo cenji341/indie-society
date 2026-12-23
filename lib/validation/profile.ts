@@ -52,6 +52,7 @@ export const profileSettingsSchema = z.object({
   location: locationSchema,
   websiteUrl: optionalHttpsUrlSchema(),
   socialLinks: socialLinksSchema,
+  emailNotifications: z.boolean(),
 });
 export type ProfileSettingsInput = z.infer<typeof profileSettingsSchema>;
 

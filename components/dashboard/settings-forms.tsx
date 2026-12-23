@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Camera, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FormMessage, Input, Textarea } from "@/components/ui/form-controls";
 import {
   removeAvatarAction,
@@ -34,6 +35,7 @@ export function ProfileSettingsForm({
     location: string;
     websiteUrl: string;
     socialLinks: Record<string, string>;
+    emailNotificationsEnabled: boolean;
   };
 }) {
   const [state, setState] = useState<SettingsFormState>({});
@@ -144,6 +146,30 @@ export function ProfileSettingsForm({
               />
             </Field>
           ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-3 rounded-sm border border-border-subtle bg-surface/50 p-4">
+        <legend className="px-1 text-[13px] font-medium text-foreground">Email notifications</legend>
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="emailNotifications"
+            name="emailNotifications"
+            value="on"
+            defaultChecked={initial.emailNotificationsEnabled}
+            aria-describedby="email-notifications-hint"
+            className="mt-0.5"
+          />
+          <div>
+            <label htmlFor="emailNotifications" className="text-[13px] font-medium text-foreground">
+              Email me about activity on Indie Society
+            </label>
+            <p id="email-notifications-hint" className="mt-1 text-xs leading-relaxed text-secondary">
+              Submission received, moderation feedback, publication, revision decisions, report updates and
+              role changes are sent to your account email. In-app notifications are always recorded. Security
+              emails from Supabase Auth (verification, password reset) are separate and always sent.
+            </p>
+          </div>
         </div>
       </fieldset>
 
@@ -272,7 +298,7 @@ export function AvatarUploadForm({
           <div>
             <label
               htmlFor="avatarFile"
-              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-sm border border-border bg-elevated px-3.5 text-[13px] font-medium text-foreground transition-colors hover:border-[#4b4b54] hover:bg-[#2a2a30]"
+              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-sm border border-border bg-elevated px-3.5 text-[13px] font-medium text-foreground transition-colors hover:border-[#4A463D] hover:bg-elevated"
             >
               <Camera className="h-4 w-4" aria-hidden="true" /> Choose image
             </label>

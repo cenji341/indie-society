@@ -25,7 +25,7 @@ export default async function SettingsPage() {
     <div className="space-y-7">
       <header>
         <p className="eyebrow flex items-center gap-2">
-          <span className="red-dot" aria-hidden="true" /> Account
+          <span className="accent-dot" aria-hidden="true" /> Account
         </p>
         <h1 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">Settings</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-secondary">
@@ -55,6 +55,7 @@ export default async function SettingsPage() {
               location: profile.location ?? "",
               websiteUrl: profile.website_url ?? "",
               socialLinks: profile.social_links ?? {},
+              emailNotificationsEnabled: profile.email_notifications_enabled,
             }}
           />
         </div>

@@ -1,17 +1,42 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { buildCsp, SECURITY_HEADERS } from "@/lib/security/csp";
+
+function applySecurityHeaders(response: NextResponse, csp: string, isHttps: boolean): NextResponse {
+  response.headers.set("Content-Security-Policy", csp);
+  for (const header of SECURITY_HEADERS) response.headers.set(header.key, header.value);
+  if (isHttps) {
+    response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+  }
+  return response;
+}
 
 /**
- * Refreshes Supabase auth cookies on every request and performs optimistic
- * redirects for protected areas. Authoritative authorization always happens
- * server-side in layouts, pages, actions and the database (RLS + RPCs).
+ * Refreshes Supabase auth cookies on every request, adds CSP + security
+ * headers, and performs optimistic redirects for protected areas.
+ * Authoritative authorization always happens server-side in layouts, pages,
+ * actions and the database (RLS + RPCs).
  */
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const isDev = process.env.NODE_ENV === "development";
+  const isHttps =
+    request.nextUrl.protocol === "https:" ||
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = buildCsp({ nonce, isDev, isHttps, supabaseUrl: SUPABASE_URL });
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const nextResponse = () => NextResponse.next({ request: { headers: requestHeaders } });
+  let response = nextResponse();
+
+  const finish = (res: NextResponse) => applySecurityHeaders(res, csp, isHttps);
 
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-    return response;
+    return finish(response);
   }
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -21,7 +46,7 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = nextResponse();
         cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       },
     },
@@ -46,17 +71,17 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
-    return NextResponse.redirect(url);
+    return finish(NextResponse.redirect(url));
   }
 
   if ((pathname === "/login" || pathname === "/signup") && user) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
-    return NextResponse.redirect(url);
+    return finish(NextResponse.redirect(url));
   }
 
-  return response;
+  return finish(response);
 }
 
 export const config = {

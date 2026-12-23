@@ -1,8 +1,12 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { Wordmark } from "@/components/layout/wordmark";
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  // Auth pages render dynamically so the per-request CSP nonce is applied to
+  // Next.js framework scripts (static pre-rendering cannot carry a nonce).
+  await connection();
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden">
       <div

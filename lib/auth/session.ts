@@ -25,6 +25,7 @@ function normalizeProfile(raw: Record<string, unknown>): Profile {
         ? (raw.social_links as Record<string, string>)
         : {},
     role: isRole(raw.role) ? raw.role : "member",
+    email_notifications_enabled: raw.email_notifications_enabled !== false,
     created_at: String(raw.created_at),
     updated_at: String(raw.updated_at),
   };
@@ -45,7 +46,9 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, username, display_name, bio, avatar_path, location, website_url, social_links, role, created_at, updated_at")
+    .select(
+      "id, username, display_name, bio, avatar_path, location, website_url, social_links, role, email_notifications_enabled, created_at, updated_at",
+    )
     .eq("id", user.id)
     .maybeSingle();
 

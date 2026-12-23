@@ -213,6 +213,7 @@ describe("profile validation", () => {
       location: "Glasgow",
       websiteUrl: "https://jane.example",
       socialLinks: { instagram: "https://instagram.com/jane", x: "", letterboxd: "", youtube: "", vimeo: "" },
+      emailNotifications: true,
     };
     expect(profileSettingsSchema.safeParse(valid).success).toBe(true);
     expect(profileSettingsSchema.safeParse({ ...valid, websiteUrl: "http://jane.example" }).success).toBe(false);

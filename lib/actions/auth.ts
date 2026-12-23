@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -34,9 +33,13 @@ function firstFieldErrors(error: z.ZodError): Record<string, string> {
   return out;
 }
 
-async function currentOrigin(): Promise<string> {
-  const h = await headers();
-  return h.get("origin") ?? getSiteUrl();
+/**
+ * Always use the configured canonical origin for auth email redirects so a
+ * spoofed Origin/Host header cannot influence the redirect target. Supabase
+ * Auth additionally enforces its redirect URL allow-list.
+ */
+function canonicalOrigin(): string {
+  return getSiteUrl();
 }
 
 function authErrorMessage(message: string | undefined, fallback: string): string {
@@ -56,7 +59,7 @@ export async function signUpAction(input: SignupInput): Promise<AuthResult> {
     .toString(16)
     .padStart(4, "0");
   const username = usernameFromName(displayName, suffix);
-  const origin = await currentOrigin();
+  const origin = canonicalOrigin();
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({
@@ -115,7 +118,7 @@ export async function requestPasswordResetAction(input: ForgotPasswordInput): Pr
   const parsed = forgotPasswordSchema.safeParse({ email: input.email });
   if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
 
-  const origin = await currentOrigin();
+  const origin = canonicalOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: `${origin}/auth/callback?next=/reset-password`,
@@ -160,7 +163,7 @@ export async function resendVerificationAction(input: { email: string }): Promis
   const parsed = z.object({ email: emailSchema }).safeParse({ email: input.email });
   if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
 
-  const origin = await currentOrigin();
+  const origin = canonicalOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resend({
     type: "signup",

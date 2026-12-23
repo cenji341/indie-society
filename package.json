@@ -17,7 +17,9 @@
     "db:seed": "node scripts/db-seed.mjs",
     "seed:dev": "node scripts/seed-dev.mjs",
     "fixtures:generate": "node scripts/generate-fixtures.mjs",
-    "admin:grant": "node scripts/grant-admin.mjs"
+    "admin:grant": "node scripts/grant-admin.mjs",
+    "email:worker": "node scripts/email-worker.mjs",
+    "curated:prepare": "node scripts/prepare-curated-films.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.25",

@@ -193,6 +193,7 @@ export async function updateProfileAction(
       youtube: formData.get("social_youtube") ?? "",
       vimeo: formData.get("social_vimeo") ?? "",
     },
+    emailNotifications: formData.get("emailNotifications") === "on",
   });
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
 
@@ -212,6 +213,7 @@ export async function updateProfileAction(
       location: emptyToNull(parsed.data.location),
       website_url: emptyToNull(parsed.data.websiteUrl),
       social_links: socials,
+      email_notifications_enabled: parsed.data.emailNotifications,
     })
     .eq("id", ctx.user.id);
 

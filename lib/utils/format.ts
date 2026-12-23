@@ -43,6 +43,16 @@ export function usernameFromName(name: string, fallbackSuffix = ""): string {
 
 export function formatDate(input: string | Date | null | undefined): string {
   if (!input) return "—";
+  if (typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    const dateOnly = new Date(`${input}T00:00:00Z`);
+    if (Number.isNaN(dateOnly.getTime())) return "—";
+    return new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(dateOnly);
+  }
   const date = typeof input === "string" ? new Date(input) : input;
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("en-US", {
@@ -92,7 +102,7 @@ export function sanitizeSearchTerm(input: string, maxLength = 80): string {
 /** Only allow same-origin relative redirect targets (blocks open redirects). */
 export function safeRedirectPath(next: string | null | undefined, fallback = "/dashboard"): string {
   if (!next) return fallback;
-  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  if (!next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return fallback;
   if (next.includes("://") || next.includes("\n") || next.includes("\r")) return fallback;
   return next;
 }
@@ -108,6 +118,17 @@ export function toIsoDuration(minutes: number): string {
 const SOCIAL_PLATFORMS = ["instagram", "x", "letterboxd", "youtube", "vimeo"] as const;
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 export { SOCIAL_PLATFORMS };
+
+/** Masks the local part of an email for staff-facing operational views. */
+export function maskEmail(email: string | null | undefined): string {
+  if (!email) return "—";
+  const at = email.lastIndexOf("@");
+  if (at <= 0) return "—";
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const visible = local.slice(0, 1);
+  return `${visible}${"*".repeat(Math.max(3, Math.min(6, local.length - 1)))}@${domain}`;
+}
 
 export function hostnameOf(url: string | null | undefined): string {
   if (!url) return "";
