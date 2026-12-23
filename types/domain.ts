@@ -93,6 +93,10 @@ export interface FilmRow {
   has_mature_content: boolean;
   has_graphic_violence: boolean;
   has_sensitive_subject: boolean;
+  no_ai_visuals_confirmed: boolean;
+  no_ai_policy_version: string | null;
+  no_ai_confirmed_at: string | null;
+  creative_process_notes: string | null;
   guidelines_accepted_at: string | null;
   moderation_status: ModerationStatus;
   publication_status: PublicationStatus;
@@ -133,6 +137,9 @@ export interface FilmRevisionRow {
   proposed_data: Record<string, unknown>;
   status: "pending" | "approved" | "rejected" | "withdrawn";
   submitted_by: string;
+  no_ai_visuals_confirmed: boolean;
+  no_ai_policy_version: string | null;
+  no_ai_confirmed_at: string | null;
   reviewer_feedback: string | null;
   reviewed_by: string | null;
   created_at: string;
@@ -148,6 +155,7 @@ export interface ModerationReviewRow {
   decision: "approved" | "rejected" | "changes_requested";
   private_notes: string | null;
   filmmaker_feedback: string | null;
+  violation_category: string | null;
   created_at: string;
 }
 
@@ -157,6 +165,7 @@ export interface FilmFeedbackRow {
   revision_id: string | null;
   decision: "approved" | "rejected" | "changes_requested";
   filmmaker_feedback: string | null;
+  violation_category: string | null;
   created_at: string;
 }
 

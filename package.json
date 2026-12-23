@@ -8,12 +8,15 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run tests/unit",
     "test:watch": "vitest",
     "test:db": "vitest run tests/db",
+    "test:all": "vitest run",
     "test:e2e": "playwright test",
     "db:push": "node scripts/db-push.mjs",
     "db:seed": "node scripts/db-seed.mjs",
+    "seed:dev": "node scripts/seed-dev.mjs",
+    "fixtures:generate": "node scripts/generate-fixtures.mjs",
     "admin:grant": "node scripts/grant-admin.mjs"
   },
   "dependencies": {

@@ -26,6 +26,23 @@ export default function AboutPage() {
         something worth watching closely.
       </p>
 
+      <h2>Human creativity only</h2>
+      <p>
+        <strong>
+          Indie Society is dedicated to human creativity. We do not accept films or artwork containing
+          AI-generated visuals.
+        </strong>{" "}
+        Films containing generative AI-created footage, animation, characters, backgrounds, environments, visual
+        effects, posters or other visual assets are not eligible for publication — and human editing of
+        AI-generated visuals does not make them eligible. Traditional CGI, 3D animation, digital illustration,
+        photography, practical effects, compositing and non-generative editing tools remain welcome.
+      </p>
+      <p>
+        Every filmmaker confirms a No AI-Generated Visuals declaration before submitting, and our moderators
+        review every submission by hand. Read the full policy in the{" "}
+        <Link href="/submission-guidelines#no-ai-visuals">submission guidelines</Link>.
+      </p>
+
       <h2>What you can do today</h2>
       <ul>
         <li>
@@ -63,8 +80,13 @@ export default function AboutPage() {
 
       <h2>What Phase 1 deliberately does not do</h2>
       <ul>
-        <li>Indie Society does not host, upload or transcode full-length films. Filmmakers provide an external viewing link.</li>
+        <li>
+          Indie Society does not upload, host or transcode film files. Filmmakers provide a viewing link —
+          YouTube, Vimeo or a direct <code>https://</code> MP4/WebM/OGV file URL — which plays inside the film
+          page in an embedded player. Other official links open on the filmmaker&apos;s chosen platform.
+        </li>
         <li>There are no public star ratings or written reviews yet; the database foundation for ratings exists but the feature is not enabled.</li>
+        <li>Indie Society does not use AI-generated placeholder artwork, and there is no AI-generated film category. Films with AI-generated visuals are not eligible for publication.</li>
         <li>There is no paid tier, advertising or monetisation.</li>
         <li>Transactional submission emails are not sent yet; notification records are delivered in-app. Account verification and password reset emails are handled by Supabase Auth.</li>
       </ul>

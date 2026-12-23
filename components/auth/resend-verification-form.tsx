@@ -1,22 +1,35 @@
 "use client";
 
-import { useActionState } from "react";
-import { resendVerificationAction, type AuthFormState } from "@/lib/actions/auth";
-import { FormMessage } from "@/components/ui/form-controls";
-import { SubmitButton } from "@/components/shared/submit-button";
+import { useState, useTransition } from "react";
+import { Loader2 } from "lucide-react";
+import { resendVerificationAction } from "@/lib/actions/auth";
 
-const initialState: AuthFormState = {};
+import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/ui/form-controls";
 
 export function ResendVerificationForm({ email }: { email: string }) {
-  const [state, formAction] = useActionState(resendVerificationAction, initialState);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const resend = () => {
+    setError(null);
+    setSuccess(null);
+    startTransition(async () => {
+      const result = await resendVerificationAction({ email });
+      if (result.error) setError(result.error);
+      if (result.success) setSuccess(result.success);
+    });
+  };
+
   return (
-    <form action={formAction} className="space-y-3">
-      <input type="hidden" name="email" value={email} />
-      {state.error ? <FormMessage message={state.error} /> : null}
-      {state.success ? <FormMessage tone="success" message={state.success} /> : null}
-      <SubmitButton variant="outline" className="w-full" pendingLabel="Sending…">
-        Resend verification email
-      </SubmitButton>
-    </form>
+    <div className="space-y-3">
+      {error ? <FormMessage message={error} /> : null}
+      {success ? <FormMessage tone="success" message={success} /> : null}
+      <Button type="button" variant="outline" className="w-full" onClick={resend} disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+        {pending ? "Sending…" : "Resend verification email"}
+      </Button>
+    </div>
   );
 }

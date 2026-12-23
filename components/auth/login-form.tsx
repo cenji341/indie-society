@@ -1,32 +1,52 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { loginAction, type AuthFormState } from "@/lib/actions/auth";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { loginAction } from "@/lib/actions/auth";
+import { loginSchema, type LoginInput } from "@/lib/validation/auth";
+import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input } from "@/components/ui/form-controls";
-import { SubmitButton } from "@/components/shared/submit-button";
-
-const initialState: AuthFormState = {};
 
 export function LoginForm({ next }: { next?: string }) {
-  const [state, formAction] = useActionState(loginAction, initialState);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const form = useForm<LoginInput>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+    mode: "onTouched",
+  });
+  const { errors } = form.formState;
+
+  const onSubmit = form.handleSubmit((values) => {
+    setServerError(null);
+    startTransition(async () => {
+      const result = await loginAction({ ...values, next });
+      if (result.error) setServerError(result.error);
+      if (result.fieldErrors) {
+        for (const [field, message] of Object.entries(result.fieldErrors)) {
+          if (field === "email" || field === "password") form.setError(field, { type: "server", message });
+        }
+      }
+    });
+  });
 
   return (
-    <form action={formAction} className="space-y-5" noValidate>
-      {state.error ? <FormMessage message={state.error} /> : null}
-      {next ? <input type="hidden" name="next" value={next} /> : null}
+    <form onSubmit={onSubmit} className="space-y-5" noValidate>
+      {serverError ? <FormMessage message={serverError} /> : null}
 
-      <Field label="Email" htmlFor="email" error={state.fieldErrors?.email?.[0]}>
+      <Field label="Email" htmlFor="email" error={errors.email?.message}>
         <Input
           id="email"
-          name="email"
           type="email"
           autoComplete="email"
           inputMode="email"
-          required
           placeholder="you@example.com"
-          aria-invalid={Boolean(state.fieldErrors?.email)}
-          aria-describedby={state.fieldErrors?.email ? "email-error" : undefined}
+          aria-invalid={Boolean(errors.email)}
+          aria-describedby={errors.email ? "email-error" : undefined}
+          {...form.register("email")}
         />
       </Field>
 
@@ -44,23 +64,23 @@ export function LoginForm({ next }: { next?: string }) {
         </div>
         <Input
           id="password"
-          name="password"
           type="password"
           autoComplete="current-password"
-          required
-          aria-invalid={Boolean(state.fieldErrors?.password)}
-          aria-describedby={state.fieldErrors?.password ? "password-error" : undefined}
+          aria-invalid={Boolean(errors.password)}
+          aria-describedby={errors.password ? "password-error" : undefined}
+          {...form.register("password")}
         />
-        {state.fieldErrors?.password?.[0] ? (
+        {errors.password?.message ? (
           <p id="password-error" role="alert" className="text-xs text-accent-hover">
-            {state.fieldErrors.password[0]}
+            {errors.password.message}
           </p>
         ) : null}
       </div>
 
-      <SubmitButton className="w-full" size="lg" pendingLabel="Signing in…">
-        Sign in
-      </SubmitButton>
+      <Button type="submit" className="w-full" size="lg" disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+        {pending ? "Signing in…" : "Sign in"}
+      </Button>
     </form>
   );
 }

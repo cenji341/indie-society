@@ -8,8 +8,10 @@ import { canSubmitFilms } from "@/lib/permissions/roles";
 import {
   basicInfoSchema,
   buildCreditRows,
+  creativeProcessNotesSchema,
   creditsSchema,
   declarationsSchema,
+  FILM_LIMITS,
   submissionReviewSchema,
 } from "@/lib/validation/film";
 import { optionalHttpsUrlSchema, optionalTrailerUrlSchema } from "@/lib/validation/urls";
@@ -37,6 +39,8 @@ export interface DraftPayload {
   viewingUrl: string;
   officialWebsiteUrl: string;
   declarations: DeclarationsInput;
+  /** Optional creative-process notes shared with moderators (never public). */
+  creativeProcessNotes: string;
 }
 
 export interface SaveDraftResult {
@@ -89,6 +93,7 @@ const draftPayloadSchema = z.object({
   viewingUrl: optionalHttpsUrlSchema(),
   officialWebsiteUrl: optionalHttpsUrlSchema(),
   declarations: declarationsSchema,
+  creativeProcessNotes: creativeProcessNotesSchema.default(""),
 });
 
 function zodFieldErrors(error: z.ZodError): Record<string, string[]> {
@@ -201,6 +206,10 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
     has_mature_content: data.declarations.hasMatureContent,
     has_graphic_violence: data.declarations.hasGraphicViolence,
     has_sensitive_subject: data.declarations.hasSensitiveSubject,
+    // Official No AI-Generated Visuals declaration. Policy version and timestamp
+    // are written by database triggers — never supplied by the client.
+    no_ai_visuals_confirmed: data.declarations.noAiVisualsConfirmed,
+    creative_process_notes: data.creativeProcessNotes || null,
   };
 
   let filmId = data.filmId;
@@ -392,6 +401,7 @@ export interface RevisionSubmitPayload {
   declarations: DeclarationsInput;
   productionCompany: string;
   releaseInfo: string;
+  creativeProcessNotes: string;
   guidelinesAccepted: boolean;
 }
 
@@ -407,6 +417,7 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
     credits: payload.credits,
     media: payload.media,
     declarations: payload.declarations,
+    creativeProcessNotes: payload.creativeProcessNotes ?? "",
     guidelinesAccepted: payload.guidelinesAccepted === true ? true : false,
   });
   if (!parsed.success) {
@@ -417,7 +428,7 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
   if (payload.releaseInfo.trim().length > 500) return { ok: false, message: "Release information must be 500 characters or fewer." };
 
   const uid = ctx.user.id;
-  const { basic, credits, media, declarations } = parsed.data;
+  const { basic, credits, media, declarations, creativeProcessNotes } = parsed.data;
   if (!isOwnedMediaPath(media.posterPath, uid)) return { ok: false, message: "The poster upload is not valid. Please upload it again." };
   for (const still of media.stills) {
     if (!isOwnedMediaPath(still.storagePath, uid)) return { ok: false, message: "One of the still uploads is not valid. Please upload it again." };
@@ -452,6 +463,7 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
     language: basic.language,
     production_company: payload.productionCompany.trim(),
     release_info: payload.releaseInfo.trim(),
+    creative_process_notes: creativeProcessNotes.trim().slice(0, FILM_LIMITS.creativeProcessNotesMax),
     trailer_url: media.trailerUrl,
     viewing_url: media.viewingUrl,
     official_website_url: media.officialWebsiteUrl,
@@ -468,6 +480,10 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
     has_mature_content: declarations.hasMatureContent,
     has_graphic_violence: declarations.hasGraphicViolence,
     has_sensitive_subject: declarations.hasSensitiveSubject,
+    // Required No AI-Generated Visuals declaration (enforced server-side by schema
+    // and by the film_revisions trigger + review_film_revision RPC). The trigger
+    // records the canonical policy version and confirmation timestamp.
+    no_ai_visuals_confirmed: declarations.noAiVisualsConfirmed,
   };
 
   const { data: existingRev } = await supabase

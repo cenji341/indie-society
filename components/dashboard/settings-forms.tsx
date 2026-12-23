@@ -1,19 +1,18 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Camera, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Textarea } from "@/components/ui/form-controls";
-import { SubmitButton } from "@/components/shared/submit-button";
 import {
   removeAvatarAction,
   updateAvatarAction,
   updateProfileAction,
   type SettingsFormState,
 } from "@/lib/actions/community";
-import { requestPasswordResetAction, type AuthFormState } from "@/lib/actions/auth";
+import { requestPasswordResetAction } from "@/lib/actions/auth";
 import { createClient } from "@/lib/supabase/client";
 import {
   IMAGE_EXTENSIONS,
@@ -24,7 +23,6 @@ import {
 import { formatDate, getInitials } from "@/lib/utils/format";
 
 const initialSettings: SettingsFormState = {};
-const initialAuth: AuthFormState = {};
 
 export function ProfileSettingsForm({
   initial,
@@ -38,17 +36,29 @@ export function ProfileSettingsForm({
     socialLinks: Record<string, string>;
   };
 }) {
-  const [state, formAction] = useActionState(updateProfileAction, initialSettings);
+  const [state, setState] = useState<SettingsFormState>({});
+  const [pending, startTransition] = useTransition();
   const router = useRouter();
 
   useEffect(() => {
     if (state.success) router.refresh();
   }, [state.success, router]);
 
+  // Client-handled submission keeps the form's entries intact when the server
+  // returns validation errors (React 19 resets <form action> fields afterwards).
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await updateProfileAction(state, formData);
+      setState(result);
+    });
+  };
+
   const socials = initial.socialLinks ?? {};
 
   return (
-    <form action={formAction} className="space-y-5" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? (
         <FormMessage
@@ -137,7 +147,10 @@ export function ProfileSettingsForm({
         </div>
       </fieldset>
 
-      <SubmitButton pendingLabel="Saving…">Save profile</SubmitButton>
+      <Button type="submit" disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+        {pending ? "Saving…" : "Save profile"}
+      </Button>
     </form>
   );
 }
@@ -293,21 +306,34 @@ export function AvatarUploadForm({
 }
 
 export function ChangePasswordForm({ email }: { email: string }) {
-  const [state, formAction] = useActionState(requestPasswordResetAction, initialAuth);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const sendReset = () => {
+    setError(null);
+    setSuccess(null);
+    startTransition(async () => {
+      const result = await requestPasswordResetAction({ email });
+      if (result.error) setError(result.error);
+      if (result.success) setSuccess(result.success);
+    });
+  };
+
   return (
-    <form action={formAction} className="space-y-4">
-      {state.error ? <FormMessage message={state.error} /> : null}
-      {state.success ? <FormMessage tone="success" message={state.success} /> : null}
-      <input type="hidden" name="email" value={email} />
+    <div className="space-y-4">
+      {error ? <FormMessage message={error} /> : null}
+      {success ? <FormMessage tone="success" message={success} /> : null}
       <p className="text-sm leading-relaxed text-secondary">
         For your security, password changes use a secure email link. We&apos;ll send a reset link to{" "}
         <span className="text-foreground">{email}</span> (handled by Supabase Auth). Open it to choose a new
         password.
       </p>
-      <SubmitButton variant="secondary" pendingLabel="Sending link…">
-        Send password reset email
-      </SubmitButton>
-    </form>
+      <Button type="button" variant="secondary" onClick={sendReset} disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+        {pending ? "Sending link…" : "Send password reset email"}
+      </Button>
+    </div>
   );
 }
 

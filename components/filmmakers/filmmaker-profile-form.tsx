@@ -1,20 +1,17 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FormMessage, Input, Textarea } from "@/components/ui/form-controls";
-import { SubmitButton } from "@/components/shared/submit-button";
 import {
   deactivateFilmmakerProfileAction,
   saveFilmmakerProfileAction,
   type SettingsFormState,
 } from "@/lib/actions/community";
-
-const initialState: SettingsFormState = {};
 
 export function FilmmakerProfileForm({
   mode,
@@ -32,15 +29,27 @@ export function FilmmakerProfileForm({
   displayName: string;
   websiteUrl: string;
 }) {
-  const [state, formAction] = useActionState(saveFilmmakerProfileAction, initialState);
+  const [state, setState] = useState<SettingsFormState>({});
+  const [pending, startTransition] = useTransition();
   const router = useRouter();
 
   useEffect(() => {
     if (state.success) router.refresh();
   }, [state.success, router]);
 
+  // Submitted through a client handler (not <form action>) so React 19 does not
+  // reset the filmmaker's entries when the server returns a validation error.
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await saveFilmmakerProfileAction(state, formData);
+      setState(result);
+    });
+  };
+
   return (
-    <form action={formAction} className="space-y-5" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
 
@@ -112,9 +121,16 @@ export function FilmmakerProfileForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel={mode === "activate" ? "Activating…" : "Saving…"}>
-          {mode === "activate" ? "Activate filmmaker profile" : "Save filmmaker profile"}
-        </SubmitButton>
+        <Button type="submit" disabled={pending}>
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          {pending
+            ? mode === "activate"
+              ? "Activating…"
+              : "Saving…"
+            : mode === "activate"
+              ? "Activate filmmaker profile"
+              : "Save filmmaker profile"}
+        </Button>
         {state.success ? (
           <Link
             href="/filmmakers"

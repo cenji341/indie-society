@@ -37,8 +37,8 @@ export default async function ResetPasswordPage() {
         <p className="eyebrow">Account recovery</p>
         <h1 className="font-display text-3xl leading-tight text-foreground">Choose a new password</h1>
         <p className="text-sm leading-relaxed text-secondary">
-          Signed in as <span className="text-foreground">{ctx.user.email}</span>. After updating, you
-          will be asked to sign in again with your new password.
+          Signed in as <span className="break-all text-foreground">{ctx.user.email}</span>. After updating,
+          you will be asked to sign in again with your new password.
         </p>
       </div>
       <ResetPasswordForm />

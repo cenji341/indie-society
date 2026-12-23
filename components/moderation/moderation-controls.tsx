@@ -1,13 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FormMessage, Input, NativeSelect, Textarea } from "@/components/ui/form-controls";
-import { SubmitButton } from "@/components/shared/submit-button";
 import {
   changeUserRoleAction,
   moderateFilmAction,
@@ -20,9 +19,34 @@ import {
 } from "@/lib/actions/moderation";
 import { ROLES, ROLE_LABELS, type Role } from "@/lib/permissions/roles";
 import { REPORT_STATUSES, REPORT_STATUS_LABELS, type ReportStatus } from "@/lib/validation/community";
+import {
+  AI_VISUALS_VIOLATION_CATEGORY,
+  MODERATION_VIOLATION_CATEGORIES,
+  MODERATION_VIOLATION_CATEGORY_LABELS,
+} from "@/lib/policy/ai-visuals";
 import { cn } from "@/lib/utils/cn";
 
-const initialState: ModerationFormState = {};
+/**
+ * Client-handled form submission for server actions. Using onSubmit instead of
+ * <form action={...}> keeps moderators' typed feedback and selections intact
+ * when the server returns validation errors (React 19 resets form fields after
+ * form actions).
+ */
+function useServerForm<State extends ModerationFormState>(
+  action: (previous: State, formData: FormData) => Promise<State>,
+) {
+  const [state, setState] = useState<State>({} as State);
+  const [pending, startTransition] = useTransition();
+  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await action(state, formData);
+      setState(result);
+    });
+  };
+  return { state, pending, onSubmit, setState };
+}
 
 /* -------------------------------------------------------------------------- */
 /* Moderation decision                                                        */
@@ -35,8 +59,9 @@ const DECISIONS: Array<{ value: "approved" | "changes_requested" | "rejected"; l
 ];
 
 export function ModerationDecisionForm({ filmId }: { filmId: string }) {
-  const [state, formAction] = useActionState(moderateFilmAction, initialState);
+  const { state, pending, onSubmit } = useServerForm(moderateFilmAction);
   const [decision, setDecision] = useState<"" | "approved" | "changes_requested" | "rejected">("");
+  const [violationCategory, setViolationCategory] = useState("");
   const router = useRouter();
 
   useEffect(() => {
@@ -44,10 +69,16 @@ export function ModerationDecisionForm({ filmId }: { filmId: string }) {
   }, [state.success, router]);
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form onSubmit={onSubmit} className="space-y-5">
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
       <input type="hidden" name="filmId" value={filmId} />
+
+      <p className="rounded-sm border border-border-subtle bg-surface/60 px-3.5 py-2.5 text-xs leading-relaxed text-secondary">
+        <span className="font-medium text-foreground">Human review only.</span> Never reject a film based solely
+        on an automated AI-detection score. Review the filmmaker&apos;s declaration and creative process notes,
+        and use feedback to ask for clarification or evidence of their process when needed.
+      </p>
 
       <fieldset className="space-y-2.5">
         <legend className="text-[13px] font-medium text-foreground">Decision</legend>
@@ -64,7 +95,10 @@ export function ModerationDecisionForm({ filmId }: { filmId: string }) {
               name="decision"
               value={item.value}
               checked={decision === item.value}
-              onChange={() => setDecision(item.value)}
+              onChange={() => {
+                setDecision(item.value);
+                if (item.value !== "rejected") setViolationCategory("");
+              }}
               className="mt-1 h-4 w-4 accent-[#c4423b]"
               required
             />
@@ -78,6 +112,37 @@ export function ModerationDecisionForm({ filmId }: { filmId: string }) {
           <p role="alert" className="text-xs text-accent-hover">{state.fieldErrors.decision[0]}</p>
         ) : null}
       </fieldset>
+
+      {decision === "rejected" ? (
+        <Field
+          label="Violation category"
+          htmlFor="violationCategory"
+          hint="Optional · recorded with the rejection"
+          error={state.fieldErrors?.violationCategory?.[0]}
+        >
+          <NativeSelect
+            id="violationCategory"
+            name="violationCategory"
+            value={violationCategory}
+            onChange={(event) => setViolationCategory(event.target.value)}
+          >
+            <option value="">No specific policy category</option>
+            {MODERATION_VIOLATION_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {MODERATION_VIOLATION_CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </NativeSelect>
+          {violationCategory === AI_VISUALS_VIOLATION_CATEGORY ? (
+            <p className="rounded-sm border border-accent/30 bg-accent/[0.05] px-3 py-2.5 text-xs leading-relaxed text-secondary">
+              Recording an <strong className="font-medium text-foreground">AI-generated visual content</strong>{" "}
+              violation marks this submission as ineligible for publication under the No AI-Generated Visuals
+              policy. Explain your human review in the feedback below — what you observed and, where relevant,
+              how the filmmaker&apos;s declaration or creative process notes were considered.
+            </p>
+          ) : null}
+        </Field>
+      ) : null}
 
       <Field
         label="Feedback for the filmmaker"
@@ -114,7 +179,10 @@ export function ModerationDecisionForm({ filmId }: { filmId: string }) {
         <Input id="reason" name="reason" maxLength={500} placeholder="Short reason for the audit trail" />
       </Field>
 
-      <SubmitButton pendingLabel="Saving decision…">Record decision</SubmitButton>
+      <Button type="submit" disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+        {pending ? "Saving decision…" : "Record decision"}
+      </Button>
     </form>
   );
 }
@@ -297,8 +365,9 @@ export function FeaturedControls({
 /* -------------------------------------------------------------------------- */
 
 export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
-  const [state, formAction] = useActionState(reviewRevisionAction, initialState);
+  const { state, pending, onSubmit } = useServerForm(reviewRevisionAction);
   const [decision, setDecision] = useState<"" | "approved" | "rejected">("");
+  const [violationCategory, setViolationCategory] = useState("");
   const router = useRouter();
 
   useEffect(() => {
@@ -306,14 +375,25 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
   }, [state.success, router]);
 
   return (
-    <form action={formAction} className="mt-4 space-y-4 border-t border-border-subtle pt-4">
+    <form onSubmit={onSubmit} className="mt-4 space-y-4 border-t border-border-subtle pt-4">
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
       <input type="hidden" name="revisionId" value={revisionId} />
       <fieldset className="flex flex-wrap gap-3">
         <legend className="mb-2 w-full text-[13px] font-medium text-foreground">Revision decision</legend>
         <label className={cn("flex cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-sm", decision === "approved" ? "border-success/60 bg-success/10 text-foreground" : "border-border text-secondary")}>
-          <input type="radio" name="decision" value="approved" checked={decision === "approved"} onChange={() => setDecision("approved")} className="accent-[#c4423b]" required />
+          <input
+            type="radio"
+            name="decision"
+            value="approved"
+            checked={decision === "approved"}
+            onChange={() => {
+              setDecision("approved");
+              setViolationCategory("");
+            }}
+            className="accent-[#c4423b]"
+            required
+          />
           Approve &amp; apply changes
         </label>
         <label className={cn("flex cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-sm", decision === "rejected" ? "border-accent/60 bg-accent/10 text-foreground" : "border-border text-secondary")}>
@@ -322,6 +402,34 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
         </label>
       </fieldset>
       {state.fieldErrors?.decision?.[0] ? <p role="alert" className="text-xs text-accent-hover">{state.fieldErrors.decision[0]}</p> : null}
+      <p className="text-xs leading-relaxed text-muted">
+        Approving requires a current No AI-Generated Visuals declaration from the filmmaker. Revisions without
+        one cannot be approved. Human review only — never reject on an automated AI-detection score alone.
+      </p>
+
+      {decision === "rejected" ? (
+        <Field label="Violation category" htmlFor={`rev-category-${revisionId}`} hint="Optional" error={state.fieldErrors?.violationCategory?.[0]}>
+          <NativeSelect
+            id={`rev-category-${revisionId}`}
+            name="violationCategory"
+            value={violationCategory}
+            onChange={(event) => setViolationCategory(event.target.value)}
+          >
+            <option value="">No specific policy category</option>
+            {MODERATION_VIOLATION_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {MODERATION_VIOLATION_CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </NativeSelect>
+          {violationCategory === AI_VISUALS_VIOLATION_CATEGORY ? (
+            <p className="text-xs leading-relaxed text-secondary">
+              This marks the proposed changes as ineligible under the No AI-Generated Visuals policy. Explain your
+              human review in the feedback below.
+            </p>
+          ) : null}
+        </Field>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Feedback for the filmmaker" htmlFor={`rev-feedback-${revisionId}`} hint={decision === "rejected" ? "Required" : "Optional"} error={state.fieldErrors?.feedback?.[0]}>
@@ -331,7 +439,10 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
           <Textarea id={`rev-notes-${revisionId}`} name="privateNotes" rows={3} maxLength={4000} placeholder="Internal review notes" />
         </Field>
       </div>
-      <SubmitButton size="sm" pendingLabel="Saving…">Record revision decision</SubmitButton>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+        {pending ? "Saving…" : "Record revision decision"}
+      </Button>
     </form>
   );
 }
@@ -349,9 +460,13 @@ export function ReportUpdateForm({
   currentStatus: ReportStatus;
   currentNotes: string | null;
 }) {
-  const [state, formAction] = useActionState(updateReportAction, initialState);
+  const { state, pending, onSubmit } = useServerForm(updateReportAction);
+  const router = useRouter();
+  useEffect(() => {
+    if (state.success) router.refresh();
+  }, [state.success, router]);
   return (
-    <form action={formAction} className="mt-4 space-y-3 border-t border-border-subtle pt-4">
+    <form onSubmit={onSubmit} className="mt-4 space-y-3 border-t border-border-subtle pt-4">
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
       <input type="hidden" name="reportId" value={reportId} />
@@ -372,7 +487,10 @@ export function ReportUpdateForm({
         </div>
       </div>
       {state.fieldErrors?.resolutionNotes?.[0] ? <p role="alert" className="text-xs text-accent-hover">{state.fieldErrors.resolutionNotes[0]}</p> : null}
-      <SubmitButton size="sm" variant="secondary" pendingLabel="Updating…">Update report</SubmitButton>
+      <Button type="submit" size="sm" variant="secondary" disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+        {pending ? "Updating…" : "Update report"}
+      </Button>
     </form>
   );
 }
@@ -392,9 +510,13 @@ export function RoleChangeForm({
   username: string;
   disabled?: boolean;
 }) {
-  const [state, formAction] = useActionState(changeUserRoleAction, initialState);
+  const { state, pending, onSubmit } = useServerForm(changeUserRoleAction);
+  const router = useRouter();
+  useEffect(() => {
+    if (state.success) router.refresh();
+  }, [state.success, router]);
   return (
-    <form action={formAction} className="space-y-2">
+    <form onSubmit={onSubmit} className="space-y-2">
       <input type="hidden" name="userId" value={userId} />
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={`role-${userId}`} className="sr-only">
@@ -405,9 +527,10 @@ export function RoleChangeForm({
             <option key={role} value={role}>{ROLE_LABELS[role]}</option>
           ))}
         </NativeSelect>
-        <SubmitButton size="sm" variant="secondary" disabled={disabled} pendingLabel="Saving…">
-          Update role
-        </SubmitButton>
+        <Button type="submit" size="sm" variant="secondary" disabled={disabled || pending}>
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          {pending ? "Saving…" : "Update role"}
+        </Button>
       </div>
       {state.error ? <p role="alert" className="text-xs text-accent-hover">{state.error}</p> : null}
       {state.success ? <p role="status" className="text-xs text-success">{state.success}</p> : null}
@@ -422,9 +545,13 @@ export function SpotlightForm({
   filmmakers: Array<{ user_id: string; username: string; professional_name: string }>;
   currentUserId: string;
 }) {
-  const [state, formAction] = useActionState(setSpotlightAction, initialState);
+  const { state, pending, onSubmit } = useServerForm(setSpotlightAction);
+  const router = useRouter();
+  useEffect(() => {
+    if (state.success) router.refresh();
+  }, [state.success, router]);
   return (
-    <form action={formAction} className="space-y-3">
+    <form onSubmit={onSubmit} className="space-y-3">
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
@@ -441,7 +568,10 @@ export function SpotlightForm({
             ))}
           </NativeSelect>
         </div>
-        <SubmitButton variant="secondary" pendingLabel="Saving…">Save spotlight</SubmitButton>
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          {pending ? "Saving…" : "Save spotlight"}
+        </Button>
       </div>
     </form>
   );

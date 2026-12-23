@@ -38,10 +38,9 @@ export async function toggleFavoriteAction(
 
   const supabase = await createClient();
   if (save) {
-    const { error } = await supabase
-      .from("user_favorites")
-      .upsert({ user_id: ctx.user.id, film_id: filmId }, { onConflict: "user_id,film_id", ignoreDuplicates: true });
-    if (error) {
+    const { error } = await supabase.from("user_favorites").insert({ user_id: ctx.user.id, film_id: filmId });
+    // A duplicate means the film is already saved — treat it as success.
+    if (error && error.code !== "23505") {
       return { ok: false, error: "We couldn't save that film right now. Please try again." };
     }
   } else {
@@ -305,16 +304,24 @@ export async function saveFilmmakerProfileAction(
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("filmmaker_profiles").upsert(
-    {
-      user_id: ctx.user.id,
-      professional_name: parsed.data.professionalName,
-      biography: parsed.data.biography,
-      public_location: emptyToNull(parsed.data.publicLocation),
-      website_url: emptyToNull(parsed.data.websiteUrl),
-    },
-    { onConflict: "user_id" },
-  );
+  const fields = {
+    professional_name: parsed.data.professionalName,
+    biography: parsed.data.biography,
+    public_location: emptyToNull(parsed.data.publicLocation),
+    website_url: emptyToNull(parsed.data.websiteUrl),
+  };
+
+  // Insert and update are separate so column-level UPDATE privileges stay narrow
+  // (a PostgREST upsert would require table-level UPDATE on filmmaker_profiles).
+  const { data: existing } = await supabase
+    .from("filmmaker_profiles")
+    .select("user_id")
+    .eq("user_id", ctx.user.id)
+    .maybeSingle();
+
+  const { error } = existing
+    ? await supabase.from("filmmaker_profiles").update(fields).eq("user_id", ctx.user.id)
+    : await supabase.from("filmmaker_profiles").insert({ user_id: ctx.user.id, ...fields });
 
   if (error) {
     return { error: "We couldn't save your filmmaker profile right now. Please try again." };

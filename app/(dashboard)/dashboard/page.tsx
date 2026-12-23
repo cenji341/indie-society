@@ -125,8 +125,8 @@ export default async function DashboardPage({
         </dl>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <section className="rounded-md border border-border-subtle bg-card p-5 sm:p-6" aria-labelledby="recent-films-heading">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <section className="min-w-0 rounded-md border border-border-subtle bg-card p-5 sm:p-6" aria-labelledby="recent-films-heading">
           <div className="flex items-center justify-between gap-4">
             <h2 id="recent-films-heading" className="font-display text-xl text-foreground">
               Your films
@@ -199,8 +199,8 @@ export default async function DashboardPage({
           )}
         </section>
 
-        <div className="space-y-6">
-          <section className="rounded-md border border-border-subtle bg-card p-5 sm:p-6" aria-labelledby="completion-heading">
+        <div className="min-w-0 space-y-6">
+          <section className="min-w-0 rounded-md border border-border-subtle bg-card p-5 sm:p-6" aria-labelledby="completion-heading">
             <div className="flex items-center justify-between gap-3">
               <h2 id="completion-heading" className="font-display text-xl text-foreground">
                 Profile completion
@@ -241,7 +241,7 @@ export default async function DashboardPage({
             </ul>
           </section>
 
-          <section className="rounded-md border border-border-subtle bg-card p-5 sm:p-6" aria-labelledby="latest-feedback-heading">
+          <section className="min-w-0 rounded-md border border-border-subtle bg-card p-5 sm:p-6" aria-labelledby="latest-feedback-heading">
             <div className="flex items-center justify-between gap-3">
               <h2 id="latest-feedback-heading" className="font-display text-xl text-foreground">
                 Latest moderator feedback
@@ -278,22 +278,22 @@ export default async function DashboardPage({
             )}
           </section>
 
-          <section className="grid grid-cols-2 gap-3" aria-label="Quick links">
+          <section className="grid min-w-0 grid-cols-2 gap-3" aria-label="Quick links">
             <Link
               href="/dashboard/watchlist"
-              className="group rounded-md border border-border-subtle bg-card p-4 transition-colors hover:border-border"
+              className="group min-w-0 rounded-md border border-border-subtle bg-card p-4 transition-colors hover:border-border"
             >
               <Star className="h-4 w-4 text-muted transition-colors group-hover:text-accent-hover" aria-hidden="true" />
-              <p className="mt-3 text-sm text-foreground">Watchlist</p>
-              <p className="mt-0.5 text-xs text-muted">{pluralize(overview.watchlistCount, "saved film")}</p>
+              <p className="mt-3 break-words text-sm text-foreground">Watchlist</p>
+              <p className="mt-0.5 break-words text-xs text-muted">{pluralize(overview.watchlistCount, "saved film")}</p>
             </Link>
             <Link
               href="/dashboard/notifications"
-              className="group rounded-md border border-border-subtle bg-card p-4 transition-colors hover:border-border"
+              className="group min-w-0 rounded-md border border-border-subtle bg-card p-4 transition-colors hover:border-border"
             >
               <Bell className="h-4 w-4 text-muted transition-colors group-hover:text-accent-hover" aria-hidden="true" />
-              <p className="mt-3 text-sm text-foreground">Notifications</p>
-              <p className="mt-0.5 text-xs text-muted">
+              <p className="mt-3 break-words text-sm text-foreground">Notifications</p>
+              <p className="mt-0.5 break-words text-xs text-muted">
                 {overview.unreadNotifications > 0 ? `${overview.unreadNotifications} unread` : "All caught up"}
               </p>
             </Link>
@@ -312,9 +312,12 @@ export default async function DashboardPage({
         </div>
       </div>
 
-      <p className="flex items-center gap-2 text-xs text-muted">
-        <Film className="h-3.5 w-3.5" aria-hidden="true" />
-        Signed in as {user.email}. Your email address is never shown on public profiles.
+      <p className="flex items-start gap-2 text-xs leading-relaxed text-muted">
+        <Film className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-words">
+          Signed in as <span className="break-all">{user.email}</span>. Your email address is never shown on
+          public profiles.
+        </span>
       </p>
     </div>
   );

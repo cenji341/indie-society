@@ -37,6 +37,12 @@ import {
   type DeclarationsInput,
 } from "@/lib/validation/film";
 import {
+  NO_AI_VISUALS_DECLARATION,
+  NO_AI_VISUALS_POLICY_VERSION,
+  NO_AI_VISUALS_SHORT_EXPLANATION,
+  NO_AI_VISUALS_STATEMENT,
+} from "@/lib/policy/ai-visuals";
+import {
   IMAGE_EXTENSIONS,
   IMAGE_MIME_TYPES,
   MAX_IMAGE_BYTES,
@@ -64,6 +70,7 @@ export interface WizardInitial {
   viewingUrl: string;
   officialWebsiteUrl: string;
   declarations: DeclarationsInput;
+  creativeProcessNotes: string;
 }
 
 interface WizardState {
@@ -87,6 +94,7 @@ interface WizardState {
     officialWebsiteUrl: string;
   };
   declarations: DeclarationsInput;
+  creativeProcessNotes: string;
   releaseInfo: string;
   guidelinesAccepted: boolean;
 }
@@ -127,6 +135,7 @@ function initialState(initial: WizardInitial): WizardState {
       officialWebsiteUrl: initial.officialWebsiteUrl,
     },
     declarations: { ...initial.declarations },
+    creativeProcessNotes: initial.creativeProcessNotes,
     releaseInfo: initial.releaseInfo,
     guidelinesAccepted: false,
   };
@@ -194,6 +203,14 @@ function validateStep(step: number, state: WizardState): string[] {
     if (!state.declarations.hasArtworkPermission) {
       errors.push("Confirm that you have permission to use the supplied artwork.");
     }
+    if (!state.declarations.noAiVisualsConfirmed) {
+      errors.push(NO_AI_VISUALS_DECLARATION);
+    }
+    if (state.creativeProcessNotes.trim().length > FILM_LIMITS.creativeProcessNotesMax) {
+      errors.push(
+        `Creative process notes must be ${FILM_LIMITS.creativeProcessNotesMax} characters or fewer.`,
+      );
+    }
   } else if (step === 5) {
     for (const s of [1, 2, 3, 4]) errors.push(...validateStep(s, state));
     if (state.releaseInfo.trim().length > FILM_LIMITS.releaseInfoMax) {
@@ -225,6 +242,7 @@ function toDraftPayload(state: WizardState, filmId?: string): DraftPayload {
     viewingUrl: state.media.viewingUrl.trim(),
     officialWebsiteUrl: state.media.officialWebsiteUrl.trim(),
     declarations: state.declarations,
+    creativeProcessNotes: state.creativeProcessNotes.trim(),
   };
 }
 
@@ -660,6 +678,7 @@ export function SubmissionWizard({
           declarations: payload.declarations,
           productionCompany: payload.productionCompany,
           releaseInfo: payload.releaseInfo,
+          creativeProcessNotes: payload.creativeProcessNotes,
           guidelinesAccepted: true,
         });
         if (!result.ok) {
@@ -717,6 +736,38 @@ export function SubmissionWizard({
             : "Build your submission in five steps. Save a draft at any time and pick it up later from My films. Nothing is public until a moderator approves and publishes it."}
         </p>
       </div>
+
+      {/* Official policy shown before the filmmaker begins submitting -------- */}
+      <section
+        aria-labelledby="no-ai-policy-notice-heading"
+        className="rounded-md border border-accent/30 bg-card p-5 sm:p-6"
+      >
+        <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="red-dot" aria-hidden="true" />
+          <span>Official policy</span>
+          <span className="whitespace-nowrap">v{NO_AI_VISUALS_POLICY_VERSION}</span>
+        </p>
+        <h2 id="no-ai-policy-notice-heading" className="mt-2 font-display text-2xl leading-tight text-foreground">
+          No AI-Generated Visuals
+        </h2>
+        <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">{NO_AI_VISUALS_STATEMENT}</p>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-secondary">
+          {NO_AI_VISUALS_SHORT_EXPLANATION} Human editing of AI-generated visuals does not make them eligible.
+          The restriction applies to generated visual content — not to software that merely includes
+          AI-assisted features.
+        </p>
+        <p className="mt-3 text-sm leading-relaxed text-secondary">
+          Before submitting you must actively confirm the No AI-Generated Visuals declaration (Step 4).{" "}
+          <Link
+            href="/submission-guidelines#no-ai-visuals"
+            target="_blank"
+            className="text-foreground underline underline-offset-2 hover:text-accent-hover"
+          >
+            Read the full policy and examples of prohibited and permitted techniques
+          </Link>
+          .
+        </p>
+      </section>
 
       {/* Stepper -------------------------------------------------------------- */}
       <nav aria-label="Submission steps" className="rounded-md border border-border-subtle bg-card p-2">
@@ -1153,14 +1204,14 @@ export function SubmissionWizard({
               <div>
                 <h3 id="links-heading" className="text-[13px] font-medium text-foreground">Links</h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
-                  All links must start with https://. Indie Society does not host full films — audiences watch on
-                  your chosen platform.
+                  All links must start with https://. YouTube and Vimeo links and direct MP4 / WebM / OGV video
+                  file URLs play right inside your Indie Society film page; other links open externally.
                 </p>
               </div>
               <Field
                 label="Viewing link"
                 htmlFor="viewingUrl"
-                hint="Optional · where audiences can watch the film"
+                hint="Optional · YouTube, Vimeo or direct MP4/WebM link"
               >
                 <Input
                   id="viewingUrl"
@@ -1245,7 +1296,63 @@ export function SubmissionWizard({
                   This includes artwork created by someone else on the production&apos;s behalf.
                 </span>
               </label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-sm border border-accent/35 bg-accent/[0.04] p-4">
+                <Checkbox
+                  checked={state.declarations.noAiVisualsConfirmed}
+                  onCheckedChange={(checked) =>
+                    update((prev) => ({
+                      ...prev,
+                      declarations: { ...prev.declarations, noAiVisualsConfirmed: checked === true },
+                    }))
+                  }
+                  aria-labelledby="decl-no-ai-label"
+                  aria-describedby="decl-no-ai-help"
+                />
+                <span id="decl-no-ai-label" className="text-sm leading-relaxed text-foreground">
+                  <span className="mb-1 flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-accent-hover">
+                      No AI-Generated Visuals · required
+                    </span>
+                    <Link
+                      href="/submission-guidelines#no-ai-visuals"
+                      target="_blank"
+                      className="text-xs text-secondary underline underline-offset-2 hover:text-foreground"
+                    >
+                      Read the policy
+                    </Link>
+                  </span>
+                  <span className="block font-medium">{NO_AI_VISUALS_DECLARATION}</span>
+                  <span id="decl-no-ai-help" className="mt-1 block text-xs leading-relaxed text-secondary">
+                    This includes footage, animation, characters, backgrounds, environments, visual effects,
+                    posters, thumbnails and other submitted visual materials. Traditional CGI, 3D animation,
+                    digital illustration, photography, practical effects, compositing and non-generative editing
+                    tools are permitted. Policy version {NO_AI_VISUALS_POLICY_VERSION}. Your confirmation date,
+                    time and policy version are stored with your submission. You must tick this box yourself — it
+                    is never preselected.
+                  </span>
+                </span>
+              </label>
             </fieldset>
+
+            <Field
+              label="Creative process notes"
+              htmlFor="creativeProcessNotes"
+              hint={`Optional · ${state.creativeProcessNotes.length}/${FILM_LIMITS.creativeProcessNotesMax} · shared with moderators only`}
+            >
+              <Textarea
+                id="creativeProcessNotes"
+                value={state.creativeProcessNotes}
+                onChange={(event) => update((prev) => ({ ...prev, creativeProcessNotes: event.target.value }))}
+                rows={4}
+                maxLength={FILM_LIMITS.creativeProcessNotesMax}
+                placeholder="Briefly describe how the visuals were made (e.g. practical effects, 3D animation, CGI, digital illustration, photography, compositing)."
+              />
+            </Field>
+            <p className="-mt-4 text-xs leading-relaxed text-muted">
+              Never shown publicly. These notes help a human moderator understand your creative process and are
+              where you can offer clarification or evidence if a question is ever raised about AI-generated
+              visuals.
+            </p>
 
             <fieldset className="space-y-3">
               <legend className="text-[13px] font-medium text-foreground">Availability &amp; content notes</legend>
@@ -1417,6 +1524,7 @@ export function SubmissionWizard({
                   [
                     ["Original work / authorised", state.declarations.isOriginalWork],
                     ["Artwork permission", state.declarations.hasArtworkPermission],
+                    ["No AI-generated visuals", state.declarations.noAiVisualsConfirmed],
                     ["Publicly available elsewhere", state.declarations.isPubliclyAvailable],
                     ["Mature content", state.declarations.hasMatureContent],
                     ["Graphic violence", state.declarations.hasGraphicViolence],
@@ -1429,6 +1537,13 @@ export function SubmissionWizard({
                   </li>
                 ))}
               </ul>
+              <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
+                No AI-Generated Visuals declaration · policy v{NO_AI_VISUALS_POLICY_VERSION}. Your confirmation
+                date and time are stored with the submission.
+                {state.creativeProcessNotes.trim()
+                  ? " Creative process notes will be shared with moderators only."
+                  : ""}
+              </p>
             </div>
 
             <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-surface/60 p-4">

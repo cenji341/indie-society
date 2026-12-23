@@ -1,5 +1,6 @@
 "use client";
 
+import { useTransition } from "react";
 import Link from "next/link";
 import { ChevronDown, LayoutDashboard, LogOut, Settings, Star, Film, Shield, Bell } from "lucide-react";
 import {
@@ -29,6 +30,14 @@ export function UserMenu({
   unreadCount: number;
   signOut: () => Promise<void>;
 }) {
+  const [pending, startTransition] = useTransition();
+
+  const handleSignOut = () => {
+    startTransition(async () => {
+      await signOut();
+    });
+  };
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -103,13 +112,16 @@ export function UserMenu({
           <Link href={`/members/${username}`}>View public profile</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <form action={signOut}>
-          <DropdownMenuItem asChild>
-            <button type="submit" className="w-full text-left text-secondary data-[highlighted]:text-foreground">
-              <LogOut aria-hidden="true" /> Sign out
-            </button>
-          </DropdownMenuItem>
-        </form>
+        <DropdownMenuItem
+          disabled={pending}
+          onSelect={(event) => {
+            event.preventDefault();
+            handleSignOut();
+          }}
+          className="text-secondary data-[highlighted]:text-foreground"
+        >
+          <LogOut aria-hidden="true" /> {pending ? "Signing out…" : "Sign out"}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

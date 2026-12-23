@@ -32,7 +32,7 @@ export function usernameFromName(name: string, fallbackSuffix = ""): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
-  if (base.length < 3) base = `member${fallbackSuffix ? `_${fallbackSuffix}` : ""}`;
+  if (base.length < 3) base = "member";
   base = base.slice(0, 24);
   if (fallbackSuffix) {
     const suffix = `_${fallbackSuffix}`.slice(0, 6);

@@ -78,6 +78,49 @@ export function parseVideoEmbed(rawUrl: string): VideoEmbed | null {
   return null;
 }
 
+/**
+ * How a filmmaker-supplied viewing URL can be played inside the film page:
+ *  - "iframe": allowlisted YouTube or Vimeo embed (privacy-enhanced player)
+ *  - "file":   a direct https:// MP4 / WebM / OGV file played with <video>
+ * Official websites and arbitrary pages are intentionally not embedded; those
+ * remain clearly labelled external "Watch film" links.
+ */
+export type ViewingVideoEmbed =
+  | {
+      kind: "iframe";
+      provider: "youtube" | "vimeo";
+      id: string;
+      embedUrl: string;
+      label: string;
+      sourceUrl: string;
+    }
+  | {
+      kind: "file";
+      url: string;
+      label: string;
+      sourceUrl: string;
+    };
+
+const DIRECT_VIDEO_EXTENSIONS = ["mp4", "webm", "ogv"] as const;
+
+export function parseViewingVideo(rawUrl: string): ViewingVideoEmbed | null {
+  if (!rawUrl) return null;
+  const parsed = parseVideoEmbed(rawUrl);
+  if (parsed) return { kind: "iframe", ...parsed, sourceUrl: rawUrl };
+  if (!isHttpsUrl(rawUrl)) return null;
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  const path = url.pathname.toLowerCase();
+  const extension = DIRECT_VIDEO_EXTENSIONS.find((ext) => path.endsWith(`.${ext}`));
+  if (!extension) return null;
+  const host = url.hostname.replace(/^www\./, "");
+  return { kind: "file", url: rawUrl, label: `${extension.toUpperCase()} file on ${host}`, sourceUrl: rawUrl };
+}
+
 /** Optional https URL: empty string is accepted and means "not provided". */
 export function optionalHttpsUrlSchema(message = "Enter a valid https:// URL") {
   return z

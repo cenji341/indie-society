@@ -291,8 +291,8 @@ export default async function HomePage() {
           />
           <div className="mt-10">
             {spotlight ? (
-              <div className="grid gap-8 rounded-md border border-border-subtle bg-card p-6 sm:p-8 lg:grid-cols-[1fr_1.1fr] lg:items-center">
-                <div>
+              <div className="grid min-w-0 gap-8 rounded-md border border-border-subtle bg-card p-6 sm:p-8 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+                <div className="min-w-0">
                   <div className="flex items-center gap-4">
                     {spotlightAvatar ? (
                       <Image
@@ -328,7 +328,7 @@ export default async function HomePage() {
                   </Button>
                 </div>
                 {spotlight.films.length > 0 ? (
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid min-w-0 grid-cols-3 gap-3 sm:gap-4">
                     {spotlight.films.map((film) => (
                       <FilmCard key={film.id} film={film} />
                     ))}
@@ -386,6 +386,13 @@ export default async function HomePage() {
                 Share your poster, stills, synopsis, credits and a link to where audiences can watch. Every
                 submission is reviewed by a moderator before it appears publicly. You keep full ownership of
                 your film; you grant Indie Society only the permission needed to present it.
+              </p>
+              <p className="mt-3 max-w-xl border-l-2 border-accent/60 pl-3 text-sm leading-relaxed text-secondary">
+                Indie Society is dedicated to human creativity. We do not accept films or artwork containing
+                AI-generated visuals.{" "}
+                <Link href="/submission-guidelines#no-ai-visuals" className="text-foreground underline underline-offset-2">
+                  Read the policy
+                </Link>
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg">

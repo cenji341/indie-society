@@ -105,7 +105,7 @@ export async function getDashboardOverview(
         .order("updated_at", { ascending: false }),
       supabase
         .from("my_film_feedback")
-        .select("id, film_id, revision_id, decision, filmmaker_feedback, created_at")
+        .select("id, film_id, revision_id, decision, filmmaker_feedback, violation_category, created_at")
         .order("created_at", { ascending: false })
         .limit(40),
       supabase
@@ -223,7 +223,7 @@ export async function getOwnerFilmDetail(filmId: string, userId: string): Promis
         .maybeSingle(),
       supabase
         .from("my_film_feedback")
-        .select("id, film_id, revision_id, decision, filmmaker_feedback, created_at")
+        .select("id, film_id, revision_id, decision, filmmaker_feedback, violation_category, created_at")
         .eq("film_id", filmId)
         .order("created_at", { ascending: false }),
       film.publication_status === "published" && film.slug

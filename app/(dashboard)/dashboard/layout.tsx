@@ -13,7 +13,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const avatarUrl = publicStorageUrl("avatars", profile.avatar_path);
 
   return (
-    <div className="container-page grid flex-1 gap-8 py-8 sm:py-10 lg:grid-cols-[236px_minmax(0,1fr)] lg:gap-12">
+    <div className="container-page grid flex-1 grid-cols-1 gap-8 py-8 sm:py-10 lg:grid-cols-[236px_minmax(0,1fr)] lg:gap-12">
       <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <DashboardNav
           displayName={profile.display_name}
@@ -22,7 +22,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           avatarUrl={avatarUrl}
         />
       </aside>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0 max-w-full">{children}</div>
     </div>
   );
 }

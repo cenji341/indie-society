@@ -22,7 +22,7 @@ export const signupSchema = z
     email: emailSchema,
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Confirm your password"),
-    acceptTerms: z.literal(true, {
+    acceptTerms: z.boolean().refine((value) => value === true, {
       error: "You must accept the Terms of Use and Privacy Policy to create an account.",
     }),
   })

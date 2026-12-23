@@ -34,6 +34,7 @@ export default async function SubmitPage() {
     viewingUrl: "",
     officialWebsiteUrl: "",
     declarations: { ...EMPTY_DECLARATIONS },
+    creativeProcessNotes: "",
   };
 
   return (

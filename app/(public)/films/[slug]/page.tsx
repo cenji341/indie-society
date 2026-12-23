@@ -10,13 +10,14 @@ import { FilmPoster } from "@/components/films/film-poster";
 import { ContentLabel } from "@/components/films/status-badge";
 import { FavoriteButton } from "@/components/films/favorite-button";
 import { TrailerPlayer } from "@/components/films/trailer-player";
+import { FilmPlayer } from "@/components/films/film-player";
 import { ReportDialog } from "@/components/films/report-dialog";
 import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
 import { getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatRuntime, getInitials, hostnameOf, toIsoDuration, truncate } from "@/lib/utils/format";
-import { parseVideoEmbed } from "@/lib/validation/urls";
+import { parseVideoEmbed, parseViewingVideo } from "@/lib/validation/urls";
 import { getSiteUrl } from "@/lib/supabase/env";
 import type { FilmCredit } from "@/types/domain";
 
@@ -85,6 +86,9 @@ export default async function FilmDetailPage({ params }: PageProps) {
   const backdropUrl = stills[0] ? publicStorageUrl("film-stills", stills[0].public_path) : null;
   const avatarUrl = publicStorageUrl("avatars", film.filmmaker_avatar_path);
   const embed = film.trailer_url ? parseVideoEmbed(film.trailer_url) : null;
+  // Viewing links are played on this page when they are an allowlisted
+  // YouTube/Vimeo embed or a direct MP4/WebM/OGV file URL.
+  const viewingEmbed = film.viewing_url ? parseViewingVideo(film.viewing_url) : null;
   const isFilmmaker = film.filmmaker_role === "filmmaker";
   const filmmakerHref = isFilmmaker ? `/filmmakers/${film.filmmaker_username}` : `/members/${film.filmmaker_username}`;
   const viewingHost = hostnameOf(film.viewing_url);
@@ -113,6 +117,24 @@ export default async function FilmDetailPage({ params }: PageProps) {
       ? { director: directors.map((name) => ({ "@type": "Person", name })) }
       : { director: { "@type": "Person", name: film.filmmaker_name } }),
     ...(film.country ? { countryOfOrigin: { "@type": "Country", name: film.country } } : {}),
+    ...(viewingEmbed
+      ? {
+          video:
+            viewingEmbed.kind === "iframe"
+              ? {
+                  "@type": "VideoObject",
+                  name: film.title,
+                  embedUrl: viewingEmbed.embedUrl,
+                  ...(backdropUrl ? { thumbnailUrl: backdropUrl } : {}),
+                }
+              : {
+                  "@type": "VideoObject",
+                  name: film.title,
+                  contentUrl: viewingEmbed.url,
+                  ...(backdropUrl ? { thumbnailUrl: backdropUrl } : {}),
+                },
+        }
+      : {}),
   };
 
   const creditSections: Array<{ label: string; names: string[] }> = [
@@ -228,7 +250,14 @@ export default async function FilmDetailPage({ params }: PageProps) {
               ) : null}
 
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-                {film.viewing_url ? (
+                {viewingEmbed ? (
+                  <Button asChild size="lg">
+                    <a href="#watch-film" aria-label={`Watch ${film.title} on this page`}>
+                      <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                      Watch film <span className="font-normal opacity-85">· on this page</span>
+                    </a>
+                  </Button>
+                ) : film.viewing_url ? (
                   <Button asChild size="lg">
                     <a
                       href={film.viewing_url}
@@ -270,13 +299,49 @@ export default async function FilmDetailPage({ params }: PageProps) {
               </div>
               {!film.viewing_url ? (
                 <p className="mt-4 text-xs text-muted">
-                  No external viewing link has been provided for this film.
+                  No viewing link has been provided for this film.
+                </p>
+              ) : null}
+              {film.viewing_url && !viewingEmbed ? (
+                <p className="mt-4 text-xs text-muted">
+                  This film streams on the filmmaker&apos;s chosen platform — the Watch film button opens it
+                  there.
                 </p>
               ) : null}
             </div>
           </div>
         </div>
       </header>
+
+      {/* In-page film player --------------------------------------------------- */}
+      {viewingEmbed ? (
+        <section
+          id="watch-film"
+          aria-labelledby="watch-film-heading"
+          className="scroll-mt-20 border-b border-border-subtle bg-surface/30 py-10 sm:py-12"
+        >
+          <div className="container-page">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="eyebrow flex items-center gap-2">
+                  <span className="red-dot" aria-hidden="true" /> Watch the film
+                </p>
+                <h2 id="watch-film-heading" className="mt-2 font-display text-3xl leading-tight text-foreground sm:text-4xl">
+                  Watch {film.title}
+                </h2>
+              </div>
+              <p className="max-w-md text-xs leading-relaxed text-muted sm:text-right">
+                {viewingEmbed.kind === "iframe"
+                  ? `Plays right here on Indie Society through ${viewingEmbed.label}'s privacy-enhanced embedded player — nothing loads until you press play.`
+                  : `Plays right here on Indie Society — streamed directly from the filmmaker's ${viewingEmbed.label}.`}
+              </p>
+            </div>
+            <div className="mt-6">
+              <FilmPlayer video={viewingEmbed} title={film.title} posterUrl={backdropUrl ?? posterUrl} />
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {/* Body ----------------------------------------------------------------- */}
       <div className="container-page grid gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16">
@@ -441,10 +506,31 @@ export default async function FilmDetailPage({ params }: PageProps) {
               <ul className="mt-4 space-y-2.5 text-sm">
                 {film.viewing_url ? (
                   <li>
-                    <a href={film.viewing_url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-between gap-2 rounded-sm px-2 py-2 text-foreground transition-colors hover:bg-elevated">
-                      <span className="flex items-center gap-2"><Play className="h-3.5 w-3.5 text-accent-hover" aria-hidden="true" /> Watch film</span>
-                      <span className="flex items-center gap-1.5 text-xs text-muted">{viewingHost || "External"} <ExternalLink className="h-3 w-3" aria-hidden="true" /></span>
-                    </a>
+                    {viewingEmbed ? (
+                      <a
+                        href="#watch-film"
+                        className="flex items-center justify-between gap-2 rounded-sm px-2 py-2 text-foreground transition-colors hover:bg-elevated"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Play className="h-3.5 w-3.5 text-accent-hover" aria-hidden="true" /> Watch film
+                        </span>
+                        <span className="flex items-center gap-1.5 text-xs text-muted">On this page</span>
+                      </a>
+                    ) : (
+                      <a
+                        href={film.viewing_url}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className="flex items-center justify-between gap-2 rounded-sm px-2 py-2 text-foreground transition-colors hover:bg-elevated"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Play className="h-3.5 w-3.5 text-accent-hover" aria-hidden="true" /> Watch film
+                        </span>
+                        <span className="flex items-center gap-1.5 text-xs text-muted">
+                          {viewingHost || "External"} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                      </a>
+                    )}
                   </li>
                 ) : null}
                 {film.trailer_url ? (
@@ -465,8 +551,9 @@ export default async function FilmDetailPage({ params }: PageProps) {
                 ) : null}
               </ul>
               <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
-                External links open on the filmmaker&apos;s chosen platform. Indie Society does not host or
-                stream full-length films.
+                Films play in-page through embedded YouTube/Vimeo players or directly from a filmmaker-supplied
+                MP4/WebM/OGV URL. Other links open on the filmmaker&apos;s chosen platform. Indie Society does
+                not upload, host or transcode film files.
               </p>
             </div>
           ) : null}

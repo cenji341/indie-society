@@ -36,6 +36,13 @@ export default function GuidelinesPage() {
       <ul>
         <li>Submit only work that is yours or that you are genuinely authorised to submit. Creating an account does not make you the owner of a film.</li>
         <li>Hold the rights to every poster, still, logo and piece of music or footage implied by your submission.</li>
+        <li>
+          Confirm that your film and all submitted visual materials contain no generative AI-created imagery,
+          footage, animation or other visual creative content. Traditional CGI, 3D animation, digital
+          illustration, photography, practical effects, compositing and non-generative editing tools remain
+          welcome. See the{" "}
+          <Link href="/submission-guidelines#no-ai-visuals">No AI-Generated Visuals policy</Link>.
+        </li>
         <li>Describe your film accurately: the synopsis, credits, runtime, year, genre and country should reflect the real work.</li>
         <li>Answer the content declarations honestly. If your film contains mature themes, graphic violence or sensitive subject matter, label it so audiences can make an informed choice.</li>
         <li>Viewing and trailer links must point to legitimate pages you are allowed to share. Do not link to pirated copies or bypass another platform&apos;s rules.</li>
@@ -47,6 +54,7 @@ export default function GuidelinesPage() {
         <li>Infringe copyright, trademark or other rights of others.</li>
         <li>Contain sexual content involving minors, or promote or glorify real-world violence or exploitation.</li>
         <li>Exist to harass, threaten or expose private information about another person.</li>
+        <li>Contain generative AI-created visuals — including AI-generated footage, animation, characters, backgrounds, environments, visual effects, posters or other submitted visual assets. Human editing of AI-generated visuals does not make them eligible.</li>
         <li>Are spam, scams or commercial listings disguised as films.</li>
       </ul>
       <p>
@@ -59,6 +67,7 @@ export default function GuidelinesPage() {
         <li>Every submission is reviewed by a moderator before it can be published. Creating a filmmaker profile does not require approval, but every film does.</li>
         <li>Moderators can approve a film, request changes with feedback, reject it with a reason, publish or unpublish it, and record private notes and an audit trail.</li>
         <li>Reports are visible only to the reporter and moderators. Submitting a report never removes content automatically; a moderator decides what happens next.</li>
+        <li>Signed-in members can report a published film for suspected AI-generated visuals. Every report is reviewed by a person; no automated AI-detection score ever rejects or removes a film on its own, and filmmakers can offer clarification or evidence of their creative process.</li>
         <li>We may unpublish content, remove a filmmaker profile or change account roles when these guidelines or the <Link href="/terms">Terms of Use</Link> are breached.</li>
       </ul>
 

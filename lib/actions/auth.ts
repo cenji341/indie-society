@@ -7,24 +7,29 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/supabase/env";
 import {
+  emailSchema,
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
   signupSchema,
+  type ForgotPasswordInput,
+  type LoginInput,
+  type ResetPasswordInput,
+  type SignupInput,
 } from "@/lib/validation/auth";
 import { safeRedirectPath, usernameFromName } from "@/lib/utils/format";
 
-export interface AuthFormState {
+export interface AuthResult {
   error?: string;
-  fieldErrors?: Record<string, string[]>;
   success?: string;
+  fieldErrors?: Record<string, string>;
 }
 
-function fieldErrors(error: z.ZodError): Record<string, string[]> {
-  const flat = z.flattenError(error) as { fieldErrors: Record<string, string[] | undefined> };
-  const out: Record<string, string[]> = {};
-  for (const [key, value] of Object.entries(flat.fieldErrors)) {
-    if (value && value.length > 0) out[key] = value;
+function firstFieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path.join(".") || "form";
+    if (!out[key]) out[key] = issue.message;
   }
   return out;
 }
@@ -42,15 +47,9 @@ function authErrorMessage(message: string | undefined, fallback: string): string
   return fallback;
 }
 
-export async function signUpAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
-  const parsed = signupSchema.safeParse({
-    displayName: formData.get("displayName"),
-    email: formData.get("email"),
-    password: formData.get("password"),
-    confirmPassword: formData.get("confirmPassword"),
-    acceptTerms: formData.get("acceptTerms") === "on" ? true : false,
-  });
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
+export async function signUpAction(input: SignupInput): Promise<AuthResult> {
+  const parsed = signupSchema.safeParse(input);
+  if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
 
   const { displayName, email, password } = parsed.data;
   const suffix = Math.floor(Math.random() * 0xffff)
@@ -89,14 +88,11 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
   redirect(`/verify-email?email=${encodeURIComponent(email)}`);
 }
 
-export async function loginAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
-  const parsed = loginSchema.safeParse({
-    email: formData.get("email"),
-    password: formData.get("password"),
-  });
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
+export async function loginAction(input: LoginInput & { next?: string }): Promise<AuthResult> {
+  const parsed = loginSchema.safeParse({ email: input.email, password: input.password });
+  if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
 
-  const next = safeRedirectPath(formData.get("next") as string | null);
+  const next = safeRedirectPath(input.next);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
@@ -115,12 +111,9 @@ export async function loginAction(_prev: AuthFormState, formData: FormData): Pro
   redirect(next);
 }
 
-export async function requestPasswordResetAction(
-  _prev: AuthFormState,
-  formData: FormData,
-): Promise<AuthFormState> {
-  const parsed = forgotPasswordSchema.safeParse({ email: formData.get("email") });
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
+export async function requestPasswordResetAction(input: ForgotPasswordInput): Promise<AuthResult> {
+  const parsed = forgotPasswordSchema.safeParse({ email: input.email });
+  if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
 
   const origin = await currentOrigin();
   const supabase = await createClient();
@@ -141,12 +134,9 @@ export async function requestPasswordResetAction(
   };
 }
 
-export async function updatePasswordAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
-  const parsed = resetPasswordSchema.safeParse({
-    password: formData.get("password"),
-    confirmPassword: formData.get("confirmPassword"),
-  });
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
+export async function updatePasswordAction(input: ResetPasswordInput): Promise<AuthResult> {
+  const parsed = resetPasswordSchema.safeParse(input);
+  if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
 
   const supabase = await createClient();
   const {
@@ -166,11 +156,9 @@ export async function updatePasswordAction(_prev: AuthFormState, formData: FormD
   redirect(`/login?message=${encodeURIComponent("Your password has been updated. Sign in with your new password.")}`);
 }
 
-export async function resendVerificationAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
-  const parsed = z.object({ email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address")) }).safeParse({
-    email: formData.get("email"),
-  });
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
+export async function resendVerificationAction(input: { email: string }): Promise<AuthResult> {
+  const parsed = z.object({ email: emailSchema }).safeParse({ email: input.email });
+  if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
 
   const origin = await currentOrigin();
   const supabase = await createClient();

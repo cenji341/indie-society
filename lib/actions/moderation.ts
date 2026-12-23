@@ -113,6 +113,7 @@ export async function moderateFilmAction(
     filmmakerFeedback: formData.get("filmmakerFeedback") ?? "",
     privateNotes: formData.get("privateNotes") ?? "",
     reason: formData.get("reason") ?? "",
+    violationCategory: formData.get("violationCategory") ?? "",
   });
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const data = parsed.data;
@@ -124,6 +125,7 @@ export async function moderateFilmAction(
     p_private_notes: data.privateNotes || null,
     p_filmmaker_feedback: data.filmmakerFeedback || null,
     p_reason: data.reason || null,
+    p_violation_category: data.violationCategory || null,
   });
   if (error) return { error: friendlyError(error, "We couldn't save that moderation decision. Please try again.") };
 
@@ -343,11 +345,19 @@ export async function reviewRevisionAction(
     decision: formData.get("decision"),
     feedback: formData.get("feedback") ?? "",
     privateNotes: formData.get("privateNotes") ?? "",
+    violationCategory: formData.get("violationCategory") ?? "",
   });
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
-  const { revisionId, decision, feedback, privateNotes } = parsed.data;
+  const { revisionId, decision, feedback, privateNotes, violationCategory } = parsed.data;
 
   const supabase = await createClient();
+  if (decision === "approved" && violationCategory) {
+    return { error: "A violation category can only be recorded when rejecting a revision." };
+  }
+  if (decision === "rejected" && !feedback.trim()) {
+    return { fieldErrors: { feedback: ["Explain the decision to the filmmaker (at least 5 characters)."] } };
+  }
+
   const { data: revisionRow } = await supabase
     .from("film_revisions")
     .select("id, film_id, proposed_data, status, submitted_by")
@@ -381,7 +391,10 @@ export async function reviewRevisionAction(
   if (decision === "approved") {
     const proposed = revisionProposedDataSchema.safeParse(revision.proposed_data);
     if (!proposed.success) {
-      return { error: "This proposal is not valid and cannot be approved. Ask the filmmaker to submit a new revision." };
+      return {
+        error:
+          "This proposal is incomplete or is missing the current No AI-Generated Visuals declaration, so it cannot be approved. Reject it or ask the filmmaker to resubmit.",
+      };
     }
     const data = proposed.data;
 
@@ -433,6 +446,7 @@ export async function reviewRevisionAction(
     p_private_notes: privateNotes || null,
     p_poster_public_path: posterPublic,
     p_media_public: mediaPublic,
+    p_violation_category: violationCategory || null,
   });
   if (error) {
     await removePublicObjects(supabase, copied);

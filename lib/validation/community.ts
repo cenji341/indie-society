@@ -3,7 +3,14 @@ import { z } from "zod";
 export const REPORT_TARGET_TYPES = ["film", "filmmaker"] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
 
-export const REPORT_REASONS = ["copyright", "misleading", "inappropriate", "harassment", "other"] as const;
+export const REPORT_REASONS = [
+  "copyright",
+  "misleading",
+  "inappropriate",
+  "harassment",
+  "ai_generated_visuals",
+  "other",
+] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
@@ -11,6 +18,7 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   misleading: "Misleading information",
   inappropriate: "Inappropriate content",
   harassment: "Harassment",
+  ai_generated_visuals: "Suspected AI-generated visuals",
   other: "Other",
 };
 
@@ -39,6 +47,14 @@ export const reportSchema = z
         code: "custom",
         path: ["details"],
         message: "Please describe the issue (at least 10 characters) when choosing Other.",
+      });
+    }
+    if (data.reason === "ai_generated_visuals" && data.details.length < 10) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["details"],
+        message:
+          "Briefly describe what makes you suspect AI-generated visuals (at least 10 characters). A moderator will review your report — no automated detection score is used.",
       });
     }
   });

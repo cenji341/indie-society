@@ -3,14 +3,24 @@ import type { WizardInitial } from "@/components/submissions/submission-wizard";
 import { creditsFromRows, revisionProposedDataSchema } from "@/lib/validation/film";
 import type { FilmCredit, FilmMediaRow, FilmRevisionRow, FilmRow } from "@/types/domain";
 
-/** Builds the wizard's initial state from an owned film (and optional pending revision). */
+/**
+ * Builds the wizard's initial state from an owned film (and optional pending revision).
+ *
+ * Policy note: for revision proposals (`forRevision: true`), the No AI-Generated
+ * Visuals declaration is ALWAYS reset to false so the filmmaker must actively
+ * confirm it again for the new visual materials — even though the approved film
+ * already carries a declaration. Declarations are never preselected.
+ */
 export function buildWizardInitial(
   film: FilmRow,
   credits: FilmCredit[],
   media: FilmMediaRow[],
   genreIds: string[],
   pendingRevision?: FilmRevisionRow | null,
+  options?: { forRevision?: boolean },
 ): WizardInitial {
+  const forRevision = options?.forRevision === true;
+
   const base: WizardInitial = {
     title: film.title,
     tagline: film.tagline ?? "",
@@ -24,6 +34,7 @@ export function buildWizardInitial(
     credits: { ...creditsFromRows(credits), productionCompany: film.production_company ?? "" },
     productionCompany: film.production_company ?? "",
     releaseInfo: film.release_info ?? "",
+    creativeProcessNotes: film.creative_process_notes ?? "",
     posterPath: film.poster_path ?? "",
     stills: media.map((item) => ({
       id: item.id,
@@ -40,6 +51,8 @@ export function buildWizardInitial(
       hasMatureContent: film.has_mature_content,
       hasGraphicViolence: film.has_graphic_violence,
       hasSensitiveSubject: film.has_sensitive_subject,
+      // Active confirmation is required; never pre-check for a revision.
+      noAiVisualsConfirmed: forRevision ? false : film.no_ai_visuals_confirmed,
     },
   };
 
@@ -65,6 +78,7 @@ export function buildWizardInitial(
     },
     productionCompany: data.production_company,
     releaseInfo: data.release_info,
+    creativeProcessNotes: data.creative_process_notes,
     posterPath: data.poster_path,
     stills: data.media.map((item, index) => ({
       id: `revision-${index}`,
@@ -81,6 +95,8 @@ export function buildWizardInitial(
       hasMatureContent: data.has_mature_content,
       hasGraphicViolence: data.has_graphic_violence,
       hasSensitiveSubject: data.has_sensitive_subject,
+      // Still false even if the previous proposal included confirmation.
+      noAiVisualsConfirmed: false,
     },
   };
 }

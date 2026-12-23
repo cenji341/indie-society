@@ -34,7 +34,7 @@ export function FilmCard({
           ) : null}
         </div>
         <div className="mt-3 space-y-1">
-          <h3 className="line-clamp-2 font-display text-[19px] leading-[1.15] text-foreground transition-colors group-hover:text-accent-hover">
+          <h3 className="line-clamp-2 break-words font-display text-[19px] leading-[1.15] text-foreground transition-colors group-hover:text-accent-hover">
             {film.title}
           </h3>
           <p className="truncate text-xs text-secondary">

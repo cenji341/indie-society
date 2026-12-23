@@ -32,7 +32,7 @@ export default async function EditSubmissionPage({
   const { film, credits, media, genreIds, genres, pendingRevision, previewUrls } = detail;
 
   if (wantsRevision && film.moderation_status === "approved") {
-    const initial = buildWizardInitial(film, credits, media, genreIds, pendingRevision);
+    const initial = buildWizardInitial(film, credits, media, genreIds, pendingRevision, { forRevision: true });
     return (
       <SubmissionWizard
         mode="revision"

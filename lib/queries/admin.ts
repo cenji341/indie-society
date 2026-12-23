@@ -196,7 +196,7 @@ export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSub
       supabase.from("film_genres").select("genre_id").eq("film_id", filmId),
       supabase
         .from("moderation_reviews")
-        .select("id, film_id, revision_id, moderator_id, decision, private_notes, filmmaker_feedback, created_at")
+        .select("id, film_id, revision_id, moderator_id, decision, private_notes, filmmaker_feedback, violation_category, created_at")
         .eq("film_id", filmId)
         .order("created_at", { ascending: false })
         .limit(50),

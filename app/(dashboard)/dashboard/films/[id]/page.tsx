@@ -27,6 +27,7 @@ import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDateTime, formatRuntime, hostnameOf } from "@/lib/utils/format";
 import { CREDIT_TYPE_LABELS, type CreditType } from "@/lib/validation/film";
 import { firstParam } from "@/lib/validation/queries";
+import { violationCategoryLabel } from "@/lib/policy/ai-visuals";
 
 export const metadata: Metadata = { title: "Submission details" };
 
@@ -100,6 +101,7 @@ export default async function OwnerFilmDetailPage({
     ["Contains mature content", film.has_mature_content],
     ["Contains graphic violence", film.has_graphic_violence],
     ["Contains sensitive subject matter", film.has_sensitive_subject],
+    ["No AI-generated visuals confirmed", film.no_ai_visuals_confirmed],
   ];
 
   return (
@@ -272,7 +274,7 @@ export default async function OwnerFilmDetailPage({
                 {feedback.map((item) => (
                   <li key={item.id} className="rounded-sm border border-border-subtle bg-surface/60 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-foreground">
+                      <span className="flex flex-wrap items-center gap-2 text-xs font-medium text-foreground">
                         {item.decision === "approved"
                           ? item.revision_id
                             ? "Revision approved"
@@ -282,6 +284,11 @@ export default async function OwnerFilmDetailPage({
                             : item.revision_id
                               ? "Revision declined"
                               : "Not accepted"}
+                        {item.violation_category ? (
+                          <span className="rounded-xs border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent-hover">
+                            {violationCategoryLabel(item.violation_category)}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="text-xs text-muted">{formatDateTime(item.created_at)}</span>
                     </div>
@@ -388,6 +395,29 @@ export default async function OwnerFilmDetailPage({
               ) : null}
               {film.release_info ? (
                 <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Release information</dt><dd className="mt-1 text-foreground">{film.release_info}</dd></div>
+              ) : null}
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">No AI-Generated Visuals declaration</dt>
+                <dd className="mt-1 text-foreground">
+                  {film.no_ai_visuals_confirmed ? (
+                    <>
+                      Confirmed on {formatDateTime(film.no_ai_confirmed_at)}
+                      <span className="block text-xs text-muted">
+                        Policy version {film.no_ai_policy_version ?? "—"}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-secondary">
+                      Not yet confirmed — you must tick this declaration before submitting.
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {film.creative_process_notes ? (
+                <div>
+                  <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Creative process notes (moderators only)</dt>
+                  <dd className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-secondary">{film.creative_process_notes}</dd>
+                </div>
               ) : null}
             </dl>
           </Card>

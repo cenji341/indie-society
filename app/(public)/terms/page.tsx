@@ -51,6 +51,15 @@ export default function TermsPage() {
       <h2>4. Your responsibilities</h2>
       <ul>
         <li>You confirm that each film is your original work or that you are authorised to submit it, and that you have permission to use all supplied artwork and links.</li>
+        <li>
+          You confirm that neither your film nor any submitted visual materials contain generative AI-created
+          imagery, footage, animation, characters, backgrounds, environments, visual effects, posters,
+          thumbnails or other visual creative content. Human editing of AI-generated visuals does not make them
+          eligible. Traditional CGI, 3D animation, digital illustration, photography, practical effects,
+          compositing and non-generative editing tools are permitted, as is software that merely includes
+          AI-assisted features where no generated visual content is used. Full detail is in the{" "}
+          <Link href="/submission-guidelines#no-ai-visuals">No AI-Generated Visuals policy</Link>.
+        </li>
         <li>You are responsible for the accuracy of your synopsis, credits, declarations and content labels.</li>
         <li>You will not upload malicious files, attempt to access another person&apos;s account or private uploads, bypass security controls, or disrupt the platform.</li>
         <li>You will follow the <Link href="/guidelines">Community Guidelines</Link>.</li>
@@ -61,7 +70,21 @@ export default function TermsPage() {
         <li>Submitting a film places it in the moderation queue. It is not public until it is both approved and published by a moderator. We do not guarantee that any film will be approved or published, and we do not promise a review turnaround time.</li>
         <li>Moderators may approve, request changes, reject, publish, feature or unpublish any submission, and record feedback, private notes and audit records.</li>
         <li>Approved films cannot be edited directly. Changes are proposed as revisions and take effect only when a moderator approves them. Unpublishing keeps the film record in your dashboard.</li>
-        <li>Indie Society does not host full-length films. Viewing links and trailers point to external services; we do not control and are not responsible for third-party content or availability.</li>
+        <li>
+          Indie Society does not upload, host or transcode full-length films. Viewing links and trailers are
+          played through embedded third-party players (for example YouTube or Vimeo) or directly from a
+          filmmaker-supplied MP4/WebM/OGV file URL on the filmmaker&apos;s chosen host; other links open on the
+          filmmaker&apos;s chosen platform. We do not control and are not responsible for third-party content,
+          players or availability.
+        </li>
+        <li>
+          <strong>No AI-Generated Visuals.</strong> Films or submitted artwork containing generative AI-created
+          visuals are not eligible for publication. Where a human moderator determines that this policy has
+          been breached, the submission may be rejected, or an approved or published film may be unpublished
+          and removed from the public catalogue. Moderation is always a human decision — automated
+          AI-detection scores alone are never grounds for rejection — and filmmakers may respond to feedback
+          with clarification or evidence of their creative process.
+        </li>
       </ul>
 
       <h2>6. Reports and enforcement</h2>

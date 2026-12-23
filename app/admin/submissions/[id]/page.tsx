@@ -15,6 +15,11 @@ import { getAdminSubmissionDetail } from "@/lib/queries/admin";
 import { canAdminister } from "@/lib/permissions/roles";
 import { formatDateTime, formatRuntime, hostnameOf } from "@/lib/utils/format";
 import { CREDIT_TYPE_LABELS, revisionProposedDataSchema, type CreditType } from "@/lib/validation/film";
+import {
+  NO_AI_VISUALS_POLICY_VERSION,
+  NO_AI_VISUALS_STATEMENT,
+  violationCategoryLabel,
+} from "@/lib/policy/ai-visuals";
 
 export const metadata: Metadata = { title: "Review submission" };
 
@@ -52,11 +57,17 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
   const declarations: Array<[string, boolean]> = [
     ["Original work or authorised", film.is_original_work],
     ["Artwork permission", film.has_artwork_permission],
+    ["No AI-generated visuals confirmed", film.no_ai_visuals_confirmed],
     ["Publicly available elsewhere", film.is_publicly_available],
     ["Mature content", film.has_mature_content],
     ["Graphic violence", film.has_graphic_violence],
     ["Sensitive subject matter", film.has_sensitive_subject],
   ];
+
+  const revisionDeclarationCurrent =
+    pendingRevision?.no_ai_visuals_confirmed === true &&
+    pendingRevision?.no_ai_policy_version === NO_AI_VISUALS_POLICY_VERSION &&
+    Boolean(pendingRevision?.no_ai_confirmed_at);
 
   const filmmakerHref =
     film.owner_username ? `/members/${film.owner_username}` : undefined;
@@ -229,6 +240,50 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 ))}
               </ul>
               <p className="mt-4 text-xs text-muted">Guidelines accepted: {film.guidelines_accepted_at ? formatDateTime(film.guidelines_accepted_at) : "No"}</p>
+
+              <div className="mt-4 rounded-sm border border-accent/25 bg-surface/60 p-3.5">
+                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-accent-hover">
+                  No AI-Generated Visuals declaration
+                </p>
+                <p className="mt-2 text-xs leading-relaxed text-secondary">{NO_AI_VISUALS_STATEMENT}</p>
+                <dl className="mt-3 space-y-1.5 text-xs">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">Confirmed by filmmaker</dt>
+                    <dd className={film.no_ai_visuals_confirmed ? "text-foreground" : "text-accent-hover"}>
+                      {film.no_ai_visuals_confirmed ? "Yes" : "No"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">Policy version</dt>
+                    <dd className="text-foreground">{film.no_ai_policy_version ?? "—"}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">Confirmed at</dt>
+                    <dd className="text-foreground">
+                      {film.no_ai_confirmed_at ? formatDateTime(film.no_ai_confirmed_at) : "—"}
+                    </dd>
+                  </div>
+                </dl>
+                {film.creative_process_notes ? (
+                  <div className="mt-3 border-t border-border-subtle pt-3">
+                    <p className="text-[11px] uppercase tracking-[0.14em] text-muted">
+                      Filmmaker&apos;s creative process notes (moderators only)
+                    </p>
+                    <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-secondary">
+                      {film.creative_process_notes}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-3 border-t border-border-subtle pt-3 text-xs text-muted">
+                    No creative process notes were provided by the filmmaker.
+                  </p>
+                )}
+                <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
+                  Policy v{NO_AI_VISUALS_POLICY_VERSION}. Human review only: never reject based solely on an
+                  automated AI-detection score. Filmmakers may provide clarification or evidence of their creative
+                  process in response to feedback.
+                </p>
+              </div>
             </Card>
           </div>
 
@@ -243,6 +298,14 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 Submitted {formatDateTime(pendingRevision.created_at)}. The public film page stays unchanged
                 until this proposal is approved.
               </p>
+
+              {!revisionDeclarationCurrent ? (
+                <Alert tone="warning" className="mt-4">
+                  This proposal does not carry a current No AI-Generated Visuals declaration for policy v
+                  {NO_AI_VISUALS_POLICY_VERSION}. It cannot be approved — reject it or ask the filmmaker to
+                  resubmit with the declaration confirmed.
+                </Alert>
+              ) : null}
 
               {proposed ? (
                 <div className="mt-4 space-y-4">
@@ -289,6 +352,20 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                           ].filter(Boolean).join(" · ") || "None"}
                         </dd>
                       </div>
+                      <div className="text-[13px]">
+                        <dt className="text-muted">No AI-Generated Visuals declaration (in this proposal)</dt>
+                        <dd className="mt-0.5 text-secondary">
+                          {revisionDeclarationCurrent
+                            ? `Confirmed ${formatDateTime(pendingRevision.no_ai_confirmed_at)} · policy v${pendingRevision.no_ai_policy_version}`
+                            : "Missing or outdated — approval is blocked until the filmmaker resubmits with a current confirmation."}
+                        </dd>
+                      </div>
+                      {proposed.creative_process_notes ? (
+                        <div className="text-[13px]">
+                          <dt className="text-muted">Creative process notes (moderators only)</dt>
+                          <dd className="mt-0.5 whitespace-pre-line text-secondary">{proposed.creative_process_notes}</dd>
+                        </div>
+                      ) : null}
                     </dl>
                   </div>
 
@@ -308,7 +385,10 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                   ) : null}
                 </div>
               ) : (
-                <Alert tone="error" className="mt-4">This proposal could not be parsed and cannot be approved. Reject it and ask the filmmaker to resubmit.</Alert>
+                <Alert tone="error" className="mt-4">
+                  This proposal is invalid or is missing a current No AI-Generated Visuals declaration, so it
+                  cannot be approved. Reject it and ask the filmmaker to resubmit with the declaration confirmed.
+                </Alert>
               )}
 
               <RevisionReviewForm revisionId={pendingRevision.id} />
@@ -357,9 +437,16 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 {reviews.map((review) => (
                   <li key={review.id} className="rounded-sm border border-border-subtle bg-surface/60 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-foreground">
-                        {review.revision_id ? "Revision " : ""}
-                        {review.decision.replace("_", " ")}
+                      <span className="flex flex-wrap items-center gap-2 font-medium text-foreground">
+                        <span>
+                          {review.revision_id ? "Revision " : ""}
+                          {review.decision.replace("_", " ")}
+                        </span>
+                        {review.violation_category ? (
+                          <span className="rounded-xs border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent-hover">
+                            {violationCategoryLabel(review.violation_category)}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="text-muted">{formatDateTime(review.created_at)} · {review.moderator_name}</span>
                     </div>

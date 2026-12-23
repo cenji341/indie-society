@@ -40,6 +40,8 @@ export default function PrivacyPage() {
       <h3>Submissions and uploaded images</h3>
       <ul>
         <li>Film information (title, tagline, synopsis, year, runtime, genres, country, language), credits, external links and your answers to rights and content declarations.</li>
+        <li>Your mandatory No AI-Generated Visuals declaration, the policy version you confirmed, the confirmation timestamp, and any optional creative process notes you provide. Declaration records are used for moderation and are not shown on the public film page; creative process notes are visible to moderators and never displayed publicly.</li>
+        <li>Moderation decisions and, where a submission is rejected, any recorded policy violation category (which may be shown to you together with the moderator&apos;s feedback).</li>
         <li>Poster and still images you upload. Raw uploads are stored in a private storage bucket accessible only to you and moderators. When a film is approved and published, approved copies are placed in public storage buckets so visitors can view them; they are removed from the public buckets if the film is unpublished.</li>
         <li>Drafts, moderation status, feedback shown to you, revision proposals, moderation reviews (including private moderator notes, which you cannot see), and an audit log of moderation actions.</li>
       </ul>
@@ -74,7 +76,12 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Supabase</strong> provides authentication, the PostgreSQL database, file storage and APIs. Data is hosted in the Supabase project region (currently US West / Oregon).</li>
         <li><strong>Vercel</strong> is the intended application hosting provider when deployed; server logs and request metadata are processed there.</li>
-        <li><strong>YouTube and Vimeo</strong> receive requests when you play an embedded trailer or follow a viewing link. Their own privacy policies apply to those services.</li>
+        <li>
+          <strong>YouTube and Vimeo</strong> receive requests when you play an embedded film or trailer on
+          Indie Society (embedded players load only after you choose to play). If a filmmaker supplies a direct
+          MP4/WebM/OGV file link, your browser requests the video from that file&apos;s host, and an explicit
+          link lets you open the provider&apos;s own page. Those providers&apos; own privacy policies apply.
+        </li>
         <li>No transactional email provider is currently configured for submission notifications; those notifications are stored in-app only. If an email provider is added, this policy will be updated.</li>
       </ul>
       <p>

@@ -1,8 +1,17 @@
 import { z } from "zod";
 import { ROLES } from "@/lib/permissions/roles";
+import {
+  AI_VISUALS_VIOLATION_CATEGORY,
+  MODERATION_VIOLATION_CATEGORIES,
+} from "@/lib/policy/ai-visuals";
 
 export const MODERATION_DECISIONS = ["approved", "rejected", "changes_requested"] as const;
 export type ModerationDecision = (typeof MODERATION_DECISIONS)[number];
+
+const violationCategoryField = z
+  .union([z.enum(MODERATION_VIOLATION_CATEGORIES), z.literal("")])
+  .optional()
+  .default("");
 
 export const moderationDecisionSchema = z
   .object({
@@ -11,6 +20,7 @@ export const moderationDecisionSchema = z
     filmmakerFeedback: z.string().trim().max(4000, "Feedback must be 4000 characters or fewer"),
     privateNotes: z.string().trim().max(4000, "Private notes must be 4000 characters or fewer"),
     reason: z.string().trim().max(500, "Reason must be 500 characters or fewer"),
+    violationCategory: violationCategoryField,
   })
   .superRefine((data, ctx) => {
     if (data.decision !== "approved" && data.filmmakerFeedback.length < 5) {
@@ -18,6 +28,20 @@ export const moderationDecisionSchema = z
         code: "custom",
         path: ["filmmakerFeedback"],
         message: "Explain the decision to the filmmaker (at least 5 characters).",
+      });
+    }
+    if (data.violationCategory && data.decision !== "rejected") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["violationCategory"],
+        message: "A violation category can only be recorded when rejecting a submission.",
+      });
+    }
+    if (data.violationCategory === AI_VISUALS_VIOLATION_CATEGORY && data.decision !== "rejected") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["violationCategory"],
+        message: "AI-generated visual content violations require rejecting the submission.",
       });
     }
   });
@@ -49,6 +73,7 @@ export const revisionDecisionSchema = z
     decision: z.enum(["approved", "rejected"]),
     feedback: z.string().trim().max(4000),
     privateNotes: z.string().trim().max(4000),
+    violationCategory: violationCategoryField,
   })
   .superRefine((data, ctx) => {
     if (data.decision === "rejected" && data.feedback.length < 5) {
@@ -56,6 +81,13 @@ export const revisionDecisionSchema = z
         code: "custom",
         path: ["feedback"],
         message: "Explain the decision to the filmmaker (at least 5 characters).",
+      });
+    }
+    if (data.violationCategory && data.decision !== "rejected") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["violationCategory"],
+        message: "A violation category can only be recorded when rejecting a revision.",
       });
     }
   });

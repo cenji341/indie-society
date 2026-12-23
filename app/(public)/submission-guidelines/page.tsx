@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/shared/legal-page";
+import {
+  NO_AI_VISUALS_DECLARATION,
+  NO_AI_VISUALS_PERMITTED_EXAMPLES,
+  NO_AI_VISUALS_POLICY_VERSION,
+  NO_AI_VISUALS_PROHIBITED_EXAMPLES,
+  NO_AI_VISUALS_REVIEW_NOTE,
+  NO_AI_VISUALS_STATEMENT,
+} from "@/lib/policy/ai-visuals";
 
 export const metadata: Metadata = {
   title: "Submission guidelines",
@@ -17,6 +25,93 @@ export default function SubmissionGuidelinesPage() {
       description="Everything you need to prepare a strong submission — and exactly what happens after you press submit."
       draftNotice={false}
     >
+      <section
+        id="no-ai-visuals"
+        aria-labelledby="no-ai-visuals-heading"
+        className="not-prose mb-10 scroll-mt-24 rounded-md border border-accent/35 bg-card p-5 sm:p-7"
+      >
+        <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="red-dot" aria-hidden="true" />
+          <span>Official policy</span>
+          <span className="whitespace-nowrap">v{NO_AI_VISUALS_POLICY_VERSION}</span>
+        </p>
+        <h2
+          id="no-ai-visuals-heading"
+          className="mt-3 font-display text-2xl leading-tight text-foreground sm:text-3xl"
+        >
+          No AI-Generated Visuals
+        </h2>
+        <p className="mt-4 text-[15px] font-medium leading-relaxed text-foreground">
+          {NO_AI_VISUALS_STATEMENT}
+        </p>
+        <p className="mt-4 text-sm leading-relaxed text-secondary">
+          Indie Society supports human-created filmmaking and visual artistry.{" "}
+          <strong className="font-medium text-foreground">
+            Films containing generative AI-created visuals are not eligible for publication.
+          </strong>{" "}
+          This applies to every submitted visual creative asset — not just the film itself. Human editing of
+          AI-generated visuals does not make those visuals eligible. The restriction targets{" "}
+          <em>generated visual content</em>: using software that merely includes AI-assisted features is not
+          prohibited.
+        </p>
+
+        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+          <div>
+            <h3 className="text-sm font-medium text-foreground">Not permitted</h3>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-secondary">
+              {NO_AI_VISUALS_PROHIBITED_EXAMPLES.map((example) => (
+                <li key={example}>{example}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-foreground">Permitted</h3>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-secondary">
+              {NO_AI_VISUALS_PERMITTED_EXAMPLES.map((example) => (
+                <li key={example}>{example}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-7 rounded-sm border border-border-subtle bg-surface/60 p-4">
+          <h3 className="text-sm font-medium text-foreground">Mandatory declaration</h3>
+          <p className="mt-2 text-sm italic leading-relaxed text-secondary">
+            “{NO_AI_VISUALS_DECLARATION}”
+          </p>
+          <p className="mt-3 text-xs leading-relaxed text-muted">
+            Every filmmaker must actively tick this declaration before submitting — it is never preselected.
+            Submissions are blocked on the server without it. The declaration, policy version
+            (v{NO_AI_VISUALS_POLICY_VERSION}) and confirmation timestamp are stored with your submission.
+            The same confirmation is required when proposing changes to an approved film.
+          </p>
+        </div>
+
+        <div className="mt-4 rounded-sm border border-border-subtle bg-surface/60 p-4">
+          <h3 className="text-sm font-medium text-foreground">Human review &amp; clarification</h3>
+          <p className="mt-2 text-sm leading-relaxed text-secondary">{NO_AI_VISUALS_REVIEW_NOTE}</p>
+          <p className="mt-2 text-sm leading-relaxed text-secondary">
+            In the submission form you can add optional <strong className="font-medium text-foreground">creative
+            process notes</strong> describing how your visuals were made. Moderators can see these notes and
+            can request clarification or evidence of your process through feedback. Anyone signed in can also
+            report a published film for suspected AI-generated visuals; a moderator reviews each report by hand.
+          </p>
+        </div>
+
+        <p className="mt-4 text-sm leading-relaxed text-secondary">
+          A film found to contain generative AI-created visuals will be rejected or unpublished and is not
+          eligible for publication on Indie Society. See also{" "}
+          <Link href="/guidelines" className="text-foreground underline underline-offset-2">
+            community guidelines
+          </Link>{" "}
+          and{" "}
+          <Link href="/terms" className="text-foreground underline underline-offset-2">
+            Terms of Use
+          </Link>
+          .
+        </p>
+      </section>
+
       <h2>Before you start</h2>
       <ul>
         <li>
@@ -25,7 +120,12 @@ export default function SubmissionGuidelinesPage() {
           administrator approval.
         </li>
         <li>You keep full ownership of your film. See the <Link href="/terms">Terms of Use</Link> for the limited permission you give us to display your submission materials.</li>
-        <li>Indie Society does not host or transcode films. You will provide a link to where audiences can watch the film externally.</li>
+        <li>
+          Indie Society does not upload, host or transcode film files. You will provide a viewing link that
+          plays inside your film page: a YouTube or Vimeo link, or a direct <code>https://</code> URL to an
+          MP4, WebM or OGV video file. Other <code>https://</code> links (for example your own film website)
+          open externally as a clearly labelled &ldquo;Watch film&rdquo; link.
+        </li>
       </ul>
 
       <h2>What you will need</h2>
@@ -60,7 +160,9 @@ export default function SubmissionGuidelinesPage() {
         </li>
         <li>
           <strong>Viewing link (optional):</strong> a public <code>https://</code> link where audiences can
-          watch the film (Vimeo, YouTube, your own website, etc.).
+          watch the film. YouTube and Vimeo links and direct MP4 / WebM / OGV file URLs play in an embedded
+          player right on your film page — viewers do not have to leave Indie Society. Other links (such as
+          your own website) open on the filmmaker&apos;s chosen platform.
         </li>
         <li>
           <strong>Official website (optional):</strong> a public <code>https://</code> link.
@@ -72,12 +174,19 @@ export default function SubmissionGuidelinesPage() {
       <ul>
         <li>that the film is your original work or you are authorised to submit it;</li>
         <li>that you have permission to use the supplied artwork;</li>
+        <li>
+          <strong>that your film and all submitted visual materials contain no generative AI-created imagery,
+          footage, animation or other visual creative content</strong> (the No AI-Generated Visuals
+          declaration — required, never preselected);
+        </li>
         <li>whether the film is already publicly available;</li>
         <li>whether it contains mature content, graphic violence or sensitive subject matter.</li>
       </ul>
       <p>
-        The first two confirmations are required before submission. Content flags are shown on the public film
-        page as content notes so audiences can choose responsibly.
+        All three confirmations above are required before submission, and the declaration is also enforced on
+        the server. You may add optional creative process notes for moderators, describing how your visuals
+        were made. Content flags are shown on the public film page as content notes so audiences can choose
+        responsibly.
       </p>
 
       <h2>Drafts and editing</h2>
@@ -100,8 +209,9 @@ export default function SubmissionGuidelinesPage() {
         </li>
         <li>
           <strong>Outcomes.</strong> A moderator can approve the film, request changes with written feedback
-          (which you can see in your dashboard before resubmitting), or reject it with a reason. You are
-          notified in-app for each outcome.
+          (which you can see in your dashboard before resubmitting), or reject it with a reason — including
+          the AI-generated visual content violation category where the No AI-Generated Visuals policy is
+          breached. You are notified in-app for each outcome.
         </li>
         <li>
           <strong>Approval → Published.</strong> Approval does not publish a film automatically. A moderator

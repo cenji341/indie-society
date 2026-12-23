@@ -1,0 +1,1059 @@
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  cleanupOrphanTestUsers,
+  cleanupTestUsers,
+  createAdminClient,
+  createAnonClient,
+  createTestUser,
+  loadEnv,
+  type TestUser,
+} from "../tests/helpers/supabase";
+import { NO_AI_VISUALS_DECLARATION, NO_AI_VISUALS_STATEMENT } from "../lib/policy/ai-visuals";
+
+/**
+ * End-to-end Phase 1 verification against the running production build and
+ * the linked Supabase project. Covers Workflows A–F plus responsive checks.
+ * Every account/film created here is prefixed with e2e_ and removed in afterAll.
+ */
+test.describe.configure({ mode: "serial" });
+
+const BASE = "http://localhost:3000";
+const FIXTURES = path.resolve(process.cwd(), "e2e", "fixtures");
+const SHOTS = path.resolve(process.cwd(), ".local", "screenshots");
+const STAMP = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+
+const FILMMAKER_EMAIL = `e2e_filmmaker_${STAMP}@indiesociety.test`;
+const FILMMAKER_PASSWORD = "E2e-passw0rd!";
+const FILM_TITLE = `Solstice Test ${STAMP}`;
+const FILM_SYNOPSIS =
+  "A lone projectionist keeps a small seaside cinema open through its final winter, discovering that the films she screens still have an audience.";
+const UPDATED_SYNOPSIS = `${FILM_SYNOPSIS} Resubmitted with a clearer description of the final act.`;
+const PRIVATE_NOTE = "Internal note: do not expose to filmmaker XYZ";
+const VIEWING_URL = "https://vimeo.com/76979871";
+const TRAILER_URL = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+const CREATIVE_NOTES =
+  "Shot on location with practical lighting. Sets were hand-built; edited with non-generative tools.";
+const POLICY_FILM_TITLE = `AI Policy E2E Film ${STAMP}`;
+const POLICY_FILM_FEEDBACK =
+  "Rejected under the No AI-Generated Visuals policy: the submitted background imagery appears to be generated. You may contact the moderation team with evidence of your process.";
+
+let admin: SupabaseClient;
+let memberE: TestUser;
+let moderatorUser: TestUser;
+let adminUser: TestUser;
+let filmmakerUserId = "";
+let filmId = "";
+let filmSlug = "";
+let filmmakerUsername = "";
+let dramaGenreId = "";
+let createdUserIds: string[] = [];
+
+const contextsToClose: BrowserContext[] = [];
+
+async function signInThroughUi(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL((url) => url.pathname === "/dashboard");
+}
+
+async function newSignedInContext(
+  browser: import("@playwright/test").Browser,
+  email: string,
+  password: string,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  contextsToClose.push(context);
+  const page = await context.newPage();
+  await signInThroughUi(page, email, password);
+  return { context, page };
+}
+
+test.beforeAll(async () => {
+  admin = createAdminClient();
+  // Start from a clean slate if an earlier interrupted run left test accounts.
+  await cleanupOrphanTestUsers(admin);
+  memberE = await createTestUser(admin, "membere", "member");
+  moderatorUser = await createTestUser(admin, "e2emod", "moderator");
+  adminUser = await createTestUser(admin, "e2eadmin", "admin");
+  createdUserIds = [memberE.id, moderatorUser.id, adminUser.id];
+  const { data: drama, error: dramaError } = await admin.from("genres").select("id").eq("slug", "drama").single();
+  if (dramaError || !drama) throw new Error("Drama genre not found");
+  dramaGenreId = drama.id as string;
+});
+
+test.afterAll(async () => {
+  for (const context of contextsToClose) {
+    await context.close().catch(() => undefined);
+  }
+  if (admin) {
+    await admin.from("site_settings").update({ value: {} }).eq("key", "featured_filmmaker");
+    if (createdUserIds.length > 0) await cleanupTestUsers(admin, [...new Set(createdUserIds)]).catch(() => undefined);
+    await cleanupOrphanTestUsers(admin).catch(() => undefined);
+  }
+});
+
+test("Workflow A — registration, email verification, login, profile edit, sign out", async ({ page }) => {
+  // 1) Signup form — client-side validation and account creation.
+  await page.goto("/signup");
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await page.getByLabel("Display name").fill("E2E Director");
+  await page.getByLabel("Email").fill(FILMMAKER_EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(FILMMAKER_PASSWORD);
+  await page.getByLabel("Confirm password").fill(FILMMAKER_PASSWORD);
+
+  // Terms must be accepted before the account can be created.
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("You must accept the Terms of Use and Privacy Policy")).toBeVisible();
+  await expect(page).toHaveURL(/\/signup$/);
+
+  // Inputs keep their values after validation feedback (React Hook Form).
+  await expect(page.getByLabel("Display name")).toHaveValue("E2E Director");
+  await page.getByRole("checkbox").check();
+
+  // The hosted project uses Supabase's built-in auth email sender, which is
+  // rate limited and cannot deliver to arbitrary test inboxes. Set
+  // E2E_UI_SIGNUP=1 to submit the real signUp endpoint when rate limits allow.
+  // By default we provision the same unconfirmed account through the Admin API
+  // and then run the real email-verification callback in the browser.
+  const realSignup = process.env.E2E_UI_SIGNUP === "1";
+  if (realSignup) {
+    await page.getByRole("button", { name: "Create account" }).click();
+    await page.waitForURL((url) => url.pathname === "/dashboard" || url.pathname === "/verify-email", { timeout: 30_000 });
+  }
+
+  const { data: userList } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+  let created = userList.users.find((user) => user.email === FILMMAKER_EMAIL);
+  if (!created) {
+    const { data: createdUser, error: createError } = await admin.auth.admin.createUser({
+      email: FILMMAKER_EMAIL,
+      password: FILMMAKER_PASSWORD,
+      email_confirm: false,
+      user_metadata: { display_name: "E2E Director" },
+    });
+    expect(createError).toBeNull();
+    created = createdUser.user!;
+  }
+  filmmakerUserId = created.id;
+  createdUserIds.push(filmmakerUserId);
+
+  if (!realSignup) {
+    // Verify-email screen shown after signup while confirmation is pending.
+    await page.goto(`/verify-email?email=${encodeURIComponent(FILMMAKER_EMAIL)}`);
+    await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+    await expect(page.getByText(FILMMAKER_EMAIL)).toBeVisible();
+
+    // Complete email verification with a real Supabase-generated token through
+    // our /auth/callback route (verifies the OTP, sets cookies, redirects).
+    const link = await admin.auth.admin.generateLink({
+      type: "signup",
+      email: FILMMAKER_EMAIL,
+      password: FILMMAKER_PASSWORD,
+      options: { redirectTo: `${BASE}/auth/callback?next=/dashboard` },
+    });
+    expect(link.error).toBeNull();
+    const hashedToken = link.data.properties?.hashed_token;
+    expect(hashedToken).toBeTruthy();
+    await page.goto(`${BASE}/auth/callback?token_hash=${encodeURIComponent(hashedToken!)}&type=signup&next=/dashboard`);
+    await page.waitForURL((url) => url.pathname === "/dashboard");
+  } else if (page.url().endsWith("/verify-email")) {
+    // Signup succeeded with email confirmation required; no session yet.
+    const link = await admin.auth.admin.generateLink({
+      type: "signup",
+      email: FILMMAKER_EMAIL,
+      password: FILMMAKER_PASSWORD,
+      options: { redirectTo: `${BASE}/auth/callback?next=/dashboard` },
+    });
+    const hashedToken = link.data.properties?.hashed_token;
+    await page.goto(`${BASE}/auth/callback?token_hash=${encodeURIComponent(hashedToken!)}&type=signup&next=/dashboard`);
+    await page.waitForURL((url) => url.pathname === "/dashboard");
+  }
+
+  await expect(page.getByRole("heading", { name: /Welcome back, E2E\./ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Activate filmmaker profile" }).first()).toBeVisible();
+
+  // The account is verified and the database trigger created a member profile.
+  const { data: confirmed } = await admin.auth.admin.getUserById(filmmakerUserId);
+  expect(confirmed.user?.email_confirmed_at).toBeTruthy();
+  const { data: profileBefore } = await admin.from("profiles").select("username, role").eq("id", filmmakerUserId).single();
+  expect(profileBefore?.role).toBe("member");
+  filmmakerUsername = profileBefore!.username as string;
+
+  // Sign out via the account menu.
+  await page.getByRole("button", { name: "Account menu for E2E Director" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await expect(page.getByRole("link", { name: "Log in" }).first()).toBeVisible();
+
+  // 3) Sign in with email + password.
+  await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
+  await expect(page.getByRole("heading", { name: /Welcome back, E2E\./ })).toBeVisible();
+
+  // 4) Edit profile.
+  await page.goto("/dashboard/settings");
+  await page.locator("#displayName").fill("E2E Director");
+  await page.locator("#bio").fill("Independent filmmaker testing the Indie Society platform end to end.");
+  await page.locator("#location").fill("Glasgow, United Kingdom");
+  await page.locator("#websiteUrl").fill("https://example.com/e2e-director");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile updated.")).toBeVisible();
+
+  const { data: profileAfter } = await admin
+    .from("profiles")
+    .select("display_name, bio, location, website_url")
+    .eq("id", filmmakerUserId)
+    .single();
+  expect(profileAfter).toMatchObject({
+    display_name: "E2E Director",
+    bio: "Independent filmmaker testing the Indie Society platform end to end.",
+    location: "Glasgow, United Kingdom",
+    website_url: "https://example.com/e2e-director",
+  });
+
+  // 5) Sign out and confirm the session is gone, then sign in again.
+  await page.getByRole("button", { name: "Account menu for E2E Director" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
+  await expect(page.getByRole("heading", { name: /Welcome back, E2E\./ })).toBeVisible();
+});
+
+test("Workflow B — filmmaker onboarding", async ({ page }) => {
+  // Continue in the browser as the filmmaker registered in Workflow A.
+  await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
+
+  await page.goto("/dashboard/filmmaker");
+  await expect(page.getByRole("heading", { name: "Become a filmmaker on Indie Society" })).toBeVisible();
+  await page.locator("#professionalName").fill("E2E Director Studio");
+  await page.locator("#biography").fill(
+    "Glasgow-based short film director working with practical light, long silences and non-professional casts.",
+  );
+  await page.locator("#publicLocation").fill("Glasgow, UK");
+  await page.locator("#websiteUrl").fill("https://example.com/e2e-director");
+  await page.getByRole("button", { name: "Activate filmmaker profile" }).click();
+  await expect(page.getByText("Filmmaker profile saved.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your filmmaker profile" })).toBeVisible();
+
+  const { data: profile } = await admin.from("profiles").select("role").eq("id", filmmakerUserId).single();
+  expect(profile?.role).toBe("filmmaker");
+  const { data: filmmakerProfile } = await admin
+    .from("filmmaker_profiles")
+    .select("professional_name, biography")
+    .eq("user_id", filmmakerUserId)
+    .single();
+  expect(filmmakerProfile?.professional_name).toBe("E2E Director Studio");
+
+  // Public filmmaker page exists.
+  await page.goto(`/filmmakers/${filmmakerUsername}`);
+  await expect(page.getByRole("heading", { name: "E2E Director Studio" })).toBeVisible();
+  await expect(page.getByText("Glasgow-based short film director")).toBeVisible();
+  await expect(page.getByText("No published films yet")).toBeVisible();
+
+  // Dashboard now shows filmmaker actions.
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: "Submit a film" }).first()).toBeVisible();
+});
+
+test("Workflow C — film submission with uploads, draft persistence, resume and submit", async ({ page }) => {
+  await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
+
+  await page.goto("/submit");
+  await expect(page.getByRole("heading", { name: "Submit a film" })).toBeVisible();
+
+  // The No AI-Generated Visuals policy is displayed before the filmmaker begins.
+  await expect(page.getByRole("heading", { name: "No AI-Generated Visuals" }).first()).toBeVisible();
+  await expect(page.getByText(NO_AI_VISUALS_STATEMENT).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Read the full policy and examples/ })).toBeVisible();
+
+  // Step 1 — basic information.
+  await page.getByLabel("Film title").fill(FILM_TITLE);
+  await page.getByLabel("Short tagline").fill("One last winter. One last screening.");
+  await page.getByLabel("Synopsis").fill(FILM_SYNOPSIS);
+  await page.getByLabel("Release year").fill("2025");
+  await page.getByLabel("Runtime (minutes)").fill("14");
+  await page.getByLabel("Primary genre").selectOption({ label: "Drama" });
+  await page.locator("label").filter({ hasText: /^Comedy$/ }).click();
+  await page.getByLabel("Country of production").fill("United Kingdom");
+  await page.getByLabel("Primary language").fill("English");
+
+  // Validation prevents skipping incomplete steps.
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Credits" })).toBeVisible();
+
+  // Step 2 — credits.
+  await page.getByRole("textbox", { name: "Director 1" }).fill("E2E Director");
+  await page.getByRole("button", { name: /Add writer/i }).click();
+  await page.getByRole("textbox", { name: "Writer 1" }).fill("Writer One");
+  await page.getByRole("button", { name: /Add cast/i }).click();
+  await page.getByRole("textbox", { name: "Cast 1" }).fill("Lead Performer");
+  await page.locator("#productionCompany").fill("E2E Pictures");
+  await page.locator("#releaseInfo").fill("Premiered at a regional short film night, 2025");
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // Step 3 — media & links.
+  await expect(page.getByRole("heading", { name: "Media & links" })).toBeVisible();
+  await page.locator("#posterFile").setInputFiles(path.join(FIXTURES, "poster.png"));
+  await expect(page.getByText(/Poster uploaded/)).toBeVisible({ timeout: 30_000 });
+
+  await page.locator("#stillFile").setInputFiles(path.join(FIXTURES, "still-1.png"));
+  await expect(page.getByText("1/8 added")).toBeVisible({ timeout: 30_000 });
+  await page.locator("#stillFile").setInputFiles(path.join(FIXTURES, "still-2.png"));
+  await expect(page.getByText("2/8 added")).toBeVisible({ timeout: 30_000 });
+
+  await page.getByLabel("Alt text (describe the image)").first().fill("A figure on an empty platform at dusk");
+  await page.locator("#viewingUrl").fill(VIEWING_URL);
+  await page.locator("#trailerUrl").fill(TRAILER_URL);
+  await page.locator("#officialWebsiteUrl").fill("https://example.com/e2e-film");
+
+  // Save draft — creates the record and updates the URL.
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText(/Draft saved at/)).toBeVisible();
+  await page.waitForURL(/\/submit\/[0-9a-f-]{36}$/);
+  filmId = page.url().match(/\/submit\/([0-9a-f-]{36})$/)?.[1] ?? "";
+  expect(filmId).toBeTruthy();
+
+  const { data: savedDraft } = await admin
+    .from("films")
+    .select("id, moderation_status, publication_status, poster_path, title")
+    .eq("id", filmId)
+    .single();
+  expect(savedDraft).toMatchObject({ moderation_status: "draft", publication_status: "unpublished", title: FILM_TITLE });
+  expect(savedDraft?.poster_path).toContain(`${filmmakerUserId}/${filmId}/`);
+
+  // Uploaded artwork is private: the public storage URL must not resolve.
+  const env = loadEnv();
+  const publicAttempt = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/submission-media/${savedDraft!.poster_path}`);
+  expect(publicAttempt.status).toBeGreaterThanOrEqual(400);
+
+  // Reload the app and confirm the draft is restored from the database.
+  await page.reload();
+  await expect(page.getByLabel("Film title")).toHaveValue(FILM_TITLE);
+  await page.getByRole("button", { name: /Media & links/ }).click();
+  await expect(page.getByText(/Poster uploaded/)).toBeVisible();
+  await expect(page.getByText("2/8 added")).toBeVisible();
+  await expect(page.getByLabel("Alt text (describe the image)").first()).toHaveValue(
+    "A figure on an empty platform at dusk",
+  );
+
+  // Resume from the dashboard list.
+  await page.goto("/dashboard/films");
+  await expect(page.getByRole("link", { name: FILM_TITLE, exact: true })).toBeVisible();
+  await expect(page.getByText("Continue editing")).toBeVisible();
+  await page.getByRole("link", { name: "Continue editing" }).click();
+  await page.waitForURL(new RegExp(`/submit/${filmId}$`));
+
+  // Step 4 — declarations.
+  await page.getByRole("button", { name: /Declarations/ }).click();
+  await expect(page.getByRole("heading", { name: "Rights & content declarations" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /This film is my original work/ }).check();
+  await page.getByRole("checkbox", { name: /I have permission to use the poster/ }).check();
+  await page.getByRole("checkbox", { name: /Contains sensitive subject matter/ }).check();
+
+  const noAiDeclaration = page.getByRole("checkbox", {
+    name: /I confirm that my film and all submitted visual materials contain no generative AI-created imagery/,
+  });
+  // The policy declaration is never preselected and must be actively ticked.
+  await expect(noAiDeclaration).not.toBeChecked();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText(NO_AI_VISUALS_DECLARATION).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rights & content declarations" })).toBeVisible();
+
+  await noAiDeclaration.check();
+  await page.locator("#creativeProcessNotes").fill(CREATIVE_NOTES);
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  // Step 5 — review and submit.
+  await expect(page.getByRole("heading", { name: "Review & submit" })).toBeVisible();
+  await expect(page.getByText(FILM_TITLE).first()).toBeVisible();
+  await expect(page.getByText("E2E Director").first()).toBeVisible();
+  await expect(page.getByText("No AI-generated visuals").first()).toBeVisible();
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await expect(page.getByText("Confirm that you have read and agree to the submission guidelines.")).toBeVisible();
+
+  await page.getByRole("checkbox", { name: /I have read and agree to the/ }).check();
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await page.waitForURL(new RegExp(`/dashboard/films/${filmId}\\?submitted=1$`));
+  await expect(page.getByText("Submitted for review.")).toBeVisible();
+  await expect(page.getByText("Pending review").first()).toBeVisible();
+
+  const { data: submitted } = await admin
+    .from("films")
+    .select("moderation_status, publication_status, slug, submitted_at, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at, creative_process_notes")
+    .eq("id", filmId)
+    .single();
+  expect(submitted).toMatchObject({
+    moderation_status: "pending_review",
+    publication_status: "unpublished",
+    no_ai_visuals_confirmed: true,
+    creative_process_notes: CREATIVE_NOTES,
+  });
+  expect(submitted?.no_ai_policy_version).toBeTruthy();
+  expect(submitted?.no_ai_confirmed_at).toBeTruthy();
+  expect(submitted?.slug).toBeTruthy();
+  filmSlug = submitted!.slug as string;
+});
+
+test("Workflow D — moderation: request changes, feedback visibility, resubmit, approve, publish", async ({ page, browser }) => {
+  const mod = await newSignedInContext(browser, moderatorUser.email, moderatorUser.password);
+  const modPage = mod.page;
+
+  // Moderator dashboard shows real counts.
+  await modPage.goto("/admin");
+  await expect(modPage.getByRole("heading", { name: "Moderation", exact: true })).toBeVisible();
+  await expect(modPage.getByText("Pending submissions").first()).toBeVisible();
+
+  // Pending queue contains the new submission.
+  await modPage.goto("/admin/submissions");
+  await expect(modPage.getByRole("link", { name: FILM_TITLE }).first()).toBeVisible();
+  await modPage.getByRole("link", { name: FILM_TITLE }).first().click();
+  await modPage.waitForURL(new RegExp(`/admin/submissions/${filmId}$`));
+  await expect(modPage.getByRole("heading", { name: FILM_TITLE })).toBeVisible();
+
+  // Private media is shown via authorised signed URLs and actually loads.
+  const signedImages = modPage.locator('img[src*="/storage/v1/object/sign/submission-media/"]');
+  await expect(signedImages.first()).toBeVisible();
+  expect(await signedImages.count()).toBeGreaterThanOrEqual(3);
+  await expect
+    .poll(async () => signedImages.first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 20_000 })
+    .toBe(true);
+
+  // The review page shows the No AI-Generated Visuals declaration, policy version and notes.
+  await expect(modPage.getByText("No AI-Generated Visuals declaration").first()).toBeVisible();
+  await expect(modPage.getByText(CREATIVE_NOTES).first()).toBeVisible();
+  await expect(modPage.getByText("Policy version").first()).toBeVisible();
+
+  // The moderation decision form offers the AI-generated visual content violation category.
+  await modPage.getByRole("radio", { name: /Reject/ }).check();
+  const categorySelect = modPage.locator("#violationCategory");
+  await expect(categorySelect).toBeVisible();
+  await expect(categorySelect.locator('option[value="ai_generated_visuals"]')).toHaveText("AI-generated visual content");
+  await categorySelect.selectOption("ai_generated_visuals");
+  await expect(modPage.getByText(/ineligible for publication under the No AI-Generated Visuals policy/)).toBeVisible();
+
+  // Request changes (with private note).
+  await modPage.getByRole("radio", { name: /Request changes/ }).check();
+  await modPage.locator("#filmmakerFeedback").fill("Please expand the synopsis slightly and confirm the viewing link is public.");
+  await modPage.locator("#privateNotes").fill(PRIVATE_NOTE);
+  await modPage.locator("#reason").fill("Needs a clearer synopsis");
+  await modPage.getByRole("button", { name: "Record decision" }).click();
+  await expect(modPage.getByRole("heading", { name: "Current state" })).toBeVisible();
+
+  const { data: changesRow } = await admin.from("films").select("moderation_status").eq("id", filmId).single();
+  expect(changesRow?.moderation_status).toBe("changes_requested");
+
+  // Re-open the review page to verify the declaration panel and the AI violation category option.
+  await modPage.goto(`/admin/submissions/${filmId}`);
+  await expect(modPage.getByText("No AI-Generated Visuals declaration").first()).toBeVisible();
+  await expect(modPage.getByText(CREATIVE_NOTES).first()).toBeVisible();
+  // The decision form is not shown once the film is no longer pending; verify the history
+  // and continue the workflow on the pending state after the filmmaker resubmits.
+
+  // Filmmaker sees notification + feedback, but never the private note.
+  await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
+  await page.goto("/dashboard/notifications");
+  await expect(page.getByText("Changes requested").first()).toBeVisible();
+  await expect(page.getByText(/Please expand the synopsis slightly/).first()).toBeVisible();
+
+  await page.goto(`/dashboard/films/${filmId}`);
+  await expect(page.getByText("Please expand the synopsis slightly and confirm the viewing link is public.").first()).toBeVisible();
+  expect(await page.content()).not.toContain(PRIVATE_NOTE);
+  await expect(page.getByText("Changes requested").first()).toBeVisible();
+
+  // Edit and resubmit.
+  await page.getByRole("link", { name: "Edit submission" }).click();
+  await page.waitForURL(new RegExp(`/submit/${filmId}$`));
+  await page.getByLabel("Synopsis").fill(UPDATED_SYNOPSIS);
+  await page.getByRole("button", { name: /Review & submit/ }).click();
+  await page.getByRole("checkbox", { name: /I have read and agree to the/ }).check();
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await page.waitForURL(new RegExp(`/dashboard/films/${filmId}\\?submitted=1$`));
+  const { data: resubmitted } = await admin.from("films").select("moderation_status").eq("id", filmId).single();
+  expect(resubmitted?.moderation_status).toBe("pending_review");
+
+  // Moderator approves, then publishes.
+  await modPage.goto(`/admin/submissions/${filmId}`);
+  await modPage.getByRole("radio", { name: /^Approve/ }).check();
+  await modPage.locator("#filmmakerFeedback").fill("Approved after changes. Lovely atmosphere.");
+  await modPage.locator("#privateNotes").fill("Second pass: approved.");
+  await modPage.getByRole("button", { name: "Record decision" }).click();
+  await expect(modPage.getByRole("heading", { name: "Current state" })).toBeVisible();
+  const { data: approvedRow } = await admin.from("films").select("moderation_status, publication_status").eq("id", filmId).single();
+  expect(approvedRow).toMatchObject({ moderation_status: "approved", publication_status: "unpublished" });
+
+  // Still not public after approval alone.
+  const anon = createAnonClient();
+  const { data: beforePublish } = await anon.from("published_films").select("id").eq("id", filmId);
+  expect(beforePublish ?? []).toHaveLength(0);
+
+  await modPage.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(modPage.getByText(/is now live in the public catalogue/)).toBeVisible();
+  const { data: publishedRow } = await admin
+    .from("films")
+    .select("publication_status, poster_public_path, is_featured")
+    .eq("id", filmId)
+    .single();
+  expect(publishedRow?.publication_status).toBe("published");
+  expect(publishedRow?.poster_public_path).toBeTruthy();
+
+  // Public poster copy is served from the public bucket.
+  const env = loadEnv();
+  const publicPoster = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/film-posters/${publishedRow!.poster_public_path}`);
+  expect(publicPoster.status).toBe(200);
+  expect(publicPoster.headers.get("content-type")).toContain("image");
+
+  // The film now appears in anonymous catalogue queries.
+  const { data: afterPublish } = await anon.from("published_films").select("id, title").eq("id", filmId);
+  expect(afterPublish).toHaveLength(1);
+});
+
+test("Policy — moderator rejects for AI-generated visual content with a recorded category", async ({ page, browser }) => {
+  // Provision a pending submission in the queue for the E2E filmmaker.
+  const slug = `ai-policy-e2e-${STAMP}`;
+  const nowIso = new Date().toISOString();
+  const { data: film, error: filmError } = await admin
+    .from("films")
+    .insert({
+      owner_id: filmmakerUserId,
+      title: POLICY_FILM_TITLE,
+      synopsis: "A test submission used to verify the AI-generated visual content violation category.",
+      release_year: 2026,
+      runtime_minutes: 6,
+      country: "United Kingdom",
+      language: "English",
+      primary_genre_id: dramaGenreId,
+      poster_path: `${filmmakerUserId}/ai-policy-e2e/poster.png`,
+      is_original_work: true,
+      has_artwork_permission: true,
+      no_ai_visuals_confirmed: true,
+      creative_process_notes: "All backgrounds were hand-painted; no generative tools were used.",
+      moderation_status: "pending_review",
+      publication_status: "unpublished",
+      slug,
+      submitted_at: nowIso,
+      guidelines_accepted_at: nowIso,
+    })
+    .select("id, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at")
+    .single();
+  expect(filmError).toBeNull();
+  expect(film?.no_ai_visuals_confirmed).toBe(true);
+  expect(film?.no_ai_policy_version).toBeTruthy();
+  expect(film?.no_ai_confirmed_at).toBeTruthy();
+  const policyFilmId = film!.id as string;
+  const { error: genreError } = await admin.from("film_genres").insert({ film_id: policyFilmId, genre_id: dramaGenreId });
+  expect(genreError).toBeNull();
+  const { error: creditError } = await admin
+    .from("credits")
+    .insert({ film_id: policyFilmId, person_name: "E2E Director", credit_type: "director", display_order: 0 });
+  expect(creditError).toBeNull();
+
+  // The reviewer sees the declaration and creative process notes, then rejects with the AI category.
+  const mod = await newSignedInContext(browser, moderatorUser.email, moderatorUser.password);
+  await mod.page.goto(`/admin/submissions/${policyFilmId}`);
+  await expect(mod.page.getByRole("heading", { name: POLICY_FILM_TITLE })).toBeVisible();
+  await expect(mod.page.getByText("All backgrounds were hand-painted; no generative tools were used.").first()).toBeVisible();
+  await mod.page.getByRole("radio", { name: /^Reject/ }).check();
+  await mod.page.locator("#violationCategory").selectOption("ai_generated_visuals");
+  await mod.page.locator("#filmmakerFeedback").fill(POLICY_FILM_FEEDBACK);
+  await mod.page
+    .locator("#privateNotes")
+    .fill("Internal: automated detector score was not used; human review of supplied stills.");
+  await mod.page.locator("#reason").fill("No AI-Generated Visuals policy violation");
+  await mod.page.getByRole("button", { name: "Record decision" }).click();
+  await expect(mod.page.getByRole("heading", { name: "Current state" })).toBeVisible();
+  await expect(mod.page.getByText("AI-generated visual content").first()).toBeVisible();
+
+  const { data: rejected } = await admin
+    .from("films")
+    .select("moderation_status, publication_status, approved_at")
+    .eq("id", policyFilmId)
+    .single();
+  expect(rejected).toMatchObject({ moderation_status: "rejected", publication_status: "unpublished", approved_at: null });
+  const { data: review } = await admin
+    .from("moderation_reviews")
+    .select("decision, violation_category, private_notes")
+    .eq("film_id", policyFilmId)
+    .single();
+  expect(review?.decision).toBe("rejected");
+  expect(review?.violation_category).toBe("ai_generated_visuals");
+  const { data: audit } = await admin
+    .from("moderation_audit_logs")
+    .select("action, metadata")
+    .eq("film_id", policyFilmId)
+    .eq("action", "rejected")
+    .single();
+  expect(audit?.metadata).toMatchObject({ violation_category: "ai_generated_visuals" });
+
+  // The filmmaker sees the decision, category label and feedback — never the private note.
+  await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
+  await page.goto("/dashboard/notifications");
+  await expect(page.getByText("Submission rejected").first()).toBeVisible();
+  await expect(page.getByText(/No AI-Generated Visuals policy/).first()).toBeVisible();
+  await page.goto(`/dashboard/films/${policyFilmId}`);
+  await expect(page.getByText("AI-generated visual content").first()).toBeVisible();
+  await expect(page.getByText(POLICY_FILM_FEEDBACK).first()).toBeVisible();
+  expect(await page.content()).not.toContain("automated detector score was not used");
+
+  // Rejected and unpublished films are not publicly reachable.
+  const publicResponse = await fetch(`${BASE}/films/${slug}`);
+  expect(publicResponse.status).toBe(404);
+});
+
+test("Workflow E — discovery, filmmaker profile, watchlist and reporting", async ({ page, browser }) => {
+  const env = loadEnv();
+
+  // Official policy statements are published on the About and Submission Guidelines pages.
+  await page.goto("/about");
+  await expect(page.getByText(NO_AI_VISUALS_STATEMENT).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /submission guidelines/i }).first()).toBeVisible();
+  await page.goto("/submission-guidelines");
+  await expect(page.getByRole("heading", { name: "No AI-Generated Visuals", level: 2 })).toBeVisible();
+  await expect(page.getByText(NO_AI_VISUALS_STATEMENT).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Not permitted", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Permitted", exact: true })).toBeVisible();
+  await expect(page.getByText("3D animation and hand-authored motion graphics")).toBeVisible();
+  await expect(page.getByText(NO_AI_VISUALS_DECLARATION).first()).toBeVisible();
+
+  // Filmmaker page: public film page, trailer embed, stills and related metadata.
+  await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
+  await page.goto(`/films/${filmSlug}`);
+  await expect(page.getByRole("heading", { name: FILM_TITLE, level: 1 })).toBeVisible();
+  await expect(page.getByText(UPDATED_SYNOPSIS)).toBeVisible();
+  await expect(page.getByText("Writer One").first()).toBeVisible();
+  await expect(page.getByText("Lead Performer").first()).toBeVisible();
+  // Viewing video is embedded on the film page (no redirect needed to watch).
+  const watchLink = page.getByRole("link", { name: `Watch ${FILM_TITLE} on this page` }).first();
+  await expect(watchLink).toHaveAttribute("href", "#watch-film");
+  await expect(page.locator("#watch-film")).toBeVisible();
+  await expect(page.locator("#watch-film")).toContainText("Plays right here on Indie Society");
+  const playFilmButton = page.getByRole("button", { name: `Play ${FILM_TITLE} on this page` });
+  await expect(playFilmButton).toBeVisible();
+  // Nothing is requested from the video provider until the viewer presses play.
+  expect(await page.locator('iframe[title*="watch film"]').count()).toBe(0);
+  await playFilmButton.click();
+  const filmFrame = page.locator(`iframe[title="${FILM_TITLE} — watch film"]`);
+  await expect(filmFrame).toBeVisible();
+  expect(await filmFrame.getAttribute("src")).toBe("https://player.vimeo.com/video/76979871?autoplay=1&dnt=1");
+  await expect(page.getByRole("link", { name: /Official website/ }).first()).toHaveAttribute("href", "https://example.com/e2e-film");
+
+  // Poster and stills load as real images.
+  const posterImg = page.locator(`img[alt="${FILM_TITLE} poster"]`).first();
+  await expect(posterImg).toBeVisible();
+  await expect.poll(async () => posterImg.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 20_000 }).toBe(true);
+  const stillImgs = page.locator('figure img[alt="A figure on an empty platform at dusk"]');
+  await expect(stillImgs).toHaveCount(1);
+  await expect.poll(async () => stillImgs.first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 20_000 }).toBe(true);
+
+  // Safe trailer embed dialog — embedded in-page, closes with Escape.
+  await page.getByRole("button", { name: /Watch trailer/ }).click();
+  const iframe = page.locator('iframe[title*="trailer"]');
+  await expect(iframe).toBeVisible();
+  expect(await iframe.getAttribute("src")).toContain("youtube-nocookie.com/embed/");
+  await page.keyboard.press("Escape");
+  await expect(iframe).toBeHidden();
+
+  // Metadata + canonical + JSON-LD.
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/films/${filmSlug}$`));
+  const jsonLd = await page.locator('script[type="application/ld+json"]').first().textContent();
+  expect(jsonLd).toContain('"@type":"Movie"');
+  expect(jsonLd).toContain('"@type":"VideoObject"');
+  expect(jsonLd).toContain("player.vimeo.com/video/76979871");
+
+  // Filmmaker profile navigation.
+  await page.getByRole("link", { name: "View filmmaker profile" }).click();
+  await page.waitForURL(new RegExp(`/filmmakers/${filmmakerUsername}$`));
+  await expect(page.getByRole("heading", { name: "E2E Director Studio", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: FILM_TITLE }).first()).toBeVisible();
+  await expect(page.getByText("Published films (1)")).toBeVisible();
+
+  // Admin features the film and sets the homepage spotlight.
+  const adminCtx = await newSignedInContext(browser, adminUser.email, adminUser.password);
+  const adminPage = adminCtx.page;
+  await adminPage.goto("/admin/films");
+  const filmCard = adminPage.locator("li", { hasText: FILM_TITLE }).first();
+  await expect(filmCard).toBeVisible();
+  await filmCard.getByRole("checkbox").check();
+  await filmCard.getByPlaceholder("Order").fill("1");
+  await filmCard.getByRole("button", { name: "Save placement" }).click();
+  await expect(filmCard.getByText("Featured placement updated.")).toBeVisible();
+  const { data: featuredRow } = await admin.from("films").select("is_featured, featured_order").eq("id", filmId).single();
+  expect(featuredRow).toMatchObject({ is_featured: true, featured_order: 1 });
+
+  await adminPage.goto("/admin/users");
+  await adminPage.locator("#spotlight-user").selectOption(filmmakerUserId);
+  await adminPage.getByRole("button", { name: "Save spotlight" }).click();
+  await expect(adminPage.getByText("Homepage filmmaker spotlight updated.")).toBeVisible();
+
+  // Anonymous discovery journey in a fresh context.
+  const publicCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  contextsToClose.push(publicCtx);
+  const publicPage = await publicCtx.newPage();
+
+  await publicPage.goto("/");
+  await expect(publicPage.getByRole("heading", { name: /Independent cinema deserves to be seen/ })).toBeVisible();
+  await expect(publicPage.getByRole("heading", { name: "Selected by the Society" })).toBeVisible();
+  await expect(publicPage.getByRole("link", { name: new RegExp(FILM_TITLE) }).first()).toBeVisible();
+  await expect(publicPage.getByText("Featured").first()).toBeVisible();
+  await expect(publicPage.getByText("E2E Director Studio").first()).toBeVisible();
+  await expect(publicPage.getByRole("link", { name: "View filmmaker profile" })).toBeVisible();
+
+  // Search + genre filter on /films.
+  await publicPage.goto("/films");
+  await publicPage.getByLabel("Search by title or filmmaker").fill(FILM_TITLE);
+  await publicPage.getByRole("button", { name: "Apply filters" }).click();
+  await publicPage.waitForURL(/\/films\?q=/);
+  await expect(publicPage.getByRole("link", { name: new RegExp(FILM_TITLE) }).first()).toBeVisible();
+  await expect(publicPage.getByText("Showing 1 of 1 film")).toBeVisible();
+
+  await publicPage.goto("/films");
+  await publicPage.getByRole("link", { name: "Drama", exact: true }).first().click();
+  await publicPage.waitForURL(/\/films\?genre=drama/);
+  await expect(publicPage.getByRole("link", { name: new RegExp(FILM_TITLE) }).first()).toBeVisible();
+
+  // Search by filmmaker name.
+  await publicPage.goto("/films?q=E2E+Director");
+  await expect(publicPage.getByRole("link", { name: new RegExp(FILM_TITLE) }).first()).toBeVisible();
+
+  // Open film from catalogue card.
+  await publicPage.getByRole("link", { name: new RegExp(FILM_TITLE) }).first().click();
+  await publicPage.waitForURL(new RegExp(`/films/${filmSlug}$`));
+
+  // Anonymous "Save" guides to login.
+  const anonSave = publicPage.getByRole("link", { name: /Sign in to save this film/ });
+  await expect(anonSave).toBeVisible();
+  await anonSave.click();
+  await publicPage.waitForURL((url) => url.pathname === "/login");
+  expect(publicPage.url()).toContain(`next=%2Ffilms%2F${filmSlug}`);
+
+  // Direct MP4 viewing links also play in-page with the native <video> element.
+  await admin.from("films").update({ viewing_url: "https://cdn.example.com/films/solstice.mp4" }).eq("id", filmId);
+  const directPage = await publicCtx.newPage();
+  await directPage.goto(`/films/${filmSlug}`);
+  await expect(directPage.locator("video")).toBeVisible();
+  await expect(directPage.locator("video source")).toHaveAttribute(
+    "src",
+    "https://cdn.example.com/films/solstice.mp4",
+  );
+  await expect(directPage.locator("#watch-film")).toContainText("streamed directly from the filmmaker's MP4 file on cdn.example.com");
+  await expect(directPage.getByRole("link", { name: `Watch ${FILM_TITLE} on this page` }).first()).toHaveAttribute("href", "#watch-film");
+  await directPage.close();
+  await admin.from("films").update({ viewing_url: VIEWING_URL }).eq("id", filmId);
+
+  // Member saves to watchlist, then removes it.
+  const memberCtx = await newSignedInContext(browser, memberE.email, memberE.password);
+  const memberPage = memberCtx.page;
+  await memberPage.goto(`/films/${filmSlug}`);
+  await memberPage.getByRole("button", { name: "Save to watchlist" }).click();
+  await expect(memberPage.getByRole("button", { name: "Remove from watchlist" })).toBeVisible();
+  await memberPage.goto("/dashboard/watchlist");
+  await expect(memberPage.getByRole("link", { name: FILM_TITLE }).first()).toBeVisible();
+  await memberPage.getByRole("button", { name: "Remove from watchlist" }).click();
+  await expect(memberPage.getByText("Your watchlist is empty")).toBeVisible();
+
+  // Member reports the film; moderator triages it.
+  await memberPage.goto(`/films/${filmSlug}`);
+  await memberPage.getByRole("button", { name: "Report", exact: true }).click();
+  await expect(memberPage.getByRole("heading", { name: "Report this film" })).toBeVisible();
+  await expect(memberPage.locator('#report-reason option[value="ai_generated_visuals"]')).toHaveText(
+    "Suspected AI-generated visuals",
+  );
+  await memberPage.locator("#report-reason").selectOption("ai_generated_visuals");
+  await memberPage
+    .locator("#report-details")
+    .fill("End-to-end test report: the poster looks possibly generated; please ask for process notes.");
+  await memberPage.getByRole("button", { name: "Send report" }).click();
+  await expect(memberPage.getByText("Thank you. Your report has been sent privately")).toBeVisible();
+  await memberPage.getByRole("button", { name: "Close", exact: true }).click();
+
+  const { data: reportRow } = await admin
+    .from("reports")
+    .select("id, status, target_id")
+    .eq("reporter_id", memberE.id)
+    .eq("target_id", filmId)
+    .single();
+  expect(reportRow?.status).toBe("open");
+
+  const mod = await newSignedInContext(browser, moderatorUser.email, moderatorUser.password);
+  await mod.page.goto("/admin/reports");
+  const reportCard = mod.page.locator("li", { hasText: "End-to-end test report" }).first();
+  await expect(reportCard).toBeVisible();
+  await expect(reportCard.getByText("Suspected AI-generated visuals").first()).toBeVisible();
+  await reportCard.locator('select[name="status"]').selectOption("under_review");
+  await reportCard
+    .locator('textarea[name="resolutionNotes"]')
+    .fill("Human review: asking the filmmaker for clarification and creative process evidence.");
+  await reportCard.getByRole("button", { name: "Update report" }).click();
+  await expect(reportCard.getByText("Report updated and the reporter has been notified.")).toBeVisible();
+  const { data: updatedReport } = await admin.from("reports").select("status, handled_by").eq("id", reportRow!.id).single();
+  expect(updatedReport).toMatchObject({ status: "under_review", handled_by: moderatorUser.id });
+
+  // Film stays published (no automatic removal) and reporter receives a notification.
+  const pub = await fetch(`${BASE}/films/${filmSlug}`);
+  expect(pub.status).toBe(200);
+  await memberPage.goto("/dashboard/notifications");
+  await expect(memberPage.getByText("Update on your report").first()).toBeVisible();
+
+  // Sitemap includes the published film and excludes private areas.
+  const sitemap = await fetch(`${BASE}/sitemap.xml`);
+  expect(sitemap.status).toBe(200);
+  const sitemapText = await sitemap.text();
+  expect(sitemapText).toContain(`/films/${filmSlug}`);
+  expect(sitemapText).not.toContain("/dashboard");
+  expect(sitemapText).not.toContain("/admin");
+  const robots = await (await fetch(`${BASE}/robots.txt`)).text();
+  expect(robots).toContain("Disallow: /admin");
+  expect(robots).toContain("Disallow: /dashboard");
+
+  // Private routes are noindex.
+  await memberPage.goto("/dashboard");
+  await expect(memberPage.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+
+  // 404 for unpublished/unknown films.
+  const missing = await fetch(`${BASE}/films/does-not-exist-${STAMP}`);
+  expect(missing.status).toBe(404);
+  void env;
+});
+
+test("Workflow F — security boundaries in the browser and through the API", async ({ page, browser }) => {
+  const memberCtx = await newSignedInContext(browser, memberE.email, memberE.password);
+  const memberPage = memberCtx.page;
+
+  // Another user's draft edit page is not accessible.
+  await memberPage.goto(`/submit/${filmId}`);
+  await expect(memberPage.getByRole("heading", { name: "This reel isn't in the archive." })).toBeVisible();
+
+  // Members cannot open moderation tools.
+  await memberPage.goto("/admin");
+  await memberPage.waitForURL(/\/dashboard\?error=forbidden/);
+  await expect(memberPage.getByText("You don't have access to that area.")).toBeVisible();
+
+  // Members are guided to filmmaker onboarding instead of the submission form.
+  await memberPage.goto("/submit");
+  await expect(memberPage.getByText("Filmmakers only")).toBeVisible();
+  await expect(memberPage.getByRole("link", { name: "Set up filmmaker profile" })).toBeVisible();
+
+  // Anonymous visitors are redirected from protected areas.
+  const anonCtx = await browser.newContext();
+  contextsToClose.push(anonCtx);
+  const anonPage = await anonCtx.newPage();
+  await anonPage.goto("/dashboard");
+  await anonPage.waitForURL(/\/login\?next=%2Fdashboard/);
+  await expect(anonPage.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await anonPage.goto("/admin/submissions");
+  await anonPage.waitForURL(/\/login\?next=/);
+
+  // Non-staff cannot post reports anonymously.
+  const anonClient = createAnonClient();
+  const { error: anonReportError } = await anonClient.from("reports").insert({
+    target_type: "film",
+    target_id: filmId,
+    reason: "other",
+    details: "Anonymous report should fail",
+  });
+  expect(anonReportError).not.toBeNull();
+
+  // Direct API attacks with a real member JWT.
+  const attacker = createAnonClient();
+  const { error: signInError } = await attacker.auth.signInWithPassword({ email: memberE.email, password: memberE.password });
+  expect(signInError).toBeNull();
+
+  const { data: filmBefore } = await admin.from("films").select("poster_path, slug, owner_id").eq("id", filmId).single();
+  expect(filmBefore?.owner_id).toBe(filmmakerUserId);
+
+  // 1) Unauthorized status change.
+  const { data: statusAttack, error: statusAttackError } = await attacker
+    .from("films")
+    .update({ moderation_status: "rejected", publication_status: "unpublished" })
+    .eq("id", filmId)
+    .select("id");
+  expect(statusAttackError !== null || (statusAttack ?? []).length === 0).toBe(true);
+
+  // 2) Unauthorized role update on own profile.
+  const { error: roleAttackError } = await attacker.from("profiles").update({ role: "admin" }).eq("id", memberE.id);
+  expect(roleAttackError).not.toBeNull();
+  const { data: roleAfter } = await admin.from("profiles").select("role").eq("id", memberE.id).single();
+  expect(roleAfter?.role).toBe("member");
+
+  // 3) Reading another filmmaker's private (unpublished) submission.
+  const { data: privateDraft, error: privateDraftError } = await admin
+    .from("films")
+    .insert({
+      owner_id: filmmakerUserId,
+      title: `Private Draft ${STAMP}`,
+      synopsis: "A private draft that other members and anonymous visitors must never be able to read.",
+      moderation_status: "draft",
+    })
+    .select("id")
+    .single();
+  expect(privateDraftError).toBeNull();
+  const { data: stolenDraft } = await attacker.from("films").select("id, title").eq("id", privateDraft!.id);
+  expect(stolenDraft ?? []).toHaveLength(0);
+  const { data: anonDraft } = await anonClient.from("films").select("id").eq("id", privateDraft!.id);
+  expect(anonDraft ?? []).toHaveLength(0);
+  const { data: ownerDraft } = await createAnonClient()
+    .from("films")
+    .select("id")
+    .eq("id", privateDraft!.id);
+  // (Fresh anonymous client is still anonymous — no access to the draft.)
+  expect(ownerDraft ?? []).toHaveLength(0);
+  const { data: stolenRevisions } = await attacker.from("film_revisions").select("id").eq("film_id", filmId);
+  expect(stolenRevisions ?? []).toHaveLength(0);
+
+  // 4) Inserting credits on another filmmaker's film.
+  const { error: creditAttack } = await attacker
+    .from("credits")
+    .insert({ film_id: filmId, person_name: "Injected credit", credit_type: "director", display_order: 99 });
+  expect(creditAttack).not.toBeNull();
+
+  // 5) Calling privileged RPCs.
+  const { error: moderateAttack } = await attacker.rpc("moderate_film", {
+    p_film_id: filmId,
+    p_decision: "rejected",
+    p_private_notes: "hacked",
+    p_filmmaker_feedback: "hacked",
+    p_reason: "hacked",
+  });
+  expect(moderateAttack).not.toBeNull();
+  const { error: publicationAttack } = await attacker.rpc("set_film_publication", {
+    p_film_id: filmId,
+    p_publish: false,
+    p_poster_public_path: null,
+    p_media_public: {},
+  });
+  expect(publicationAttack).not.toBeNull();
+  const { error: adminAttack } = await attacker.rpc("admin_set_user_role", { p_user_id: memberE.id, p_role: "admin" });
+  expect(adminAttack).not.toBeNull();
+
+  // 6) Private storage object access.
+  const { data: stolenMedia, error: mediaError } = await attacker.storage.from("submission-media").download(filmBefore!.poster_path as string);
+  expect(mediaError).not.toBeNull();
+  expect(stolenMedia).toBeNull();
+  const env = loadEnv();
+  const publicUrlAttempt = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/submission-media/${filmBefore!.poster_path}`);
+  expect(publicUrlAttempt.status).toBeGreaterThanOrEqual(400);
+
+  // 7) Private moderation notes.
+  const { data: leakedReviews } = await attacker.from("moderation_reviews").select("*").eq("film_id", filmId);
+  expect(leakedReviews ?? []).toHaveLength(0);
+  const { data: leakedAudit } = await attacker.from("moderation_audit_logs").select("*").limit(5);
+  expect(leakedAudit ?? []).toHaveLength(0);
+
+  // 8) Film remains published and unchanged after all attempts.
+  const { data: filmAfter } = await admin.from("films").select("moderation_status, publication_status, is_featured").eq("id", filmId).single();
+  expect(filmAfter).toMatchObject({ moderation_status: "approved", publication_status: "published", is_featured: true });
+  void page;
+});
+
+test("Responsive layout checks across 320–1920px viewports", async ({ page, browser }) => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+
+  const mod = await newSignedInContext(browser, moderatorUser.email, moderatorUser.password);
+  const publicCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  contextsToClose.push(publicCtx);
+  const publicPage = await publicCtx.newPage();
+
+  // Filmmaker dashboard/submission pages use the signed-in filmmaker page.
+  await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
+
+  const viewports = [
+    { width: 320, height: 640 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+  ];
+
+  const publicPages: Array<{ name: string; url: string; readyText?: string }> = [
+    { name: "home", url: "/", readyText: "Independent cinema" },
+    { name: "films", url: "/films", readyText: "Discover independent film" },
+    { name: "film-detail", url: `/films/${filmSlug}`, readyText: FILM_TITLE },
+    { name: "filmmaker-profile", url: `/filmmakers/${filmmakerUsername}`, readyText: "E2E Director Studio" },
+    { name: "submission-guidelines", url: "/submission-guidelines", readyText: "No AI-Generated Visuals" },
+    { name: "about", url: "/about", readyText: "A screening room for independent film" },
+    { name: "login", url: "/login", readyText: "Sign in" },
+    { name: "signup", url: "/signup", readyText: "Create your account" },
+  ];
+  const privatePages: Array<{ name: string; page: Page; url: string; readyText: string }> = [
+    { name: "dashboard", page, url: "/dashboard", readyText: "Welcome back" },
+    { name: "submission-wizard", page, url: `/submit/${filmId}?revision=1`, readyText: "Propose changes" },
+    { name: "my-films", page, url: "/dashboard/films", readyText: "My films" },
+    { name: "admin-dashboard", page: mod.page, url: "/admin", readyText: "Pending submissions" },
+    { name: "admin-review", page: mod.page, url: `/admin/submissions/${filmId}`, readyText: FILM_TITLE },
+  ];
+
+  const checkOverflow = async (target: Page, label: string) => {
+    // Wait for self-hosted web fonts so measurements use final glyph widths.
+    await target.evaluate(() => document.fonts.ready.then(() => true));
+    const metrics = await target.evaluate(() => {
+      const vw = window.innerWidth;
+      const isClipped = (el: Element) => {
+        let parent = el.parentElement;
+        // body/html carry the global overflow-x: clip guard; ignore them here so
+        // the diagnostic reports the element that actually forces the page wide.
+        while (parent && parent !== document.body && parent !== document.documentElement) {
+          const style = getComputedStyle(parent);
+          if (["hidden", "clip", "auto", "scroll"].includes(style.overflowX)) return true;
+          parent = parent.parentElement;
+        }
+        return false;
+      };
+      const offenders: Array<{ text: string; right: number }> = [];
+      for (const el of Array.from(document.querySelectorAll("body *"))) {
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0) continue;
+        if (isClipped(el)) continue;
+        const html = el as HTMLElement;
+        const overflow = style.overflowX === "visible" && html.clientWidth > 0 && html.scrollWidth > html.clientWidth + 1;
+        if (rect.right > vw + 1 || overflow) {
+          offenders.push({
+            right: Math.round(rect.right),
+            text: `${el.tagName.toLowerCase()}.${String(html.className).slice(0, 34)} L${Math.round(rect.left)} R${Math.round(rect.right)} sw${html.scrollWidth}/cw${html.clientWidth} pos=${style.position} ovx=${style.overflowX} "${(el.textContent || "").trim().slice(0, 34)}"`,
+          });
+        }
+      }
+      offenders.sort((a, b) => b.right - a.right);
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+        overflowing: offenders.slice(0, 12).map((item) => item.text),
+      };
+    });
+    expect(metrics.scrollWidth, `${label}: horizontal overflow (${metrics.overflowing.join(" | ")})`).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  };
+
+  for (const viewport of viewports) {
+    await publicPage.setViewportSize(viewport);
+    for (const item of publicPages) {
+      await publicPage.goto(item.url, { waitUntil: "domcontentloaded" });
+      if (item.readyText) await expect(publicPage.getByText(item.readyText).first()).toBeVisible();
+      await publicPage.waitForTimeout(350);
+      await checkOverflow(publicPage, `${item.name}@${viewport.width}`);
+      await publicPage.screenshot({ path: path.join(SHOTS, `${item.name}-${viewport.width}.png`) });
+    }
+
+    for (const item of privatePages) {
+      await item.page.setViewportSize(viewport);
+      await item.page.goto(item.url, { waitUntil: "domcontentloaded" });
+      await expect(item.page.getByText(item.readyText).first()).toBeVisible();
+      await item.page.waitForTimeout(350);
+      await checkOverflow(item.page, `${item.name}@${viewport.width}`);
+      await item.page.screenshot({ path: path.join(SHOTS, `${item.name}-${viewport.width}.png`) });
+    }
+
+    // Mobile navigation drawer at phone width.
+    if (viewport.width === 390) {
+      await publicPage.goto("/");
+      await publicPage.getByRole("button", { name: "Open navigation menu" }).click();
+      await expect(publicPage.getByRole("navigation", { name: "Mobile" })).toBeVisible();
+      await expect(publicPage.getByRole("link", { name: "Discover films" })).toBeVisible();
+      await publicPage.screenshot({ path: path.join(SHOTS, `mobile-nav-open-${viewport.width}.png`) });
+      await publicPage.keyboard.press("Escape");
+      await expect(publicPage.getByRole("navigation", { name: "Mobile" })).toBeHidden();
+      await checkOverflow(publicPage, `home-mobile-menu@${viewport.width}`);
+    }
+  }
+});

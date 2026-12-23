@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { optionalHttpsUrlSchema, optionalTrailerUrlSchema } from "./urls";
+import {
+  NO_AI_VISUALS_DECLARATION,
+  NO_AI_VISUALS_POLICY_VERSION,
+} from "@/lib/policy/ai-visuals";
 
 export const CREDIT_TYPES = ["director", "writer", "producer", "cast", "other"] as const;
 export type CreditType = (typeof CREDIT_TYPES)[number];
@@ -27,7 +31,10 @@ export const FILM_LIMITS = {
   languageMax: 80,
   productionCompanyMax: 150,
   releaseInfoMax: 500,
+  creativeProcessNotesMax: 2000,
 } as const;
+
+export const NO_AI_DECLARATION_ERROR = NO_AI_VISUALS_DECLARATION;
 
 const currentMaxYear = () => new Date().getFullYear() + 2;
 
@@ -128,8 +135,18 @@ export const declarationsSchema = z.object({
   hasMatureContent: z.boolean(),
   hasGraphicViolence: z.boolean(),
   hasSensitiveSubject: z.boolean(),
+  /** Official No AI-Generated Visuals policy declaration. Never preselected. */
+  noAiVisualsConfirmed: z.boolean(),
 });
 export type DeclarationsInput = z.infer<typeof declarationsSchema>;
+
+export const creativeProcessNotesSchema = z
+  .string()
+  .trim()
+  .max(
+    FILM_LIMITS.creativeProcessNotesMax,
+    `Creative process notes must be ${FILM_LIMITS.creativeProcessNotesMax} characters or fewer`,
+  );
 
 export const EMPTY_CREDITS: CreditsInput = {
   directors: [""],
@@ -146,6 +163,7 @@ export const EMPTY_DECLARATIONS: DeclarationsInput = {
   hasMatureContent: false,
   hasGraphicViolence: false,
   hasSensitiveSubject: false,
+  noAiVisualsConfirmed: false,
 };
 
 /** Full validation applied before a film can be submitted for review. */
@@ -154,10 +172,8 @@ export const submissionReviewSchema = z
     basic: basicInfoSchema,
     credits: creditsSchema,
     media: mediaSchema,
-    declarations: declarationsSchema.refine(
-      (value) => value.isOriginalWork && value.hasArtworkPermission,
-      { message: "Confirm that this is your original work (or you are authorised) and that you have permission to use the artwork." },
-    ),
+    declarations: declarationsSchema,
+    creativeProcessNotes: creativeProcessNotesSchema.default(""),
     guidelinesAccepted: z.literal(true, {
       error: "You must confirm the submission guidelines before submitting.",
     }),
@@ -170,6 +186,27 @@ export const submissionReviewSchema = z
         message: "The primary genre cannot also be listed as an additional genre",
       });
     }
+    if (!data.declarations.isOriginalWork) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["declarations", "isOriginalWork"],
+        message: "Confirm that this is your original work or that you are authorised to submit it.",
+      });
+    }
+    if (!data.declarations.hasArtworkPermission) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["declarations", "hasArtworkPermission"],
+        message: "Confirm that you have permission to use the supplied artwork.",
+      });
+    }
+    if (!data.declarations.noAiVisualsConfirmed) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["declarations", "noAiVisualsConfirmed"],
+        message: NO_AI_VISUALS_DECLARATION,
+      });
+    }
   });
 
 export type SubmissionPayload = {
@@ -177,6 +214,7 @@ export type SubmissionPayload = {
   credits: CreditsInput;
   media: MediaInput;
   declarations: DeclarationsInput;
+  creativeProcessNotes?: string;
 };
 
 /**
@@ -228,6 +266,7 @@ export const draftSaveSchema = z.object({
   viewingUrl: z.string().trim().max(2048),
   officialWebsiteUrl: z.string().trim().max(2048),
   declarations: declarationsSchema,
+  creativeProcessNotes: creativeProcessNotesSchema.default(""),
 });
 export type DraftSaveInput = z.infer<typeof draftSaveSchema>;
 
@@ -282,6 +321,7 @@ export function createEmptySubmission(): SubmissionPayload & { releaseInfo: stri
     credits: { directors: [""], writers: [], producers: [], cast: [], productionCompany: "" },
     media: { posterPath: "", stills: [], trailerUrl: "", viewingUrl: "", officialWebsiteUrl: "" },
     declarations: { ...EMPTY_DECLARATIONS },
+    creativeProcessNotes: "",
     releaseInfo: "",
     guidelinesAccepted: false,
   };
@@ -300,6 +340,7 @@ export const revisionProposedDataSchema = z.object({
   language: z.string().trim().min(1).max(FILM_LIMITS.languageMax),
   production_company: z.string().trim().max(FILM_LIMITS.productionCompanyMax),
   release_info: z.string().trim().max(FILM_LIMITS.releaseInfoMax),
+  creative_process_notes: z.string().trim().max(FILM_LIMITS.creativeProcessNotesMax),
   trailer_url: optionalTrailerUrlSchema,
   viewing_url: optionalHttpsUrlSchema(),
   official_website_url: optionalHttpsUrlSchema(),
@@ -329,5 +370,10 @@ export const revisionProposedDataSchema = z.object({
   has_mature_content: z.boolean(),
   has_graphic_violence: z.boolean(),
   has_sensitive_subject: z.boolean(),
+  no_ai_visuals_confirmed: z.literal(true, {
+    error: NO_AI_VISUALS_DECLARATION,
+  }),
+  no_ai_policy_version: z.literal(NO_AI_VISUALS_POLICY_VERSION).optional(),
+  no_ai_confirmed_at: z.string().trim().optional(),
 });
 export type RevisionProposedData = z.infer<typeof revisionProposedDataSchema>;
