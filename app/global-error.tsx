@@ -17,8 +17,8 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#0b0b0d",
-          color: "#f4f1ea",
+          background: "#0E0E0D",
+          color: "#F2EFE9",
           fontFamily: "system-ui, sans-serif",
           padding: "24px",
           textAlign: "center",
@@ -26,15 +26,15 @@ export default function GlobalError({
       >
         <div>
           <h1 style={{ fontSize: "28px", marginBottom: "12px" }}>Indie Society couldn&apos;t load.</h1>
-          <p style={{ color: "#a5a3a0", marginBottom: "20px" }}>
+          <p style={{ color: "#8F8C84", marginBottom: "20px" }}>
             A critical error occurred while rendering the application.
           </p>
           <button
             type="button"
             onClick={reset}
             style={{
-              background: "#c4423b",
-              color: "#fff",
+              background: "#D4AF37",
+              color: "#0E0E0D",
               border: 0,
               padding: "10px 20px",
               borderRadius: "4px",

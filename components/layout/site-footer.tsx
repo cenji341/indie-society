@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { BrandMark } from "./wordmark";
+import { DiscordIcon } from "@/components/icons/discord-icon";
+import { getVerifiedDiscordInviteUrl } from "@/lib/config/community";
 
 const COLUMNS = [
   {
@@ -39,6 +41,7 @@ export function SiteFooter() {
   for (const [label, href] of socialEnv) {
     if (href && href.startsWith("https://")) socials.push({ label, href });
   }
+  const discordUrl = getVerifiedDiscordInviteUrl();
 
   return (
     <footer className="mt-auto border-t border-border-subtle bg-surface/50">
@@ -55,8 +58,8 @@ export function SiteFooter() {
               A home for independent cinema and the people who make it. Discover original films,
               meet their makers, and give stories outside the mainstream the audience they deserve.
             </p>
-            {socials.length > 0 ? (
-              <ul className="mt-5 flex flex-wrap gap-4 text-sm text-secondary">
+            {socials.length > 0 || discordUrl ? (
+              <ul className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-secondary">
                 {socials.map((social) => (
                   <li key={social.label}>
                     <a
@@ -69,6 +72,20 @@ export function SiteFooter() {
                     </a>
                   </li>
                 ))}
+                {discordUrl ? (
+                  <li>
+                    <a
+                      href={discordUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Join Indie Society on Discord (opens in a new tab)"
+                      className="inline-flex items-center gap-1.5 rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-offset-2"
+                    >
+                      <DiscordIcon className="h-4 w-4 text-accent-hover" />
+                      Discord
+                    </a>
+                  </li>
+                ) : null}
               </ul>
             ) : null}
           </div>
@@ -95,7 +112,7 @@ export function SiteFooter() {
         <div className="mt-12 flex flex-col gap-3 border-t border-border-subtle pt-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} Indie Society. All filmmaker works remain the property of their creators.</p>
           <p className="flex items-center gap-2">
-            <span className="red-dot" aria-hidden="true" />
+            <span className="accent-dot" aria-hidden="true" />
             Independent film, considered.
           </p>
         </div>

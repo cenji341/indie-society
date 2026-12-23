@@ -12,7 +12,7 @@ export function PosterPlaceholder({ title, className }: { title: string; classNa
   return (
     <div
       className={cn(
-        "absolute inset-0 flex flex-col justify-between overflow-hidden bg-[#141418] p-3.5",
+        "absolute inset-0 flex flex-col justify-between overflow-hidden bg-[#181816] p-3.5",
         className,
       )}
       aria-hidden="true"
@@ -20,7 +20,7 @@ export function PosterPlaceholder({ title, className }: { title: string; classNa
       <div className="darkroom-grid pointer-events-none absolute inset-0 opacity-50" />
       <div className="relative flex items-center justify-between text-[8px] uppercase tracking-[0.22em] text-muted">
         <span>Indie Society</span>
-        <span className="red-dot" />
+        <span className="accent-dot" />
       </div>
       <div className="relative">
         <div className="mb-2 h-px w-8 bg-accent/70" />
@@ -54,7 +54,7 @@ export function FilmPoster({
   imageClassName?: string;
 }) {
   return (
-    <div className={cn("poster-frame rounded-xs", className)}>
+    <div className={cn("poster-frame rounded-xs transition-colors duration-200 group-hover:border-accent/45", className)}>
       {src ? (
         <Image
           src={src}

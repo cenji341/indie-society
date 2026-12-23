@@ -17,7 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="container-page flex flex-col gap-4 py-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="eyebrow flex items-center gap-2">
-              <span className="red-dot" aria-hidden="true" /> Staff area
+              <span className="accent-dot" aria-hidden="true" /> Staff area
             </p>
             <h1 className="mt-2 font-display text-3xl leading-tight text-foreground">Moderation</h1>
             <p className="mt-1 text-xs text-muted">

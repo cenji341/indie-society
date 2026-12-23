@@ -18,7 +18,7 @@ export default function AppError({
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 text-center">
       <p className="eyebrow flex items-center gap-2">
-        <span className="red-dot" aria-hidden="true" /> Unexpected interruption
+        <span className="accent-dot" aria-hidden="true" /> Unexpected interruption
       </p>
       <h1 className="display-title mt-4 max-w-2xl text-[clamp(2.2rem,5vw,3.6rem)] text-foreground">
         Something went wrong on our side.

@@ -24,7 +24,7 @@ export function PublicationBadge({ status, className }: { status: string; classN
         className,
       )}
     >
-      {status === "published" ? <span className="red-dot" aria-hidden="true" /> : null}
+      {status === "published" ? <span className="accent-dot" aria-hidden="true" /> : null}
       {publicationStatusLabel(status)}
     </span>
   );
@@ -32,7 +32,7 @@ export function PublicationBadge({ status, className }: { status: string; classN
 
 export function ContentLabel({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-xs border border-warning/35 bg-warning/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-[#e7c58d]">
+    <span className="inline-flex items-center gap-1.5 rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-foreground">
       {children}
     </span>
   );

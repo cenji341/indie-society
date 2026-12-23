@@ -36,7 +36,7 @@ export default async function FilmmakerDashboardPage({
     <div className="space-y-7">
       <header>
         <p className="eyebrow flex items-center gap-2">
-          <span className="red-dot" aria-hidden="true" /> Filmmaker profile
+          <span className="accent-dot" aria-hidden="true" /> Filmmaker profile
         </p>
         <h1 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">
           {filmmaker ? "Your filmmaker profile" : "Become a filmmaker on Indie Society"}

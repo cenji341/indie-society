@@ -26,7 +26,7 @@ export default async function NotificationsPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow flex items-center gap-2">
-            <span className="red-dot" aria-hidden="true" /> In-app updates
+            <span className="accent-dot" aria-hidden="true" /> In-app updates
           </p>
           <h1 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">Notifications</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-secondary">
@@ -63,7 +63,7 @@ export default async function NotificationsPage() {
                 <div className="flex items-start gap-3.5">
                   <span className="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center">
                     {isUnread ? (
-                      <span className="red-dot" aria-label="Unread" />
+                      <span className="accent-dot" aria-label="Unread" />
                     ) : (
                       <Bell className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
                     )}

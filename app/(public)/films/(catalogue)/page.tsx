@@ -38,7 +38,7 @@ export default async function FilmsPage({
     <div className="container-page py-12 sm:py-16">
       <header className="max-w-3xl">
         <div className="mb-4 flex items-center gap-3">
-          <span className="red-dot" aria-hidden="true" />
+          <span className="accent-dot" aria-hidden="true" />
           <span className="eyebrow">The catalogue</span>
         </div>
         <h1 className="display-title text-[clamp(2.4rem,5.5vw,4rem)] text-foreground">

@@ -54,7 +54,7 @@ export default async function DashboardPage({
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow flex items-center gap-2">
-            <span className="red-dot" aria-hidden="true" /> Filmmaker workspace
+            <span className="accent-dot" aria-hidden="true" /> Filmmaker workspace
           </p>
           <h1 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">
             Welcome back, {firstName}.
@@ -90,7 +90,7 @@ export default async function DashboardPage({
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl">
               <p className="eyebrow flex items-center gap-2">
-                <span className="red-dot" aria-hidden="true" /> Your next step
+                <span className="accent-dot" aria-hidden="true" /> Your next step
               </p>
               <h2 className="mt-2 font-display text-2xl leading-tight text-foreground">
                 Ready to share your work? Activate your filmmaker profile.

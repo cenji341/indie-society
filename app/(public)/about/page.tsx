@@ -78,6 +78,14 @@ export default function AboutPage() {
         proposed as revisions and stay private until reviewed.
       </p>
 
+      <h2>The Digital Darkroom</h2>
+      <p>
+        Indie Society is designed as a digital darkroom and screening room for independent film: short
+        films, documentaries, animation and experiments are reviewed with care, presented with intent, and
+        made easy to find. Every film is watched by a person, published only after approval, and shown with
+        real submitted artwork — never invented ratings or placeholder listings.
+      </p>
+
       <h2>What Phase 1 deliberately does not do</h2>
       <ul>
         <li>

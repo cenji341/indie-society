@@ -95,14 +95,14 @@ export function FilmPlayer({
               className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/25"
               aria-hidden="true"
             />
-            <span className="relative flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-accent-strong text-white shadow-2xl transition-transform duration-200 group-hover:scale-105 group-focus-visible:scale-105 sm:h-20 sm:w-20">
+            <span className="relative flex h-16 w-16 items-center justify-center rounded-full border border-accent/50 bg-accent-strong text-accent-ink shadow-2xl transition-transform duration-200 group-hover:scale-105 group-focus-visible:scale-105 sm:h-20 sm:w-20">
               <Play className="ml-0.5 h-7 w-7 fill-current sm:h-8 sm:w-8" aria-hidden="true" />
             </span>
             <span className="relative max-w-[90%]">
-              <span className="block font-display text-xl leading-tight text-white sm:text-2xl">
+              <span className="block font-display text-xl leading-tight text-accent-ink sm:text-2xl">
                 Watch the film
               </span>
-              <span className="mt-1 block text-xs text-white/80">
+              <span className="mt-1 block text-xs text-accent-ink/80">
                 Plays here on Indie Society via {video.provider === "vimeo" ? "Vimeo" : "YouTube"}
               </span>
             </span>

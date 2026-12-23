@@ -19,7 +19,7 @@ export function LegalPage({
     <div className="container-page max-w-3xl py-12 sm:py-16">
       <header>
         <div className="mb-4 flex items-center gap-3">
-          <span className="red-dot" aria-hidden="true" />
+          <span className="accent-dot" aria-hidden="true" />
           <span className="eyebrow">{eyebrow}</span>
         </div>
         <h1 className="display-title text-[clamp(2.2rem,5vw,3.6rem)] text-foreground">{title}</h1>

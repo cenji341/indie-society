@@ -1,24 +1,32 @@
 @import "tailwindcss";
 
-/* Indie Society — "The Digital Darkroom" design tokens */
+/* Indie Society — Classic Darkroom: Warm Charcoal & Champagne Gold */
 :root {
-  --bg: #0b0b0d;
-  --bg-surface: #131316;
-  --bg-card: #19191d;
-  --bg-elevated: #222227;
-  --text-primary: #f4f1ea;
-  --text-secondary: #a5a3a0;
-  --text-muted: #85838a;
-  --border: #303035;
-  --border-subtle: #242428;
-  --accent: #d64a43;
-  --accent-hover: #eb6057;
-  --accent-strong: #c4423b;
-  --accent-strong-hover: #b23a34;
-  --ring: #eb6057;
-  --success: #7fb38a;
-  --warning: #d9a85b;
-  --info: #7ea2c9;
+  /* Official palette */
+  --bg: #0e0e0d;
+  --bg-card: #181816;
+  --text-primary: #f2efe9;
+  --text-muted: #8f8c84;
+  --gold: #d4af37;
+  --gold-brushed: #c9a44c;
+
+  /* Derived warm-charcoal surfaces and lines */
+  --bg-surface: #141413;
+  --bg-elevated: #22211e;
+  --text-secondary: #8f8c84;
+  --border: #2e2c27;
+  --border-subtle: #22211d;
+
+  /* Semantic mapping — gold is the single accent; text labels carry meaning */
+  --accent: var(--gold);
+  --accent-hover: var(--gold-brushed);
+  --accent-strong: var(--gold);
+  --accent-strong-hover: var(--gold-brushed);
+  --accent-ink: #0e0e0d;
+  --ring: var(--gold);
+  --success: var(--gold-brushed);
+  --warning: var(--gold);
+  --info: var(--text-muted);
 }
 
 @theme inline {
@@ -35,6 +43,9 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-strong: var(--accent-strong);
   --color-accent-strong-hover: var(--accent-strong-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-gold: var(--gold);
+  --color-gold-brushed: var(--gold-brushed);
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -78,8 +89,8 @@
   }
 
   ::selection {
-    background: rgba(214, 74, 67, 0.4);
-    color: #fff;
+    background: rgba(212, 175, 55, 0.35);
+    color: #f2efe9;
   }
 
   :focus-visible {
@@ -90,6 +101,13 @@
   input::placeholder,
   textarea::placeholder {
     color: var(--text-muted);
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text-primary);
+    -webkit-box-shadow: 0 0 0 1000px var(--bg-surface) inset;
+    caret-color: var(--text-primary);
   }
 
   button,
@@ -142,7 +160,7 @@
     letter-spacing: 0.22em;
     text-transform: uppercase;
     font-weight: 500;
-    color: var(--text-muted);
+    color: var(--text-secondary);
   }
 
   .display-title {
@@ -163,7 +181,7 @@
     position: relative;
     aspect-ratio: 2 / 3;
     overflow: hidden;
-    background-color: var(--bg-elevated);
+    background-color: var(--bg-card);
     border: 1px solid var(--border-subtle);
   }
 
@@ -180,12 +198,12 @@
 
   .darkroom-grid {
     background-image:
-      linear-gradient(to right, rgba(48, 48, 53, 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(48, 48, 53, 0.35) 1px, transparent 1px);
+      linear-gradient(to right, rgba(46, 44, 39, 0.45) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(46, 44, 39, 0.45) 1px, transparent 1px);
     background-size: 64px 64px;
   }
 
-  .red-dot {
+  .accent-dot {
     display: inline-block;
     width: 6px;
     height: 6px;
@@ -194,10 +212,26 @@
     flex-shrink: 0;
   }
 
+  .gold-rule {
+    height: 2px;
+    width: 36px;
+    background-color: var(--gold);
+    border-radius: 2px;
+  }
+
+  .scroll-row {
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .scroll-row::-webkit-scrollbar {
+    display: none;
+  }
+
   .prose-editorial {
     color: var(--text-secondary);
     font-size: 0.9875rem;
-    line-height: 1.75;
+    line-height: 1.8;
   }
 
   .prose-editorial h2 {
@@ -222,10 +256,18 @@
     margin-bottom: 1rem;
   }
 
-  .prose-editorial ul {
-    list-style: disc;
+  .prose-editorial ul,
+  .prose-editorial ol {
     padding-left: 1.25rem;
     margin-bottom: 1rem;
+  }
+
+  .prose-editorial ul {
+    list-style: disc;
+  }
+
+  .prose-editorial ol {
+    list-style: decimal;
   }
 
   .prose-editorial li {
@@ -240,7 +282,7 @@
   }
 
   .prose-editorial a:hover {
-    text-decoration-color: var(--accent);
+    text-decoration-color: var(--accent-hover);
   }
 
   .prose-editorial strong {
@@ -258,7 +300,7 @@
   }
 
   .text-shadow-cinema {
-    text-shadow: 0 2px 30px rgba(0, 0, 0, 0.65);
+    text-shadow: 0 2px 30px rgba(0, 0, 0, 0.7);
   }
 
   .animate-fade-up {

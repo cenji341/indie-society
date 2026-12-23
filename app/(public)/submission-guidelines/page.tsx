@@ -31,7 +31,7 @@ export default function SubmissionGuidelinesPage() {
         className="not-prose mb-10 scroll-mt-24 rounded-md border border-accent/35 bg-card p-5 sm:p-7"
       >
         <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="red-dot" aria-hidden="true" />
+          <span className="accent-dot" aria-hidden="true" />
           <span>Official policy</span>
           <span className="whitespace-nowrap">v{NO_AI_VISUALS_POLICY_VERSION}</span>
         </p>

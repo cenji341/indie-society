@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input } from "@/components/ui/form-controls";
 import { EmptyState, SectionHeading } from "@/components/ui/misc";
 import { ModerationBadge, PublicationBadge } from "@/components/films/status-badge";
+import { CommunityCard } from "@/components/home/community-card";
+import { NoAiVisualsBadge, OfficialSelectionBadge } from "@/components/films/trust-badges";
 
 afterEach(() => {
   cleanup();
+});
+
+beforeEach(() => {
+  window.localStorage.clear();
 });
 
 describe("Button", () => {
@@ -102,5 +108,36 @@ describe("status badges and editorial blocks", () => {
     );
     expect(screen.getByRole("heading", { name: "No films match those filters", level: 3 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Clear all filters" })).toBeInTheDocument();
+  });
+
+  it("renders truthful trust badges without inventing ratings", () => {
+    render(
+      <>
+        <OfficialSelectionBadge />
+        <NoAiVisualsBadge />
+      </>,
+    );
+    expect(screen.getByText("Official Selection")).toBeInTheDocument();
+    expect(screen.getByText("No AI-Generated Visuals")).toBeInTheDocument();
+    expect(screen.queryByText(/rating/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the optional community invitation only with a URL and remembers dismissal", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<CommunityCard inviteUrl={null} />);
+    expect(screen.queryByRole("complementary", { name: "Community invitation" })).not.toBeInTheDocument();
+
+    rerender(<CommunityCard inviteUrl="https://discord.gg/indiesociety" />);
+    const card = screen.getByRole("complementary", { name: "Community invitation" });
+    expect(card).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Join our Discord" })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Join Discord/ });
+    expect(link).toHaveAttribute("href", "https://discord.gg/indiesociety");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    await user.click(screen.getByRole("button", { name: "Dismiss community invitation" }));
+    expect(screen.queryByRole("complementary", { name: "Community invitation" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem("indie-society-community-invite-dismissed")).toBe("1");
   });
 });

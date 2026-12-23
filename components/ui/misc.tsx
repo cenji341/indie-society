@@ -56,7 +56,7 @@ export function EmptyState({
       )}
     >
       <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card">
-        <span className="red-dot" aria-hidden="true" />
+        <span className="accent-dot" aria-hidden="true" />
       </span>
       <h3 className="font-display text-xl text-foreground">{title}</h3>
       {description ? (
@@ -85,7 +85,7 @@ export function SectionHeading({
       <div className="max-w-2xl">
         {index ? (
           <div className="mb-3 flex items-center gap-3">
-            <span className="red-dot" aria-hidden="true" />
+            <span className="accent-dot" aria-hidden="true" />
             <span className="eyebrow">{index}</span>
           </div>
         ) : null}
@@ -111,10 +111,10 @@ export function Alert({
   className?: string;
 }) {
   const tones: Record<string, string> = {
-    info: "border-info/35 bg-info/10 text-[#b9d0e8]",
-    error: "border-accent/40 bg-accent/10 text-[#f3b0aa]",
-    success: "border-success/35 bg-success/10 text-[#a9cfb1]",
-    warning: "border-warning/35 bg-warning/10 text-[#e7c58d]",
+    info: "border-border bg-surface text-foreground",
+    error: "border-accent/60 bg-accent/10 text-foreground",
+    success: "border-gold-brushed/50 bg-gold-brushed/10 text-foreground",
+    warning: "border-accent/50 bg-accent/10 text-foreground",
   };
   return (
     <div

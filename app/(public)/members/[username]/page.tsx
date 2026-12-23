@@ -82,7 +82,7 @@ export default async function MemberProfilePage({ params }: PageProps) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="eyebrow flex items-center gap-2">
-              <span className="red-dot" aria-hidden="true" /> {ROLE_LABELS[isRole(profile.role) ? profile.role : "member"]}
+              <span className="accent-dot" aria-hidden="true" /> {ROLE_LABELS[isRole(profile.role) ? profile.role : "member"]}
             </span>
           </div>
           <h1 className="display-title mt-2 text-[clamp(2.2rem,5vw,3.8rem)] text-foreground">
@@ -102,7 +102,7 @@ export default async function MemberProfilePage({ params }: PageProps) {
           </div>
 
           {profile.bio ? (
-            <p className="mt-5 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed text-[#d2cfc8]">
+            <p className="mt-5 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">
               {profile.bio}
             </p>
           ) : (
@@ -132,7 +132,7 @@ export default async function MemberProfilePage({ params }: PageProps) {
       {profile.role === "filmmaker" ? (
         <section className="mt-14 border-t border-border-subtle pt-10" aria-labelledby="member-films-heading">
           <div className="mb-6 flex items-center gap-3">
-            <span className="red-dot" aria-hidden="true" />
+            <span className="accent-dot" aria-hidden="true" />
             <h2 id="member-films-heading" className="eyebrow text-secondary">
               Published films ({films.length})
             </h2>

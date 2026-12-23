@@ -29,7 +29,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   return (
     <div className="space-y-6">
       {error === "forbidden" ? (
-        <p role="alert" className="rounded-sm border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-sm text-[#f3b0aa]">
+        <p role="alert" className="rounded-sm border border-accent/40 bg-accent/10 px-3.5 py-2.5 text-sm text-accent-hover">
           Administrator access is required to manage roles and the homepage spotlight.
         </p>
       ) : null}

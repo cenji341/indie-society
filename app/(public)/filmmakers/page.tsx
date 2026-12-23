@@ -39,7 +39,7 @@ export default async function FilmmakersPage({
     <div className="container-page py-12 sm:py-16">
       <header className="max-w-3xl">
         <div className="mb-4 flex items-center gap-3">
-          <span className="red-dot" aria-hidden="true" />
+          <span className="accent-dot" aria-hidden="true" />
           <span className="eyebrow">The people behind the frames</span>
         </div>
         <h1 className="display-title text-[clamp(2.4rem,5.5vw,4rem)] text-foreground">Filmmakers</h1>
@@ -81,29 +81,29 @@ export default async function FilmmakersPage({
       <div className="mt-8">
         {result.filmmakers.length > 0 ? (
           <>
-            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {result.filmmakers.map((filmmaker) => {
                 const avatar = publicStorageUrl("avatars", filmmaker.avatar_path);
                 return (
-                  <li key={filmmaker.user_id}>
-                    <article className="group flex h-full flex-col rounded-md border border-border-subtle bg-card p-6 transition-colors hover:border-border">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex min-w-0 items-center gap-4">
+                  <li key={filmmaker.user_id} className="min-w-0">
+                    <article className="group flex h-full min-w-0 flex-col rounded-md border border-border-subtle bg-card p-5 transition-colors hover:border-accent/40 sm:p-6">
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
                           {avatar ? (
                             <Image
                               src={avatar}
                               alt=""
-                              width={56}
-                              height={56}
-                              className="h-14 w-14 shrink-0 rounded-full border border-border object-cover"
+                              width={48}
+                              height={48}
+                              className="h-12 w-12 shrink-0 rounded-full border border-border object-cover sm:h-14 sm:w-14"
                             />
                           ) : (
-                            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-border bg-elevated font-display text-lg text-secondary">
+                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-elevated font-display text-lg text-secondary sm:h-14 sm:w-14">
                               {getInitials(filmmaker.professional_name)}
                             </span>
                           )}
-                          <div className="min-w-0">
-                            <h2 className="truncate font-display text-xl leading-tight text-foreground transition-colors group-hover:text-accent-hover">
+                          <div className="min-w-0 flex-1">
+                            <h2 className="truncate font-display text-[19px] leading-tight text-foreground transition-colors group-hover:text-accent-hover sm:text-xl">
                               <Link href={`/filmmakers/${filmmaker.username}`} className="focus-visible:outline-offset-4">
                                 {filmmaker.professional_name}
                               </Link>
@@ -114,7 +114,7 @@ export default async function FilmmakersPage({
                             </p>
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-xs border border-border bg-surface px-2 py-0.5 text-[11px] text-secondary">
+                        <span className="shrink-0 whitespace-nowrap rounded-xs border border-border bg-surface px-2 py-0.5 text-[11px] text-secondary">
                           {filmmaker.publishedCount} {filmmaker.publishedCount === 1 ? "film" : "films"}
                         </span>
                       </div>

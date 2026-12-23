@@ -119,7 +119,7 @@ export default async function DashboardFilmsPage({
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow flex items-center gap-2">
-            <span className="red-dot" aria-hidden="true" /> Submissions
+            <span className="accent-dot" aria-hidden="true" /> Submissions
           </p>
           <h1 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">My films</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-secondary">

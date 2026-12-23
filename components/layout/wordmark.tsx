@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
 
-/** Original minimal Indie Society mark: a film frame with a single red cue dot. */
+/** Original minimal Indie Society mark: a film frame with a single gold cue dot. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg
@@ -16,7 +16,7 @@ export function BrandMark({ className }: { className?: string }) {
       <rect x="4.2" y="6" width="1.6" height="2.6" rx="0.4" fill="currentColor" />
       <rect x="4.2" y="12.7" width="1.6" height="2.6" rx="0.4" fill="currentColor" />
       <rect x="4.2" y="19.4" width="1.6" height="2.6" rx="0.4" fill="currentColor" />
-      <circle cx="17.5" cy="14" r="3.1" fill="#D64A43" />
+      <circle cx="17.5" cy="14" r="3.1" fill="#D4AF37" />
     </svg>
   );
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Menu, X, Search, Film, Users, Info, LogOut, LayoutDashboard, Shield, Star, Settings, Bell } from "lucide-react";
+import { Home, Menu, X, Search, Film, Users, Info, LogOut, LayoutDashboard, Shield, Star, Settings, Bell } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "./wordmark";
@@ -23,6 +23,7 @@ export function MobileNav({
   const pathname = usePathname();
 
   const primary = [
+    { href: "/", label: "Home", icon: Home },
     { href: "/films", label: "Discover films", icon: Film },
     { href: "/filmmakers", label: "Filmmakers", icon: Users },
     { href: "/about", label: "About Indie Society", icon: Info },
@@ -30,11 +31,11 @@ export function MobileNav({
 
   return (
     <>
-      <div className="flex items-center gap-1 md:hidden">
+      <div className="flex items-center gap-1 lg:hidden">
         <Link
           href="/films"
           aria-label="Search films"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-secondary transition-colors hover:bg-elevated hover:text-foreground"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-secondary transition-colors hover:bg-elevated hover:text-foreground md:hidden"
         >
           <Search className="h-[18px] w-[18px]" aria-hidden="true" />
         </Link>
@@ -119,7 +120,7 @@ export function MobileNav({
                   <Link href="/dashboard/notifications" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-secondary hover:bg-elevated hover:text-foreground">
                     <Bell className="h-4 w-4 text-muted" aria-hidden="true" /> Notifications
                     {user.unreadCount > 0 ? (
-                      <span className="ml-auto rounded-full bg-accent-strong px-1.5 text-[10px] font-semibold leading-4 text-white">
+                      <span className="ml-auto rounded-full bg-accent-strong px-1.5 text-[10px] font-semibold leading-4 text-accent-ink">
                         {user.unreadCount}
                       </span>
                     ) : null}

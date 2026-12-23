@@ -104,7 +104,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
 
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-secondary">
-                <span className="red-dot" aria-hidden="true" /> Filmmaker
+                <span className="accent-dot" aria-hidden="true" /> Filmmaker
               </p>
               <h1 className="display-title mt-3 text-[clamp(2.3rem,5.5vw,4.2rem)] text-foreground">
                 {filmmaker.professional_name}
@@ -127,7 +127,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
                 </span>
               </div>
 
-              <p className="mt-5 max-w-3xl whitespace-pre-line text-[15px] leading-relaxed text-[#d2cfc8]">
+              <p className="mt-5 max-w-3xl whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">
                 {filmmaker.biography}
               </p>
 
@@ -155,7 +155,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
       <div className="container-page space-y-14 py-12 sm:py-16">
         <section aria-labelledby="published-films-heading">
           <div className="mb-6 flex items-center gap-3">
-            <span className="red-dot" aria-hidden="true" />
+            <span className="accent-dot" aria-hidden="true" />
             <h2 id="published-films-heading" className="eyebrow text-secondary">
               Published films ({films.length})
             </h2>
@@ -178,7 +178,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
         {otherCredits.length > 0 ? (
           <section aria-labelledby="other-credits-heading" className="border-t border-border-subtle pt-10">
             <div className="mb-5 flex items-center gap-3">
-              <span className="red-dot" aria-hidden="true" />
+              <span className="accent-dot" aria-hidden="true" />
               <h2 id="other-credits-heading" className="eyebrow text-secondary">
                 Additional film credits
               </h2>

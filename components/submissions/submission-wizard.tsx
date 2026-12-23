@@ -726,7 +726,7 @@ export function SubmissionWizard({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to my films
         </Link>
         <p className="eyebrow mt-5 flex items-center gap-2">
-          <span className="red-dot" aria-hidden="true" />
+          <span className="accent-dot" aria-hidden="true" />
           {mode === "new" ? "New submission" : isRevision ? "Revision proposal" : "Edit submission"}
         </p>
         <h1 className="mt-2 font-display text-3xl leading-tight text-foreground sm:text-4xl">{heading}</h1>
@@ -743,7 +743,7 @@ export function SubmissionWizard({
         className="rounded-md border border-accent/30 bg-card p-5 sm:p-6"
       >
         <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="red-dot" aria-hidden="true" />
+          <span className="accent-dot" aria-hidden="true" />
           <span>Official policy</span>
           <span className="whitespace-nowrap">v{NO_AI_VISUALS_POLICY_VERSION}</span>
         </p>
@@ -786,7 +786,7 @@ export function SubmissionWizard({
                 >
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] ${
-                      active ? "border-accent bg-accent-strong text-white" : "border-border text-muted"
+                      active ? "border-accent bg-accent-strong text-accent-ink" : "border-border text-muted"
                     }`}
                   >
                     {item.id}
@@ -1086,7 +1086,7 @@ export function SubmissionWizard({
                   <div>
                     <label
                       htmlFor="posterFile"
-                      className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-sm border border-border bg-elevated px-4 text-sm font-medium text-foreground transition-colors hover:border-[#4b4b54] ${busy ? "pointer-events-none opacity-60" : ""}`}
+                      className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-sm border border-border bg-elevated px-4 text-sm font-medium text-foreground transition-colors hover:border-[#4A463D] ${busy ? "pointer-events-none opacity-60" : ""}`}
                     >
                       {uploadingPoster ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
                       {state.media.posterPath ? "Replace poster" : "Upload poster"}
@@ -1123,7 +1123,7 @@ export function SubmissionWizard({
               <div>
                 <label
                   htmlFor="stillFile"
-                  className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-sm border border-border bg-elevated px-4 text-sm font-medium text-foreground transition-colors hover:border-[#4b4b54] ${busy || state.media.stills.length >= MAX_STILLS ? "pointer-events-none opacity-60" : ""}`}
+                  className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-sm border border-border bg-elevated px-4 text-sm font-medium text-foreground transition-colors hover:border-[#4A463D] ${busy || state.media.stills.length >= MAX_STILLS ? "pointer-events-none opacity-60" : ""}`}
                 >
                   {uploadingStill ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="h-4 w-4" aria-hidden="true" />}
                   {uploadingStill ? "Uploading still…" : "Add a still"}

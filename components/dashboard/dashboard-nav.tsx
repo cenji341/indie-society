@@ -107,7 +107,7 @@ function ButtonLink({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      className="hidden h-10 items-center justify-center gap-2 rounded-sm bg-accent-strong px-4 text-sm font-medium text-white transition-colors hover:bg-accent-strong-hover lg:flex"
+      className="hidden h-10 items-center justify-center gap-2 rounded-sm bg-accent-strong px-4 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-strong-hover lg:flex"
     >
       <Upload className="h-4 w-4" aria-hidden="true" /> Submit a film
     </Link>

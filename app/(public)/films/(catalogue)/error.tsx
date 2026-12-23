@@ -18,7 +18,7 @@ export default function FilmsError({
   return (
     <div className="container-page flex flex-col items-center justify-center py-24 text-center">
       <span className="eyebrow flex items-center gap-2">
-        <span className="red-dot" aria-hidden="true" /> Projection interrupted
+        <span className="accent-dot" aria-hidden="true" /> Projection interrupted
       </span>
       <h1 className="mt-4 max-w-xl font-display text-3xl leading-tight text-foreground sm:text-4xl">
         We couldn&apos;t load the catalogue right now.

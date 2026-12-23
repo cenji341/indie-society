@@ -43,7 +43,7 @@ export function UserMenu({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-10 items-center gap-2 rounded-sm border border-border bg-surface px-2.5 text-sm text-foreground transition-colors hover:border-[#45454d] hover:bg-elevated"
+          className="inline-flex h-10 items-center gap-2 rounded-sm border border-border bg-surface px-2.5 text-sm text-foreground transition-colors hover:border-[#4A463D] hover:bg-elevated"
           aria-label={`Account menu for ${displayName}`}
         >
           {avatarUrl ? (
@@ -56,7 +56,7 @@ export function UserMenu({
           )}
           <span className="hidden max-w-[110px] truncate text-[13px] lg:inline">{displayName}</span>
           {unreadCount > 0 ? (
-            <span className="red-dot" aria-label={`${unreadCount} unread notifications`} />
+            <span className="accent-dot" aria-label={`${unreadCount} unread notifications`} />
           ) : null}
           <ChevronDown className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
         </button>
@@ -86,7 +86,7 @@ export function UserMenu({
           <Link href="/dashboard/notifications">
             <Bell aria-hidden="true" /> Notifications
             {unreadCount > 0 ? (
-              <span className="ml-auto rounded-full bg-accent-strong px-1.5 text-[10px] font-semibold leading-4 text-white">
+              <span className="ml-auto rounded-full bg-accent-strong px-1.5 text-[10px] font-semibold leading-4 text-accent-ink">
                 {unreadCount}
               </span>
             ) : null}
