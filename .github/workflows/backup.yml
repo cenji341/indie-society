@@ -1,0 +1,59 @@
+name: Encrypted production backup
+
+on:
+  schedule:
+    # Weekly, Sunday 03:17 UTC. GitHub may start scheduled jobs a few minutes late.
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Create and verify encrypted backup
+        run: |
+          node scripts/backup.mjs --out backup.enc
+          node scripts/verify-backup.mjs --file backup.enc
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+
+      - name: Upload encrypted backup to private backup repository
+        run: |
+          set -euo pipefail
+          TAG="backup-$(date -u +%Y%m%dT%H%M%SZ)"
+          gh release create "$TAG" backup.enc \
+            --repo "$BACKUP_REPO" \
+            --title "Indie Society encrypted backup $TAG" \
+            --notes "AES-256-GCM encrypted logical backup (database data, auth user metadata, storage buckets/objects, schema migrations). Restore instructions: docs/PRODUCTION_OPERATIONS.md. Retention: 90 days."
+          CUTOFF="$(date -u -d '90 days ago' +%s)"
+          gh api "repos/$BACKUP_REPO/releases?per_page=100" --paginate \
+            --jq '.[] | [.id, .tag_name, .created_at] | @tsv' | while IFS=$'\t' read -r id tag created; do
+              CREATED_TS="$(date -u -d "$created" +%s)"
+              if [ "$CREATED_TS" -lt "$CUTOFF" ]; then
+                echo "Pruning expired backup release $tag"
+                gh api -X DELETE "repos/$BACKUP_REPO/releases/$id"
+              fi
+            done
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          BACKUP_REPO: cenji341/indie-society-backups

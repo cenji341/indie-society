@@ -47,9 +47,9 @@ export default async function AdminEmailsPage() {
         <h2 className="font-display text-2xl text-foreground">Email delivery</h2>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-secondary">
           Transactional emails are queued automatically from in-app notifications (submission received,
-          changes requested, approved, rejected, published/unpublished, revision decisions, report updates and
-          role changes). Failed deliveries can be reviewed here and requeued. Recipient addresses are masked;
-          private moderator notes are never included in emails.
+          staff new-submission alerts, changes requested, approved, rejected, published/unpublished, revision
+          decisions, report updates and role changes). Failed deliveries can be reviewed here and requeued.
+          Recipient addresses are masked; private moderator notes are never included in emails.
         </p>
       </div>
 

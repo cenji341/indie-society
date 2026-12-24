@@ -24,6 +24,7 @@ export const EMAIL_EVENT_LABELS: Record<string, string> = {
   revision_rejected: "Revision decision",
   report_updated: "Report update",
   role_changed: "Account role updated",
+  staff_new_submission: "New film submission",
 };
 
 export function escapeHtml(value: string): string {

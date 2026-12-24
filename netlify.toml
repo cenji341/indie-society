@@ -4,3 +4,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+
+[functions."email-worker"]
+  schedule = "*/5 * * * *"

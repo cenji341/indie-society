@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth/session";
 import { playbackProgressSchema } from "@/lib/validation/engagement";
+import { rateLimitIdentifier } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,10 @@ export async function POST(request: Request) {
   const { filmId, positionSeconds, durationSeconds, completed } = parsed.data;
 
   const supabase = await createClient();
+  const allowed = await rateLimitIdentifier(supabase, "progress", ctx.user.id, 240, 300);
+  if (!allowed) {
+    return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
   const { error } = await supabase.from("user_film_progress").upsert(
     {
       user_id: ctx.user.id,

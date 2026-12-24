@@ -100,6 +100,7 @@ describe("engagement, feedback, progress and analytics security", () => {
     }
     await admin.from("feedback_submissions").delete().like("subject", `Test feedback ${stamp}%`);
     await admin.from("platform_events").delete().like("path", `/test-engagement-${stamp}%`);
+    await admin.from("api_rate_limits").delete().eq("bucket", "test_engagement");
     await cleanupTestUsers(admin, createdUserIds);
   });
 
@@ -559,5 +560,65 @@ describe("engagement, feedback, progress and analytics security", () => {
     expect(directInsert).not.toBeNull();
     const { error: directDelete } = await adminUser.client.from("platform_events").delete().eq("path", markerPath);
     expect(directDelete).not.toBeNull();
+  });
+
+  /* ---------------------------------------------------------------------- */
+  /* API rate limiting                                                      */
+  /* ---------------------------------------------------------------------- */
+
+  it("enforces fixed-window rate limits through the RPC without exposing raw keys", async () => {
+    const keyHash = "e".repeat(64);
+    for (let i = 0; i < 3; i++) {
+      const { data, error } = await anon.rpc("check_rate_limit", {
+        p_bucket: "test_engagement",
+        p_key_hash: keyHash,
+        p_limit: 3,
+        p_window_seconds: 300,
+      });
+      expect(error).toBeNull();
+      expect(data).toBe(true);
+    }
+    const { data: blocked, error: blockedError } = await anon.rpc("check_rate_limit", {
+      p_bucket: "test_engagement",
+      p_key_hash: keyHash,
+      p_limit: 3,
+      p_window_seconds: 300,
+    });
+    expect(blockedError).toBeNull();
+    expect(blocked).toBe(false);
+
+    // Invalid inputs are rejected by the function.
+    const { error: badHash } = await anon.rpc("check_rate_limit", {
+      p_bucket: "test_engagement",
+      p_key_hash: "not-a-hash",
+      p_limit: 3,
+      p_window_seconds: 300,
+    });
+    expect(badHash).not.toBeNull();
+    const { error: badBucket } = await anon.rpc("check_rate_limit", {
+      p_bucket: "Bad Bucket!",
+      p_key_hash: keyHash,
+      p_limit: 3,
+      p_window_seconds: 300,
+    });
+    expect(badBucket).not.toBeNull();
+    const { error: badLimit } = await anon.rpc("check_rate_limit", {
+      p_bucket: "test_engagement",
+      p_key_hash: keyHash,
+      p_limit: 0,
+      p_window_seconds: 300,
+    });
+    expect(badLimit).not.toBeNull();
+
+    // Clients cannot read or write the backing table directly.
+    const { error: directRead } = await anon.from("api_rate_limits").select("count");
+    expect(directRead).not.toBeNull();
+    const { error: directInsert } = await member.client.from("api_rate_limits").insert({
+      bucket: "test_engagement",
+      key_hash: keyHash,
+      window_start: new Date().toISOString(),
+      count: 0,
+    });
+    expect(directInsert).not.toBeNull();
   });
 });

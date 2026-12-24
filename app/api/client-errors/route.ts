@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logServerEvent } from "@/lib/observability/logger";
+import { createClient } from "@/lib/supabase/server";
+import { rateLimitRequest } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +29,14 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
+
+  const supabase = await createClient();
+  const allowed = await rateLimitRequest(supabase, request.headers, "client_errors", 10, 300);
+  if (!allowed) {
+    // Drop excess reports silently to avoid log flooding.
+    return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
+
   // Strip query strings to avoid logging search terms or tokens.
   const path = parsed.data.path?.split("?")[0]?.slice(0, 300);
   logServerEvent("error", "client_error", {

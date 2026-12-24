@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 import { buildCsp, SECURITY_HEADERS } from "@/lib/security/csp";
 import { logServerEvent, sanitizeLogString } from "@/lib/observability/logger";
 import { DEFAULT_DISCORD_INVITE_URL, getVerifiedDiscordInviteUrl } from "@/lib/config/community";
+import { extractClientIp, hashRateLimitKey } from "@/lib/security/rate-limit-keys";
 
 describe("verified community invite", () => {
   it("uses the owner-supplied Discord invite by default", () => {
@@ -22,6 +23,30 @@ describe("verified community invite", () => {
     expect(getVerifiedDiscordInviteUrl("https://user:pass@discord.gg/qPZKWvzjXE")).toBeNull();
     expect(getVerifiedDiscordInviteUrl("https://discord.gg/")).toBeNull();
     expect(getVerifiedDiscordInviteUrl("javascript:alert(1)")).toBeNull();
+  });
+});
+
+describe("rate-limit key hashing and client IP extraction", () => {
+  it("hashes keys deterministically without exposing the raw value", () => {
+    const a = hashRateLimitKey("203.0.113.10", "salt-a");
+    const b = hashRateLimitKey(" 203.0.113.10 ", "salt-a");
+    const c = hashRateLimitKey("203.0.113.10", "salt-b");
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).not.toContain("203.0.113.10");
+  });
+
+  it("prefers infrastructure client IP headers and rejects oversized values", () => {
+    const headers = new Headers({
+      "x-nf-client-connection-ip": "198.51.100.7",
+      "x-forwarded-for": "203.0.113.5, 10.0.0.1",
+    });
+    expect(extractClientIp(headers)).toBe("198.51.100.7");
+    const forwardedOnly = new Headers({ "x-forwarded-for": "203.0.113.5, 10.0.0.1" });
+    expect(extractClientIp(forwardedOnly)).toBe("203.0.113.5");
+    expect(extractClientIp(new Headers({ "x-real-ip": "x".repeat(65) }))).toBe("unknown");
+    expect(extractClientIp(new Headers())).toBe("unknown");
   });
 });
 
