@@ -108,7 +108,11 @@ export default function PrivacyPage() {
           Account deletion requests: your account id, optional reason, request status and staff resolution
           notes. Visible to you and staff only.
         </li>
-        <li>If the ratings foundation is enabled in a future phase, ratings you submit. No ratings feature is exposed in the public beta.</li>
+        <li>
+          Ratings you submit for published films or series: your account id, the rated film or series,
+          your rating from 0 to 5 in half-star steps, and timestamps. Your individual rating is visible to
+          you and staff; other visitors see only the aggregate average and count.
+        </li>
       </ul>
       <h3>Technical data and aggregate analytics</h3>
       <ul>

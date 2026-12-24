@@ -1712,7 +1712,9 @@ test("Phase 1.7–1.9 — feedback/takedown triage, viewing progress and account
 });
 
 test("Responsive layout checks across 320–1920px viewports", async ({ page, browser }) => {
-  test.setTimeout(300_000);
+  // The sweep now renders every public/private page (including carousel and
+  // rating UI) at eight viewports with overflow diagnostics and screenshots.
+  test.setTimeout(480_000);
   fs.mkdirSync(SHOTS, { recursive: true });
 
   const mod = await newSignedInContext(browser, moderatorUser.email, moderatorUser.password);

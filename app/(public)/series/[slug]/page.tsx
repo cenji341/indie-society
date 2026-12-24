@@ -9,6 +9,8 @@ import { EpisodeCard, seriesEpisodeHref } from "@/components/series/series-card"
 import { FilmPoster } from "@/components/films/film-poster";
 import { getAuthContext } from "@/lib/auth/session";
 import { getSeriesFavoriteIds, getPublishedSeriesBySlug } from "@/lib/queries/series";
+import { getUserSeriesRating } from "@/lib/queries/ratings";
+import { RatingControl } from "@/components/ratings/rating-control";
 import { createClient } from "@/lib/supabase/server";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate, formatRuntime, getInitials, truncate } from "@/lib/utils/format";
@@ -48,7 +50,10 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
   const requestedSeason = Number(typeof sp.season === "string" ? sp.season : "0");
   const season = seasons.find((item) => item.season_number === requestedSeason) ?? seasons[0];
   const ctx = await getAuthContext();
-  const favoriteIds = ctx ? await getSeriesFavoriteIds(ctx.user.id) : new Set<string>();
+  const [favoriteIds, userRating] = await Promise.all([
+    ctx ? getSeriesFavoriteIds(ctx.user.id) : Promise.resolve(new Set<string>()),
+    ctx ? getUserSeriesRating(ctx.user.id, series.id) : Promise.resolve(null),
+  ]);
 
   let resumeEpisodeId: string | null = null;
   if (ctx) {
@@ -174,6 +179,29 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
 
       <div className="mx-auto grid w-full max-w-[1800px] gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:px-8">
         <div className="min-w-0 space-y-8">
+          <section
+            aria-labelledby="series-rating-heading"
+            className="rounded-md border border-border-subtle bg-card p-5 sm:p-6"
+          >
+            <div className="mb-4 flex items-center gap-3">
+              <span className="accent-dot" aria-hidden="true" />
+              <h2 id="series-rating-heading" className="eyebrow text-secondary">
+                Series rating
+              </h2>
+            </div>
+            <RatingControl
+              key={series.id}
+              targetType="series"
+              targetId={series.id}
+              slug={series.slug}
+              initialAverage={series.rating_average}
+              initialCount={series.rating_count}
+              initialUserRating={userRating}
+              isAuthenticated={Boolean(ctx)}
+              loginHref={`/login?next=${encodeURIComponent(`/series/${series.slug}`)}`}
+            />
+          </section>
+
           <section aria-labelledby="series-synopsis-heading">
             <h2 id="series-synopsis-heading" className="eyebrow text-secondary">Synopsis</h2>
             <p className="mt-3 max-w-3xl whitespace-pre-line text-[17px] leading-[1.8] text-foreground/90">{series.synopsis}</p>

@@ -19,6 +19,7 @@ import { listContinueWatching } from "@/lib/queries/engagement";
 import { listContinueWatchingEpisodes } from "@/lib/queries/series";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { getInitials } from "@/lib/utils/format";
+import { RatingDisplay } from "@/components/ratings/rating-display";
 import { parseViewingVideo } from "@/lib/validation/urls";
 import { getSiteUrl } from "@/lib/supabase/env";
 import type { PublishedFilm } from "@/types/domain";
@@ -351,6 +352,12 @@ export default async function HomePage() {
                       <p className="mt-1.5 line-clamp-2 font-display text-sm leading-tight text-foreground transition-colors group-hover:text-accent-hover">
                         {film.title}
                       </p>
+                      <RatingDisplay
+                        average={film.rating_average}
+                        count={film.rating_count}
+                        variant="compact"
+                        className="mt-0.5"
+                      />
                     </Link>
                   ))}
                 </div>

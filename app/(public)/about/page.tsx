@@ -116,7 +116,7 @@ export default function AboutPage() {
           YouTube, Vimeo or a direct <code>https://</code> MP4/WebM/OGV file URL — which plays inside the film
           page in an embedded player. Other official links open on the filmmaker&apos;s chosen platform.
         </li>
-        <li>There are no public star ratings or written reviews yet; the database foundation for ratings exists but the feature is not enabled.</li>
+        <li>Signed-in members can rate published films and series from 0 to 5 stars in half-star steps, including an explicit zero. Only aggregate averages and counts are public; your individual rating is visible to you and staff. Written reviews are not part of this phase.</li>
         <li>Indie Society does not use AI-generated placeholder artwork. Accepted films are presented with real submitted artwork; films that are primarily or substantially AI-generated are not accepted, while minor AI assistance is disclosed and reviewed by hand.</li>
         <li>There is no paid tier, advertising or monetisation.</li>
         <li>Submission notification records are delivered in-app; outbox email delivery is only active when the operator configures a transactional email provider. Account verification and password reset emails are handled by Supabase Auth (custom SMTP is required for reliable delivery to real inboxes).</li>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Play, Star } from "lucide-react";
 import { FilmPoster } from "./film-poster";
+import { RatingDisplay } from "@/components/ratings/rating-display";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatRuntime } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -65,6 +66,12 @@ export function FilmCard({
           <h3 className="line-clamp-2 break-words font-display text-[14.5px] leading-[1.2] text-foreground transition-colors group-hover:text-accent-hover">
             {film.title}
           </h3>
+          <RatingDisplay
+            average={film.rating_average}
+            count={film.rating_count}
+            variant="compact"
+            className="pt-0.5"
+          />
           <p className="truncate text-[11px] leading-4 text-secondary">
             {film.release_year ?? "Year TBA"}
             {film.primary_genre_name ? ` · ${film.primary_genre_name}` : ""} ·{" "}

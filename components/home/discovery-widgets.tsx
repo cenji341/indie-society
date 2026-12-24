@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronRight, Star, Users } from "lucide-react";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { getInitials } from "@/lib/utils/format";
+import { RatingDisplay } from "@/components/ratings/rating-display";
 import type { FilmmakerListItem } from "@/lib/queries/filmmakers";
 import type { PublishedFilm } from "@/types/domain";
 
@@ -69,6 +70,12 @@ export function StaffPicksWidget({
                   {film.primary_genre_name ? ` · ${film.primary_genre_name}` : ""}
                   {film.runtime_minutes ? ` · ${film.runtime_minutes}m` : ""}
                 </span>
+                <RatingDisplay
+                  average={film.rating_average}
+                  count={film.rating_count}
+                  variant="compact"
+                  className="mt-0.5"
+                />
               </span>
             </Link>
           </li>

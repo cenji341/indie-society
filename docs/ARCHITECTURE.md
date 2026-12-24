@@ -84,13 +84,14 @@ Migrations live in `supabase/migrations/` and are applied with `supabase db push
 | `moderation_reviews` | Every decision row (approved / rejected / changes_requested, optional revision link, `private_notes`, `filmmaker_feedback`, `violation_category`). |
 | `moderation_audit_logs` | Append-only audit (`action`, `previous_status`, `new_status`, `reason`, `metadata`). Trigger blocks UPDATE/DELETE (except FK `ON DELETE SET NULL` maintenance). |
 | `user_favorites` | Watchlist. Composite PK `(user_id, film_id)`. |
-| `ratings` | Phase 1 locked-down foundation (1–5 score, unique per film/user, private to rater + staff; no public UI/read). |
+| `ratings` | Five-star ratings (0–5 in 0.5 increments, explicit 0 allowed) for exactly one published film or published series per row (`film_id` XOR `series_id`). Unique per user/target, private to rater + staff; public views expose only server-computed aggregate average/count for published works. |
 | `reports` | Private reports for films or filmmakers (`target_type`, `target_id`, `reason` incl. `ai_generated_visuals`, `details`, status, `resolution_notes`, `handled_by`). Partial unique index: one open/under-review report per reporter/target. |
 | `notifications` | In-app notifications (type allowlist incl. submission/approval/changes/rejection/publication/revision/report/role). |
 | `site_settings` | Editorial key/value settings (`featured_filmmaker`). |
 
 ### Views
-- `published_films` (`security_invoker`): joins films + profiles + primary genre, exposing **only** `moderation_status='approved' AND publication_status='published'` rows. Used by the public catalogue, detail page, sitemap, filmmaker pages.
+- `published_films` (`security_invoker`): joins films + profiles + primary genre, exposing **only** `moderation_status='approved' AND publication_status='published'` rows, plus server-computed `rating_count`/`rating_average` aggregates from `published_work_rating_summary`. Used by the public catalogue, detail page, sitemap, filmmaker pages.
+- `published_series` (`security_invoker`): approved published series with at least one approved published episode, plus `rating_count`/`rating_average` for the series as a whole (series are rated, not individual episodes).
 - `filmmaker_directory` (`security_invoker`): active filmmaker profiles joined with profiles where `role='filmmaker'`.
 - `published_film_credits` (`security_invoker`): credits restricted to published films.
 - `my_film_feedback` (definer): exposes decisions/feedback/violation category to the film owner and staff only — **never** `private_notes`.
@@ -125,7 +126,7 @@ RLS is **enabled on every public table**; policies were dropped and rebuilt from
 | Role | Capabilities |
 | --- | --- |
 | `anon` | Read `published_films`, `genres`, `site_settings`, public `profiles`, active `filmmaker_profiles`/directory, public credits/stills metadata; read public storage objects (avatars, approved posters/stills). No writes. |
-| `member` (authenticated) | Read own profile, update own public profile columns only (`username, display_name, bio, avatar_path, location, website_url, social_links`); cannot update `role`, `id`, timestamps. Manage own favorites and own ratings (ratings only for published films). Insert reports as themselves (validated), read **only own** reports. Read own notifications; mark own notifications read. Insert/delete own `filmmaker_profiles` (self-activation). No film access beyond RLS (only published films). |
+| `member` (authenticated) | Read own profile, update own public profile columns only (`username, display_name, bio, avatar_path, location, website_url, social_links`); cannot update `role`, `id`, timestamps. Manage own favorites and own ratings (0–5 half-star ratings only for published films or published series as a whole; unable to change rating owner/target). Insert reports as themselves (validated), read **only own** reports. Read own notifications; mark own notifications read. Insert/delete own `filmmaker_profiles` (self-activation). No film access beyond RLS (only published films). |
 | `filmmaker` | Everything above + insert drafts (`owner_id = auth.uid()`, forced draft/unpublished/unfeatured), edit own draft/changes_requested films via safe columns, manage credits/genres/stills of own editable films, delete own drafts, propose/edit/delete own pending revisions on approved films, call `submit_film_for_review` for own drafts. RLS hides other users' drafts/revisions/feedback. Cannot set status, publication, featured, slug, public poster path, policy metadata; cannot read moderation_reviews/audit logs. |
 | `moderator` | Read all films/revisions/reviews/audit logs/reports (RLS via `is_moderator()`); moderate pending submissions, publish/unpublish, review revisions, triage reports; read private `submission-media`. **Cannot** feature films, change homepage spotlight, or change roles. |
 | `admin` | Everything moderators can do + `set_film_featured`, `set_featured_filmmaker`, `admin_set_user_role`, `/admin/users`. |
@@ -186,4 +187,4 @@ approved film + owner proposes revision → film_revisions(pending) [public film
 
 ## 8. Known limitations
 
-See README "Known limitations" and `docs/DEVELOPMENT_HANDOFF.md`. Highlights: no video hosting/transcoding (embedded external players + direct file URLs only), no transactional email provider for submission events, no ratings/reviews UI, manual account deletion, policy pages pending legal review, local-only dev seed not executed in this environment.
+See README "Known limitations" and `docs/DEVELOPMENT_HANDOFF.md`. Highlights: no video hosting/transcoding (embedded external players + direct file URLs only), no transactional email provider for submission events, no written reviews/moderation UI for reviews, manual account deletion, policy pages pending legal review, local-only dev seed not executed in this environment.

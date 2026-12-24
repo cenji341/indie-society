@@ -93,6 +93,9 @@ export interface PublishedFilm {
   primary_genre_slug: string | null;
   credit_names?: string[];
   search_text?: string;
+  /** Server-computed aggregate; average is null when rating_count is 0. */
+  rating_average: number | null;
+  rating_count: number;
 }
 
 export interface PlaybackProgress {
@@ -250,6 +253,9 @@ export interface PublishedSeries {
   episode_count: number;
   published_episode_count: number;
   search_text?: string;
+  /** Server-computed aggregate for the series as a whole; null average when count is 0. */
+  rating_average: number | null;
+  rating_count: number;
 }
 
 export interface PublishedEpisode {

@@ -13,10 +13,12 @@ import { FavoriteButton } from "@/components/films/favorite-button";
 import { TrailerPlayer } from "@/components/films/trailer-player";
 import { FilmPlayer } from "@/components/films/film-player";
 import { ReportDialog } from "@/components/films/report-dialog";
+import { RatingControl } from "@/components/ratings/rating-control";
 import { AnalyticsEvent } from "@/components/analytics/analytics";
 import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
 import { getFilmProgress } from "@/lib/queries/engagement";
+import { getUserFilmRating } from "@/lib/queries/ratings";
 import { getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
 import { getPublishedYoutubeVideoForFilm } from "@/lib/queries/series";
 import { publicStorageUrl } from "@/lib/utils/storage";
@@ -75,12 +77,13 @@ export default async function FilmDetailPage({ params }: PageProps) {
 
   const { film, credits, media, curated, creatorLinks } = detail;
   const ctx = await getAuthContext();
-  const [related, genres, favoriteIds, progress, officialYoutubeId] = await Promise.all([
+  const [related, genres, favoriteIds, progress, officialYoutubeId, userRating] = await Promise.all([
     getRelatedPublishedFilms(film, 4),
     listGenres(),
     ctx ? getFavoriteFilmIds(ctx.user.id) : Promise.resolve(new Set<string>()),
     ctx ? getFilmProgress(ctx.user.id, film.id) : Promise.resolve(null),
     getPublishedYoutubeVideoForFilm(film.id),
+    ctx ? getUserFilmRating(ctx.user.id, film.id) : Promise.resolve(null),
   ]);
 
   const genreNames = film.genre_slugs
@@ -406,6 +409,29 @@ export default async function FilmDetailPage({ params }: PageProps) {
       {/* Body ----------------------------------------------------------------- */}
       <div className="mx-auto grid w-full max-w-[1800px] grid-cols-1 gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10 lg:px-8">
         <div className="min-w-0 space-y-8">
+          <section
+            aria-labelledby="film-rating-heading"
+            className="rounded-md border border-border-subtle bg-card p-5 sm:p-6"
+          >
+            <div className="mb-4 flex items-center gap-3">
+              <span className="accent-dot" aria-hidden="true" />
+              <h2 id="film-rating-heading" className="eyebrow text-secondary">
+                Member rating
+              </h2>
+            </div>
+            <RatingControl
+              key={film.id}
+              targetType="film"
+              targetId={film.id}
+              slug={film.slug}
+              initialAverage={film.rating_average}
+              initialCount={film.rating_count}
+              initialUserRating={userRating}
+              isAuthenticated={Boolean(ctx)}
+              loginHref={`/login?next=${encodeURIComponent(`/films/${film.slug}`)}`}
+            />
+          </section>
+
           <section aria-labelledby="synopsis-heading">
             <div className="mb-4 flex items-center gap-3">
               <span className="accent-dot" aria-hidden="true" />

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Play, Star, Tv } from "lucide-react";
 import { FilmPoster } from "@/components/films/film-poster";
+import { RatingDisplay } from "@/components/ratings/rating-display";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatRuntime } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -45,6 +46,12 @@ export function SeriesCard({
           <h3 className="line-clamp-2 break-words font-display text-[14.5px] leading-[1.2] text-foreground transition-colors group-hover:text-accent-hover">
             {series.title}
           </h3>
+          <RatingDisplay
+            average={series.rating_average}
+            count={series.rating_count}
+            variant="compact"
+            className="pt-0.5"
+          />
           <p className="truncate text-[11px] leading-4 text-secondary">
             {series.release_year ?? "Year TBA"}
             {series.primary_genre_name ? ` · ${series.primary_genre_name}` : ""} · {series.season_count} season{series.season_count === 1 ? "" : "s"} · {series.episode_count} episode{series.episode_count === 1 ? "" : "s"}

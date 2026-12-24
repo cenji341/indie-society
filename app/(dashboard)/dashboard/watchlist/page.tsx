@@ -10,6 +10,7 @@ import { listWatchlist, listWatchlistSeries } from "@/lib/queries/dashboard";
 import { SeriesFavoriteButton } from "@/components/series/series-favorite-button";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatRuntime, pluralize } from "@/lib/utils/format";
+import { RatingDisplay } from "@/components/ratings/rating-display";
 
 export const metadata: Metadata = { title: "Watchlist" };
 
@@ -55,6 +56,12 @@ export default async function WatchlistPage() {
                       <p className="mt-1 text-xs text-secondary">
                         Series · {item.release_year ?? "Year TBA"} · {item.season_count} season{item.season_count === 1 ? "" : "s"} · {item.episode_count} episode{item.episode_count === 1 ? "" : "s"} · {item.filmmaker_name}
                       </p>
+                      <RatingDisplay
+                        average={item.rating_average}
+                        count={item.rating_count}
+                        variant="compact"
+                        className="mt-1.5"
+                      />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Button asChild size="sm" variant="secondary">
@@ -107,6 +114,12 @@ export default async function WatchlistPage() {
                       {film.release_year ?? "Year TBA"}
                       {film.primary_genre_name ? ` · ${film.primary_genre_name}` : ""} · {formatRuntime(film.runtime_minutes)} · {film.filmmaker_name}
                     </p>
+                    <RatingDisplay
+                      average={film.rating_average}
+                      count={film.rating_count}
+                      variant="compact"
+                      className="mt-1.5"
+                    />
                     {film.tagline ? (
                       <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-secondary">{film.tagline}</p>
                     ) : null}
