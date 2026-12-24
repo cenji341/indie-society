@@ -76,7 +76,7 @@ export default async function DashboardPage({
           {canSubmit ? (
             <Button asChild>
               <Link href="/submit">
-                <Upload className="h-4 w-4" aria-hidden="true" /> Submit a film
+                <Upload className="h-4 w-4" aria-hidden="true" /> Submit a project
               </Link>
             </Button>
           ) : (
@@ -155,7 +155,7 @@ export default async function DashboardPage({
         <section className="min-w-0 rounded-md border border-border-subtle bg-card p-5 sm:p-6" aria-labelledby="recent-films-heading">
           <div className="flex items-center justify-between gap-4">
             <h2 id="recent-films-heading" className="font-display text-xl text-foreground">
-              Your films
+              Your projects
             </h2>
             <Button asChild variant="ghost" size="sm">
               <Link href="/dashboard/films">
@@ -164,8 +164,33 @@ export default async function DashboardPage({
             </Button>
           </div>
 
-          {overview.films.length > 0 ? (
+          {overview.films.length > 0 || overview.series.length > 0 ? (
             <ul className="mt-4 divide-y divide-border-subtle">
+              {overview.series.slice(0, 3).map((series) => (
+                <li key={`series-${series.id}`} className="py-3.5 first:pt-1 last:pb-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/dashboard/series/${series.id}`}
+                        className="font-medium text-foreground underline-offset-4 hover:text-accent-hover hover:underline"
+                      >
+                        {series.title}
+                      </Link>
+                      <p className="mt-1 text-xs text-muted">
+                        Series · {series.season_count} season{series.season_count === 1 ? "" : "s"} ·{" "}
+                        {series.episode_count} episode{series.episode_count === 1 ? "" : "s"} · Updated {formatDate(series.updated_at)}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <ModerationBadge status={series.moderation_status} />
+                        {series.moderation_status === "approved" ? <PublicationBadge status={series.publication_status} /> : null}
+                      </div>
+                    </div>
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={`/dashboard/series/${series.id}`}>Manage</Link>
+                    </Button>
+                  </div>
+                </li>
+              ))}
               {overview.films.slice(0, 5).map((film) => (
                 <li key={film.id} className="py-3.5 first:pt-1 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -211,7 +236,7 @@ export default async function DashboardPage({
                 action={
                   canSubmit ? (
                     <Button asChild>
-                      <Link href="/submit">Start a submission</Link>
+                      <Link href="/submit">Create a project</Link>
                     </Button>
                   ) : (
                     <Button asChild>

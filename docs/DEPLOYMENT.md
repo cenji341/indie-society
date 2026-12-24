@@ -1,10 +1,10 @@
 # Indie Society — Deployment Guide (Netlify production + Vercel reference)
 
-> **Current production status (24 December 2026):** **deployed and live at https://indiesociety.online** on **Netlify Free** (project `indie-society`, site id `3fad2a3e-a991-4bae-851d-cee4324fbf90`), with GitHub Actions CI/CD from `https://github.com/cenji341/indie-society` (`main`), Porkbun DNS `A @ 75.2.60.5` + `CNAME www indie-society.netlify.app`, Let's Encrypt TLS + forced HTTPS, canonical www→apex 301, and Supabase Auth Site URL/redirect allow list updated. The authoritative runbook is [PRODUCTION_OPERATIONS.md](PRODUCTION_OPERATIONS.md) and current verification status is [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
+> **Current production status (24 December 2026):** **deployed and live at https://indiesociety.online** on **Netlify Free** (project `indie-society`, site id `3fad2a3e-a991-4bae-851d-cee4324fbf90`), with GitHub Actions CI/CD from `https://github.com/cenji341/indie-society` (`main`), Porkbun DNS `A @ 75.2.60.5` + `CNAME www indie-society.netlify.app`, Let's Encrypt TLS + forced HTTPS, canonical www→apex 301, and Supabase Auth Site URL/redirect allow list updated. Resend custom SMTP/auth emails, Netlify scheduled `email-worker` (5 min), contact forwarding, encrypted weekly backups to private repo with verified restore, and API rate limiting are configured. Phase 2.0 adds series/episodes, mandatory per-work YouTube distribution authorization evidence, and manual-first YouTube Studio distribution (automatic API uploads preserved behind `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false`). The authoritative runbook is [PRODUCTION_OPERATIONS.md](PRODUCTION_OPERATIONS.md), Phase 2.0 details are in [PHASE_2_0_YOUTUBE.md](PHASE_2_0_YOUTUBE.md), and verification status is [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
 >
 > **Vercel status:** a Vercel account/team ("Indie Society", Hobby) exists, but publishing (CLI login/token creation, GitHub App import, folder deploy) is blocked by Vercel email identity verification sent to `crazzycarter341@gmail.com`. No Vercel deployment exists; do not create a duplicate deployment without owner decision. The Vercel reference steps below remain for a future migration only.
 >
-> **Supabase production status:** project `npxhpftsogmnwakgfrkz`; 16 migrations applied (3 new: `20261223130000_engagement_and_beta.sql`, `20261223130100_filmmaker_imdb_view.sql`, `20261223130200_harden_feedback_inserts.sql`); 8 curated films published, Hands private draft, admin `cenji`. Remaining owner blockers: custom SMTP/real auth email verification, Resend + scheduler for `/api/cron/email` (Vercel cron does not run on Netlify), backups/PITR + restore drill, legal/operator contact details.
+> **Supabase production status:** project `npxhpftsogmnwakgfrkz`; 30 migrations applied through Phase 2.0 (`20261224010000`–`20261224011000` latest), additive only; 8 curated films published, Hands private draft, admin `cenji`. Resend/SMTP/scheduled email worker/contact forwarding/encrypted backups verified. Remaining owner/legal blockers: qualified legal review of YouTube Distribution Agreement and policies, Google OAuth verification completion + official channel consent/connection, and operator legal-entity/contact review. Detailed runbook: [PHASE_2_0_YOUTUBE.md](PHASE_2_0_YOUTUBE.md).
 
 ## Legacy Vercel reference checklist (not the active deployment)
 
@@ -63,7 +63,10 @@
 | `RESEND_API_KEY` | Yes for email | Server-only Resend sending key |
 | `EMAIL_FROM` | Yes for email | Verified sender, e.g. `Indie Society <notifications@your-domain.com>` |
 | `EMAIL_REPLY_TO` | Optional | Monitored reply address |
-| `CRON_SECRET` | Yes for worker | Long random secret; Vercel Cron sends it as Bearer token |
+| `CRON_SECRET` | Yes for worker | Long random secret; scheduler sends it as Bearer token |
+| `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` | Phase 2.0 | Server-only Google OAuth Web client credentials; redirect URI `https://indiesociety.online/admin/youtube/oauth/callback` |
+| `YOUTUBE_TOKEN_ENCRYPTION_KEY` | Phase 2.0 | 64 hex chars AES-256-GCM key for server-only YouTube OAuth token storage |
+| `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED` | Phase 2.0 | Keep `false` for manual-first launch; set `true` only after Google verification/API audit approval |
 
 **Do not add** `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` or `E2E_*` to production Vercel env. `SUPABASE_ACCESS_TOKEN` is a Management API personal token for local tooling only. Never prefix server secrets with `NEXT_PUBLIC_`.
 

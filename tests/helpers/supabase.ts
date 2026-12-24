@@ -130,6 +130,80 @@ export async function cleanupTestUsers(admin: SupabaseClient, userIds: string[])
 
   const { data: films } = await admin.from("films").select("id").in("owner_id", userIds);
   const filmIds = ((films ?? []) as Array<{ id: string }>).map((film) => film.id);
+  const { data: seriesRows } = await admin.from("series").select("id").in("owner_id", userIds);
+  const seriesIds = ((seriesRows ?? []) as Array<{ id: string }>).map((series) => series.id);
+  const { data: episodeRows } = seriesIds.length > 0
+    ? await admin.from("series_episodes").select("id").in("series_id", seriesIds)
+    : { data: [] as Array<{ id: string }> };
+  const episodeIds = ((episodeRows ?? []) as Array<{ id: string }>).map((episode) => episode.id);
+
+  // Audit rows are append-only/immutable even for service_role; deleting test
+  // works/actors nulls their FK references via allowed FK maintenance. Any
+  // orphan test audit rows are purged by the documented owner maintenance purge.
+
+  // Phase 2 tables include immutable evidence rows and records without cascade
+  // to profiles; remove test-owned distribution, removal and YouTube records.
+  if (filmIds.length > 0 || episodeIds.length > 0 || seriesIds.length > 0) {
+    const uploadIds = new Set<string>();
+    const uploadLookups: Array<[string, string[]]> = [
+      ["owner_id", userIds],
+      ["film_id", filmIds],
+      ["episode_id", episodeIds],
+      ["series_id", seriesIds],
+    ];
+    for (const [column, ids] of uploadLookups) {
+      if (ids.length === 0) continue;
+      const { data } = await admin.from("youtube_uploads").select("id").in(column, ids);
+      for (const row of (data ?? []) as Array<{ id: string }>) uploadIds.add(row.id);
+    }
+    if (uploadIds.size > 0) {
+      const ids = [...uploadIds];
+      await admin.from("youtube_publication_events").delete().in("upload_id", ids);
+      await admin.from("youtube_uploads").delete().in("id", ids);
+    }
+    const removalLookups: Array<[string, string[]]> = [
+      ["requester_id", userIds],
+      ["film_id", filmIds],
+      ["episode_id", episodeIds],
+      ["series_id", seriesIds],
+    ];
+    for (const [column, ids] of removalLookups) {
+      if (ids.length === 0) continue;
+      await admin.from("distribution_removal_requests").delete().in(column, ids);
+    }
+    const authLookups: Array<[string, string[]]> = [
+      ["user_id", userIds],
+      ["film_id", filmIds],
+      ["episode_id", episodeIds],
+      ["series_id", seriesIds],
+    ];
+    for (const [column, ids] of authLookups) {
+      if (ids.length === 0) continue;
+      await admin.from("distribution_authorizations").delete().in(column, ids);
+    }
+  }
+  for (const seriesId of seriesIds) {
+    const seriesPath = `/admin/series/${seriesId}`;
+    const { data: seriesNotifRows } = await admin
+      .from("notifications")
+      .select("id")
+      .contains("metadata", { series_id: seriesId });
+    const seriesNotificationIds = ((seriesNotifRows ?? []) as Array<{ id: string }>).map((row) => row.id);
+    if (seriesNotificationIds.length > 0) {
+      await admin.from("email_outbox").delete().in("notification_id", seriesNotificationIds);
+      await admin.from("notifications").delete().in("id", seriesNotificationIds);
+    }
+    await admin.from("email_outbox").delete().eq("link_path", seriesPath);
+    await admin.from("notifications").delete().eq("link_path", seriesPath);
+  }
+  for (const seriesId of seriesIds) {
+    const { data: listed } = await admin.storage.from("series-media").list(seriesId, { limit: 100 });
+    const paths = (listed ?? []).map((item) => `${seriesId}/${item.name}`);
+    if (paths.length > 0) await admin.storage.from("series-media").remove(paths);
+  }
+  if (seriesIds.length > 0) {
+    await admin.from("series").delete().in("id", seriesIds);
+  }
 
   for (const userId of userIds) {
     for (const bucket of ["avatars", "submission-media"] as const) {
@@ -193,6 +267,28 @@ export async function cleanupTestUsers(admin: SupabaseClient, userIds: string[])
   for (const userId of userIds) {
     await admin.auth.admin.deleteUser(userId);
   }
+}
+
+/** Records the mandatory YouTube distribution acceptance needed for new film submissions. */
+export async function authorizeFilmForTest(client: SupabaseClient, filmId: string): Promise<void> {
+  const { error } = await client.rpc("record_distribution_authorization", {
+    p_work_type: "film",
+    p_film_id: filmId,
+    p_episode_id: null,
+    p_checkbox_1: true,
+    p_checkbox_2: true,
+    p_rights_declarations: {
+      music: true,
+      footage: true,
+      artwork: true,
+      performances: true,
+      other_third_party: true,
+      notes: "Test authorization evidence only.",
+    },
+    p_ip_address: null,
+    p_user_agent: "vitest",
+  });
+  if (error) throw new Error(`film authorization setup failed: ${error.message}`);
 }
 
 /** Finds and removes any leftover test accounts (emails prefixed e2e_/test_/probe_). */

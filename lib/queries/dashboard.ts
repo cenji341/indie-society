@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { listOwnerSeries, type OwnerSeriesListItem } from "@/lib/queries/series";
 import type {
   FilmCredit,
   FilmFeedbackRow,
@@ -35,6 +36,7 @@ export interface OwnerFilmListItem {
 export interface DashboardOverview {
   filmmakerProfile: FilmmakerProfile | null;
   films: OwnerFilmListItem[];
+  series: OwnerSeriesListItem[];
   counts: {
     total: number;
     draft: number;
@@ -43,6 +45,9 @@ export interface DashboardOverview {
     approved: number;
     rejected: number;
     published: number;
+    seriesTotal: number;
+    seriesPublished: number;
+    episodesTotal: number;
   };
   recentFeedback: FilmFeedbackRow[];
   unreadNotifications: number;
@@ -89,7 +94,7 @@ export async function getDashboardOverview(
 ): Promise<DashboardOverview> {
   const supabase = await createClient();
 
-  const [filmmakerRes, filmsRes, feedbackRes, notificationsRes, favoritesRes, revisionsRes] =
+  const [filmmakerRes, filmsRes, feedbackRes, notificationsRes, favoritesRes, revisionsRes, series, seriesFavoritesRes] =
     await Promise.all([
       supabase
         .from("filmmaker_profiles")
@@ -115,6 +120,8 @@ export async function getDashboardOverview(
         .is("read_at", null),
       supabase.from("user_favorites").select("film_id", { count: "exact", head: true }).eq("user_id", userId),
       supabase.from("film_revisions").select("film_id").eq("submitted_by", userId).eq("status", "pending"),
+      listOwnerSeries(userId),
+      supabase.from("user_series_favorites").select("series_id", { count: "exact", head: true }).eq("user_id", userId),
     ]);
 
   const filmmakerProfile = (filmmakerRes.data ?? null) as unknown as FilmmakerProfile | null;
@@ -136,6 +143,9 @@ export async function getDashboardOverview(
     approved: films.filter((f) => f.moderation_status === "approved").length,
     rejected: films.filter((f) => f.moderation_status === "rejected").length,
     published: films.filter((f) => f.publication_status === "published").length,
+    seriesTotal: series.length,
+    seriesPublished: series.filter((s) => s.publication_status === "published").length,
+    episodesTotal: series.reduce((total, item) => total + item.episode_count, 0),
   };
 
   const allFeedback = (feedbackRes.data ?? []) as unknown as FilmFeedbackRow[];
@@ -158,10 +168,11 @@ export async function getDashboardOverview(
   return {
     filmmakerProfile,
     films,
+    series,
     counts,
     recentFeedback: allFeedback.slice(0, 5),
     unreadNotifications: notificationsRes.count ?? 0,
-    watchlistCount: favoritesRes.count ?? 0,
+    watchlistCount: (favoritesRes.count ?? 0) + (seriesFavoritesRes.count ?? 0),
     completion,
   };
 }
@@ -284,6 +295,19 @@ export async function listWatchlist(): Promise<PublishedFilm[]> {
   const { data: films } = await supabase.from("published_films").select("*").in("id", ids);
   const byId = new Map(((films ?? []) as unknown as PublishedFilm[]).map((film) => [film.id, film]));
   return ids.map((id) => byId.get(id)).filter((film): film is PublishedFilm => Boolean(film));
+}
+
+export async function listWatchlistSeries() {
+  const supabase = await createClient();
+  const { data: favs } = await supabase
+    .from("user_series_favorites")
+    .select("series_id, created_at")
+    .order("created_at", { ascending: false });
+  const ids = ((favs ?? []) as Array<{ series_id: string }>).map((row) => row.series_id);
+  if (ids.length === 0) return [];
+  const { data: series } = await supabase.from("published_series").select("*").in("id", ids);
+  const byId = new Map(((series ?? []) as Array<{ id: string }>).map((item) => [item.id, item]));
+  return ids.map((id) => byId.get(id)).filter(Boolean) as import("@/types/domain").PublishedSeries[];
 }
 
 export async function getFavoriteFilmIds(userId: string): Promise<Set<string>> {

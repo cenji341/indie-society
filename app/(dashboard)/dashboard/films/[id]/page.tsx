@@ -20,7 +20,11 @@ import { ModerationBadge, PublicationBadge } from "@/components/films/status-bad
 import { PosterPlaceholder } from "@/components/films/film-poster";
 import { ConfirmActionButton } from "@/components/dashboard/confirm-action-button";
 import { requireUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
 import { getOwnerFilmDetail } from "@/lib/queries/dashboard";
+import { listOwnerRemoveableWorks } from "@/lib/queries/series";
+import { RemovalRequestForm } from "@/components/series/removal-request-form";
+import { YOUTUBE_AGREEMENT_VERSION } from "@/lib/policy/youtube-distribution";
 import { deleteDraftAction, withdrawRevisionAction } from "@/lib/actions/films";
 import { ownerCanEditFilm } from "@/lib/permissions/status";
 import { publicStorageUrl } from "@/lib/utils/storage";
@@ -51,6 +55,43 @@ export default async function OwnerFilmDetailPage({
   const revisionSubmitted = firstParam(sp.revision_submitted) === "1";
 
   const { film, credits, media, genreIds, genres, pendingRevision, feedback, previewUrls } = detail;
+  const supabase = await createClient();
+  const [authRes, removalRes, removeableWorks] = await Promise.all([
+    supabase
+      .from("distribution_authorizations")
+      .select("id, agreement_version, status, accepted_at, accepted_email, checkbox_1_accepted, checkbox_2_accepted")
+      .eq("work_type", "film")
+      .eq("film_id", film.id)
+      .order("accepted_at", { ascending: false }),
+    supabase
+      .from("distribution_removal_requests")
+      .select("id, work_title, scope, reason, status, staff_notes, created_at")
+      .eq("requester_id", user.id)
+      .eq("work_type", "film")
+      .eq("film_id", film.id)
+      .order("created_at", { ascending: false }),
+    listOwnerRemoveableWorks(user.id),
+  ]);
+  const authorizations = (authRes.data ?? []) as Array<{
+    id: string;
+    agreement_version: string;
+    status: string;
+    accepted_at: string;
+    accepted_email: string;
+    checkbox_1_accepted: boolean;
+    checkbox_2_accepted: boolean;
+  }>;
+  const removalRequests = (removalRes.data ?? []) as Array<{
+    id: string;
+    work_title: string;
+    scope: string;
+    reason: string;
+    status: string;
+    staff_notes: string | null;
+    created_at: string;
+  }>;
+  const latestAuth = authorizations[0] ?? null;
+  const openRemoval = removalRequests.some((request) => request.status === "open" || request.status === "under_review");
   const editable = ownerCanEditFilm(film.moderation_status);
   const published = film.publication_status === "published";
 
@@ -517,6 +558,51 @@ export default async function OwnerFilmDetailPage({
           </p>
         </Card>
       )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-5 sm:p-6">
+          <h2 className="font-display text-xl text-foreground">YouTube distribution authorization</h2>
+          {latestAuth ? (
+            <dl className="mt-4 space-y-2.5 text-sm">
+              <div className="flex justify-between gap-4"><dt className="text-secondary">Status</dt><dd className="text-foreground">{latestAuth.status}{latestAuth.agreement_version === YOUTUBE_AGREEMENT_VERSION ? " (current version)" : ` (${latestAuth.agreement_version})`}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-secondary">Agreement version</dt><dd className="text-foreground">{latestAuth.agreement_version}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-secondary">Accepted at</dt><dd className="text-foreground">{formatDateTime(latestAuth.accepted_at)}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-secondary">Checkbox 1 (agreement)</dt><dd className={latestAuth.checkbox_1_accepted ? "text-success" : "text-muted"}>{latestAuth.checkbox_1_accepted ? "Accepted" : "No"}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-secondary">Checkbox 2 (rights)</dt><dd className={latestAuth.checkbox_2_accepted ? "text-success" : "text-muted"}>{latestAuth.checkbox_2_accepted ? "Confirmed" : "No"}</dd></div>
+            </dl>
+          ) : (
+            <p className="mt-3 text-sm leading-relaxed text-secondary">
+              No distribution authorization recorded yet. New film submissions require affirmative acceptance of the{" "}
+              <Link href="/youtube-distribution-agreement" className="text-foreground underline underline-offset-2">YouTube Distribution Agreement</Link>{" "}
+              before final submission. Existing grandfathered films are not retroactively required.
+            </p>
+          )}
+          {latestAuth ? (
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              The exact agreement text, SHA-256 hash, rights declarations and acceptance timestamp are retained privately. Staff review this evidence before any upload to the official channel.
+            </p>
+          ) : null}
+        </Card>
+        <Card className="p-5 sm:p-6">
+          <h2 className="font-display text-xl text-foreground">Removal &amp; authorization disputes</h2>
+          <p className="mt-1 text-xs leading-relaxed text-secondary">
+            Request removal or withdraw YouTube permission through the request workflow. YouTube and website distribution are separate where the agreement permits.
+          </p>
+          {openRemoval ? <Alert tone="warning" className="mt-3 text-xs">An open request is pending staff review. New YouTube uploads are blocked while it is open.</Alert> : null}
+          <div className="mt-4"><RemovalRequestForm works={removeableWorks} /></div>
+          {removalRequests.length > 0 ? (
+            <ul className="mt-4 space-y-2 text-xs">
+              {removalRequests.map((request) => (
+                <li key={request.id} className="rounded-sm border border-border-subtle bg-surface/50 p-3">
+                  <p className="font-medium text-foreground">{request.scope.replace(/_/g, " ")} · {request.reason.replace(/_/g, " ")} · {request.status}</p>
+                  <p className="mt-0.5 text-muted">{formatDateTime(request.created_at)}</p>
+                  {request.staff_notes ? <p className="mt-1 text-secondary">Staff notes: {request.staff_notes}</p> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Card>
+      </div>
     </div>
   );
 }

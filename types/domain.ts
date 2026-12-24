@@ -169,6 +169,7 @@ export interface CuratedFilmMetadata {
 export interface FilmRow {
   id: string;
   owner_id: string | null;
+  youtube_authorization_required?: boolean;
   source_type: "filmmaker_submission" | "curated_open_license";
   slug: string | null;
   title: string;
@@ -212,6 +213,225 @@ export interface FilmRow {
   created_at: string;
   updated_at: string;
   genre_slugs: string[];
+}
+
+export interface PublishedSeries {
+  id: string;
+  slug: string;
+  title: string;
+  tagline: string | null;
+  synopsis: string;
+  description: string | null;
+  release_year: number | null;
+  country: string | null;
+  language: string | null;
+  production_company: string | null;
+  release_info: string | null;
+  poster_public_path: string | null;
+  backdrop_public_path: string | null;
+  trailer_url: string | null;
+  official_website_url: string | null;
+  is_featured: boolean;
+  featured_order: number | null;
+  genre_slugs: string[];
+  published_at: string | null;
+  created_at: string;
+  primary_genre_id: string | null;
+  filmmaker_id: string;
+  filmmaker_username: string;
+  filmmaker_name: string;
+  filmmaker_display_name?: string;
+  filmmaker_avatar_path: string | null;
+  filmmaker_role: Role | null;
+  filmmaker_social_links?: Record<string, string> | null;
+  primary_genre_name: string | null;
+  primary_genre_slug: string | null;
+  season_count: number;
+  episode_count: number;
+  published_episode_count: number;
+  search_text?: string;
+}
+
+export interface PublishedEpisode {
+  id: string;
+  series_id: string;
+  season_id: string;
+  episode_number: number;
+  season_number: number;
+  season_title: string | null;
+  season_description: string | null;
+  title: string;
+  synopsis: string;
+  runtime_minutes: number | null;
+  release_date: string | null;
+  thumbnail_public_path: string | null;
+  viewing_url: string | null;
+  ai_visual_use: "none" | "minor_supporting" | "substantial" | null;
+  published_at: string | null;
+  created_at: string;
+  series_slug: string;
+  series_title: string;
+  series_synopsis: string;
+  series_poster_public_path: string | null;
+  series_backdrop_public_path: string | null;
+  series_trailer_url: string | null;
+  series_genre_slugs: string[];
+  filmmaker_id: string;
+  filmmaker_username: string;
+  filmmaker_name: string;
+  filmmaker_avatar_path: string | null;
+  filmmaker_role: Role | null;
+  filmmaker_social_links?: Record<string, string> | null;
+  owner_id: string;
+  primary_genre_name: string | null;
+  primary_genre_slug: string | null;
+}
+
+export interface SeriesRow {
+  id: string;
+  owner_id: string;
+  slug: string | null;
+  title: string;
+  tagline: string | null;
+  synopsis: string;
+  description: string | null;
+  release_year: number | null;
+  country: string | null;
+  language: string | null;
+  primary_genre_id: string | null;
+  production_company: string | null;
+  release_info: string | null;
+  official_website_url: string | null;
+  poster_path: string | null;
+  poster_public_path: string | null;
+  backdrop_path: string | null;
+  backdrop_public_path: string | null;
+  trailer_url: string | null;
+  guidelines_accepted_at: string | null;
+  moderation_status: ModerationStatus;
+  publication_status: PublicationStatus;
+  is_featured: boolean;
+  featured_order: number | null;
+  submitted_at: string | null;
+  approved_at: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  genre_slugs: string[];
+}
+
+export interface SeriesSeasonRow {
+  id: string;
+  series_id: string;
+  season_number: number;
+  title: string | null;
+  description: string | null;
+  artwork_path: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SeriesEpisodeRow {
+  id: string;
+  series_id: string;
+  season_id: string;
+  episode_number: number;
+  title: string;
+  synopsis: string;
+  runtime_minutes: number | null;
+  release_date: string | null;
+  thumbnail_path: string | null;
+  thumbnail_public_path: string | null;
+  viewing_url: string | null;
+  rights_declarations: Record<string, unknown>;
+  ai_visual_use: "none" | "minor_supporting" | "substantial" | null;
+  ai_visual_use_explanation: string | null;
+  ai_policy_version: string | null;
+  ai_confirmed_at: string | null;
+  moderation_status: ModerationStatus;
+  publication_status: PublicationStatus;
+  submitted_at: string | null;
+  approved_at: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DistributionAuthorizationRow {
+  id: string;
+  user_id: string;
+  accepted_email: string;
+  work_type: "film" | "episode";
+  film_id: string | null;
+  episode_id: string | null;
+  series_id: string | null;
+  work_title: string;
+  agreement_version: string;
+  agreement_text: string;
+  agreement_sha256: string;
+  checkbox_1_accepted: boolean;
+  checkbox_2_accepted: boolean;
+  rights_declarations: Record<string, unknown>;
+  ip_address: string | null;
+  user_agent: string | null;
+  accepted_at: string;
+  status: "active" | "superseded" | "withdrawn" | "disputed" | "revoked";
+  status_updated_at: string;
+}
+
+export interface DistributionRemovalRequestRow {
+  id: string;
+  requester_id: string;
+  work_type: "film" | "episode";
+  film_id: string | null;
+  episode_id: string | null;
+  series_id: string | null;
+  work_title: string;
+  scope: "youtube_only" | "website_only" | "both";
+  reason: string;
+  details: string | null;
+  status: "open" | "under_review" | "approved" | "denied" | "completed";
+  staff_notes: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface YoutubeUploadRow {
+  id: string;
+  work_type: "film" | "episode";
+  film_id: string | null;
+  episode_id: string | null;
+  series_id: string | null;
+  owner_id: string | null;
+  authorization_id: string | null;
+  channel_id: string | null;
+  title: string;
+  description: string;
+  description_generated_at: string | null;
+  description_updated_by: string | null;
+  source_url: string | null;
+  status: string;
+  visibility: string;
+  upload_method: "manual" | "automatic";
+  rights_approved_by: string | null;
+  rights_approved_at: string | null;
+  channel_verified: boolean;
+  channel_verified_at: string | null;
+  youtube_privacy_status: "private" | "unlisted" | "public" | null;
+  last_verified_at: string | null;
+  video_id: string | null;
+  video_url: string | null;
+  upload_error: string | null;
+  attempts: number;
+  locked_at: string | null;
+  queued_by: string | null;
+  uploaded_at: string | null;
+  published_at: string | null;
+  unpublished_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface FilmCredit {

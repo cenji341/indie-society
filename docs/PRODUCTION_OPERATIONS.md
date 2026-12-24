@@ -39,12 +39,15 @@ Set in Netlify → Project configuration → Environment variables (production c
 - `SUPABASE_SECRET_KEY` — **server-only secret** (`sb_secret_…`); used by feedback intake and email worker. Never expose or prefix `NEXT_PUBLIC_`.
 - `CRON_SECRET` — **server-only secret** for `/api/cron/email` Bearer auth.
 - `FEEDBACK_RATE_LIMIT_SALT` — **server-only secret** 32+ byte hex salt for feedback IP hashing.
+- `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` — server-only Google Cloud OAuth client `Indie Society Production` credentials (redirect URI `https://indiesociety.online/admin/youtube/oauth/callback`).
+- `YOUTUBE_TOKEN_ENCRYPTION_KEY` — server-only 64-hex-char AES-256-GCM key encrypting official channel OAuth tokens at rest in server-only `youtube_oauth_credentials`.
+- `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED` — server-side feature flag; **keep `false` for launch** (manual YouTube Studio workflow default). Set `true` only after Google OAuth verification and any required YouTube API compliance audit are approved; manual workflow remains available.
+- `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` — transactional email via Resend + Netlify scheduled `email-worker`; Supabase Auth custom SMTP uses the verified Resend domain. Verified in prior ops hardening (see docs/EMAIL_SETUP.md).
 
 ### Optional / not yet configured
 
-- `NEXT_PUBLIC_CONTACT_EMAIL` — real monitored operator inbox (currently unset; contact page explains feedback form is monitored channel).
+- `NEXT_PUBLIC_CONTACT_EMAIL` — monitored contact forwarding configured (`contact@indiesociety.online` → owner inbox); update if inbox changes.
 - `NEXT_PUBLIC_SOCIAL_INSTAGRAM`, `NEXT_PUBLIC_SOCIAL_YOUTUBE`, `NEXT_PUBLIC_SOCIAL_VIMEO`.
-- `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` — transactional email (worker returns 503 when unset).
 - Email/SMTP credentials for Supabase Auth are configured in Supabase Dashboard, not app env.
 
 Do **not** put in Netlify/production runtime: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_SERVICE_ROLE_KEY` (local tooling/tests), `E2E_*`.
@@ -74,7 +77,7 @@ Local Windows Netlify CLI build fails at plugin symlink copy (`EPERM`) without D
 - Uses `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_REF` from `.env.local` / `.local/supabase_pat.txt`.
 - Applied migrations are recorded in `supabase_migrations.schema_migrations`.
 - Migrations are additive; never run `supabase db reset` against production. Back up first once backup procedure exists.
-- Latest applied set (16): baseline 13 + `20261223130000_engagement_and_beta.sql`, `20261223130100_filmmaker_imdb_view.sql`, `20261223130200_harden_feedback_inserts.sql`.
+- Latest applied set (30): baseline 13 + engagement/beta/ops migrations (`130000`–`130500`) + all Phase 2.0 migrations `20261224010000`–`20261224011000` (series/authorization/YouTube integration/monitoring/manual workflow/agreement v2/audit-trigger FK cleanup and delete immutability). Never reset production; migrations are additive and existing data/films are preserved.
 
 ## 4. DNS / TLS operations
 
@@ -96,16 +99,13 @@ Local Windows Netlify CLI build fails at plugin symlink copy (`EPERM`) without D
 - Server errors: `instrumentation.ts` `onRequestError` logs redacted structured JSON (`server_request_error`) to Netlify function/runtime logs. Client error boundaries POST sanitised fields to `/api/client-errors` → `client_error` log lines. No third-party monitoring SaaS; view logs in Netlify → Project → Logs (functions/runtime). Logs redact keys/tokens/emails/private notes and omit stacks/cookies.
 - Analytics: first-party cookieless events in `platform_events`, admin view `/admin/analytics`. No IP/user ids/raw search text/cookies. To shorten retention, periodically delete old rows (e.g., `delete from public.platform_events where created_at < now() - interval '13 months';`) via Supabase SQL/service role.
 - Feedback/takedown queue: `/admin/feedback` (staff); member reports `/admin/reports`; deletion requests `/admin/users`.
+- Series/moderation/evidence: `/admin/series`, `/admin/authorizations`, `/admin/youtube` (staff). YouTube dashboard shows connection health (last token refresh, last API request, current error, upload/publication capability) and manual upload records; automatic upload controls are hidden unless `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=true`. OAuth tokens are encrypted in server-only `youtube_oauth_credentials` and never displayed/logged. Do not claim Google verification complete until Google approves; Google may restrict uploads/publication pending verification/API audit. Manual YouTube Studio workflow is the launch default.
 
 ## 7. Backups and recovery
 
-**Current provider status (unchanged from Phase 1.5):** Supabase reports WAL enabled, **PITR off, backups empty**; scheduled backups endpoint requires Enterprise plan (HTTP 402). Do not claim automated backups exist.
+**Current status:** Supabase provider PITR remains off and provider backups empty (Enterprise plan not purchased). A manual/CI encrypted backup routine is implemented in `.github/workflows/backup.yml` (weekly Sunday 03:17 UTC and `workflow_dispatch`): it creates an AES-256-GCM encrypted logical backup (database data, auth user metadata, storage buckets/objects, schema migrations), verifies it locally, uploads it to the private repository `cenji341/indie-society-backups` as a release, and prunes releases older than 90 days. The backup release `backup-20261224T010236Z` was verified (22 tables/244 rows/19 migrations/2 auth users/52 storage objects; isolated restore verified 0 checksum mismatches). Backup secrets are stored in GitHub Actions secrets only; never commit `BACKUP_ENCRYPTION_KEY` or backup files. Before risky schema migrations, trigger a fresh backup manually and verify it. Provider PITR remains an optional paid upgrade requiring owner approval.
 
-Recommended owner action (no purchase made):
-
-1. Create a scheduled encrypted `pg_dump` from the Supabase direct database connection string stored outside the repo, upload to encrypted off-site storage with retention, and export Storage buckets (`avatars`, `film-posters`, `film-stills`, plus `submission-media` if uploads become irreplaceable).
-2. Or upgrade Supabase plan for provider backups/PITR (cost approval required).
-3. Run a restore drill into a separate project before public launch; document schedule and owner.
+Restore outline and verification: use `scripts/verify-backup.mjs` for integrity checks and restore into an isolated schema/project before changing production; never restore over production without a verified pre-restore backup.
 
 Recovery outline:
 
@@ -127,12 +127,12 @@ Recovery outline:
 ## 9. Known production limits / owner actions
 
 1. Complete Vercel email identity verification only if deciding to migrate; current production is Netlify Free. Do not run two public deployments simultaneously.
-2. Configure custom SMTP for Supabase Auth and test real verification/reset emails.
-3. Optionally configure Resend + scheduler for `/api/cron/email` and test real inbox notification.
-4. Establish backups/PITR + restore drill.
-5. Legal review of policies and operator contact/legal entity details; set `NEXT_PUBLIC_CONTACT_EMAIL`.
+2. Custom SMTP (Resend verified domain) and Netlify scheduled `email-worker` (every 5 minutes) are configured and verified; contact forwarding `contact@indiesociety.online` → owner inbox is configured. Monitor delivery failures at `/admin/emails` and Resend.
+3. Encrypted weekly backups to private repo `cenji341/indie-society-backups` with verified restore drill; provider PITR remains off unless paid upgrade approved.
+4. **Legal review required:** qualified attorney review of the YouTube Distribution Agreement (`/youtube-distribution-agreement`), Privacy Policy, Terms and Submission Guidelines before actual third-party YouTube distribution. Operator legal entity/contact details still need finalisation.
+5. **Google/YouTube owner actions:** Google OAuth app is External and In production with sensitive scopes `youtube` and `youtube.upload`; branding/Data Access verification is not complete until Google approves. Owner approval received to proceed with verification; demo video/justifications must accurately reflect deployed app. Owner/admin must complete Google consent/MFA and select official Indie Society brand channel at `/admin/youtube`. Do not bypass API restrictions. Manual upload workflow is default; keep `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false` until verification and any API compliance audit are approved.
 6. Monitor Netlify Free credits (300/month; deploy=15) and bandwidth; upgrade/host migration requires owner approval/cost.
-7. Firefox/Safari browser QA not performed (Chromium/Playwright only).
+7. Firefox/Safari browser QA not performed (Chromium/Playwright only where installed).
 8. No paid malware scanning/CAPTCHA/WAF; monitor feedback/logs.
 
 ## 10. Useful commands

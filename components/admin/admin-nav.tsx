@@ -9,7 +9,10 @@ export function AdminNav({ isAdmin }: { isAdmin: boolean }) {
   const items = [
     { href: "/admin", label: "Overview", exact: true },
     { href: "/admin/submissions", label: "Submissions" },
+    { href: "/admin/series", label: "Series & episodes" },
     { href: "/admin/films", label: "Films & featured" },
+    { href: "/admin/authorizations", label: "Authorizations" },
+    { href: "/admin/youtube", label: "YouTube" },
     { href: "/admin/reports", label: "Reports" },
     { href: "/admin/feedback", label: "Feedback" },
     ...(isAdmin

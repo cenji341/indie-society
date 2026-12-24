@@ -11,10 +11,12 @@ import {
 } from "@/components/home/discovery-widgets";
 import { FilmRow } from "@/components/films/film-row";
 import { FilmPoster } from "@/components/films/film-poster";
+import { EpisodeRow, SeriesRow } from "@/components/series/series-card";
 import { getHomeData } from "@/lib/queries/home";
 import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
 import { listContinueWatching } from "@/lib/queries/engagement";
+import { listContinueWatchingEpisodes } from "@/lib/queries/series";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { getInitials } from "@/lib/utils/format";
 import { parseViewingVideo } from "@/lib/validation/urls";
@@ -63,12 +65,19 @@ function toHeroSlides(films: PublishedFilm[], backdrops: Record<string, string>)
 }
 
 export default async function HomePage() {
-  const [{ featured, recent, shortFilms, genres, genreRows, featuredFilmmakers, backdrops, spotlight }, ctx] =
-    await Promise.all([getHomeData(), getAuthContext()]);
-  const [favoriteIds, continueWatching] = await Promise.all([
+  const [
+    { featured, recent, shortFilms, featuredSeries, recentSeries, newEpisodes, genres, genreRows, featuredFilmmakers, backdrops, spotlight },
+    ctx,
+  ] = await Promise.all([getHomeData(), getAuthContext()]);
+  const [favoriteIds, continueWatching, continueEpisodes] = await Promise.all([
     ctx ? getFavoriteFilmIds(ctx.user.id) : Promise.resolve(new Set<string>()),
     ctx ? listContinueWatching(ctx.user.id, 8) : Promise.resolve([]),
+    ctx ? listContinueWatchingEpisodes(ctx.user.id, 8) : Promise.resolve([]),
   ]);
+  const continueEpisodeItems = continueEpisodes.map((item) => item.episode);
+  const continueEpisodeProgress = Object.fromEntries(
+    continueEpisodes.map((item) => [item.episode.id, item.percent]),
+  ) as Record<string, number>;
   const continueFilms = continueWatching.map((item) => item.film);
   const continueProgress = Object.fromEntries(
     continueWatching.map((item) => [item.film.id, item.percent]),
@@ -78,7 +87,7 @@ export default async function HomePage() {
   // the newest published films (up to four selectable previews).
   const heroFilms = featured.length > 0 ? featured.slice(0, 4) : recent.slice(0, 4);
   const heroSlides = toHeroSlides(heroFilms, backdrops);
-  const hasFilms = featured.length > 0 || recent.length > 0;
+  const hasFilms = featured.length > 0 || recent.length > 0 || featuredSeries.length > 0 || recentSeries.length > 0 || newEpisodes.length > 0;
 
   // Staff Picks are admin-featured films only — never relabel the newest
   // arrivals. New films already appear in the "Recently Added" row and /films.
@@ -139,6 +148,51 @@ export default async function HomePage() {
                   viewAllHref="/dashboard"
                   viewAllLabel="Your dashboard"
                   priorityCount={2}
+                />
+              ) : null}
+
+              {continueEpisodeItems.length > 0 ? (
+                <EpisodeRow
+                  id="continue-watching-episodes"
+                  eyebrow="Pick up where you left off"
+                  title="Continue Watching Series"
+                  episodes={continueEpisodeItems}
+                  progressByEpisodeId={continueEpisodeProgress}
+                  viewAllHref="/dashboard/watchlist"
+                  viewAllLabel="Your watchlist"
+                  priorityCount={2}
+                />
+              ) : null}
+
+              {featuredSeries.length > 0 ? (
+                <SeriesRow
+                  id="featured-series"
+                  title="Featured Series"
+                  series={featuredSeries}
+                  viewAllHref="/series"
+                  viewAllLabel="See all"
+                  priorityCount={2}
+                />
+              ) : null}
+
+              {newEpisodes.length > 0 ? (
+                <EpisodeRow
+                  id="new-episodes"
+                  title="New Episodes"
+                  episodes={newEpisodes}
+                  viewAllHref="/series"
+                  viewAllLabel="See all"
+                  priorityCount={2}
+                />
+              ) : null}
+
+              {recentSeries.length > 0 ? (
+                <SeriesRow
+                  id="recent-series"
+                  title="Recently Added Series"
+                  series={recentSeries}
+                  viewAllHref="/series"
+                  viewAllLabel="See all"
                 />
               ) : null}
 

@@ -28,7 +28,18 @@ import {
   type DraftPayload,
 } from "@/lib/actions/films";
 import { verifyUploadedImageAction } from "@/lib/actions/uploads";
+import { recordWorkAuthorizationAction } from "@/lib/actions/authorization";
 import { trackClientEvent } from "@/lib/analytics/client";
+import {
+  EMPTY_RIGHTS_DECLARATIONS,
+  RIGHTS_DECLARATION_LABELS,
+  YOUTUBE_AGREEMENT_EARLY_DISCLOSURE,
+  YOUTUBE_AGREEMENT_URL,
+  YOUTUBE_CHECKBOX_1,
+  YOUTUBE_CHECKBOX_2,
+  rightsDeclarationsComplete,
+  type RightsDeclarations,
+} from "@/lib/policy/youtube-distribution";
 import {
   basicInfoSchema,
   creditsSchema,
@@ -59,6 +70,7 @@ import {
   type AllowedImageMime,
 } from "@/lib/utils/storage";
 import type { Genre } from "@/types/domain";
+import { useUnsavedChangesWarning } from "./use-unsaved-changes";
 
 export interface WizardInitial {
   title: string;
@@ -105,6 +117,9 @@ interface WizardState {
   declarations: DeclarationsInput;
   creativeProcessNotes: string;
   releaseInfo: string;
+  youtubeRights: RightsDeclarations;
+  youtubeCheckbox1: boolean;
+  youtubeCheckbox2: boolean;
   guidelinesAccepted: boolean;
 }
 
@@ -146,6 +161,9 @@ function initialState(initial: WizardInitial): WizardState {
     declarations: { ...initial.declarations },
     creativeProcessNotes: initial.creativeProcessNotes,
     releaseInfo: initial.releaseInfo,
+    youtubeRights: { ...EMPTY_RIGHTS_DECLARATIONS },
+    youtubeCheckbox1: false,
+    youtubeCheckbox2: false,
     guidelinesAccepted: false,
   };
 }
@@ -160,7 +178,7 @@ function normalizeCredits(credits: CreditsInput): CreditsInput {
   };
 }
 
-function validateStep(step: number, state: WizardState): string[] {
+function validateStep(step: number, state: WizardState, requiresYoutubeAuthorization = true): string[] {
   const errors: string[] = [];
   if (step === 1) {
     if (state.basic.releaseYear === null) errors.push("Enter a release year.");
@@ -220,8 +238,15 @@ function validateStep(step: number, state: WizardState): string[] {
         `Creative process notes must be ${FILM_LIMITS.creativeProcessNotesMax} characters or fewer.`,
       );
     }
+    if (requiresYoutubeAuthorization) {
+      if (!rightsDeclarationsComplete(state.youtubeRights)) {
+        errors.push("Confirm all required rights declarations for YouTube distribution.");
+      }
+      if (!state.youtubeCheckbox1) errors.push("Accept the Indie Society YouTube Distribution Agreement.");
+      if (!state.youtubeCheckbox2) errors.push("Confirm that you own or control the rights necessary to grant YouTube distribution permission.");
+    }
   } else if (step === 5) {
-    for (const s of [1, 2, 3, 4]) errors.push(...validateStep(s, state));
+    for (const s of [1, 2, 3, 4]) errors.push(...validateStep(s, state, requiresYoutubeAuthorization));
     if (state.releaseInfo.trim().length > FILM_LIMITS.releaseInfoMax) {
       errors.push(`Release information must be ${FILM_LIMITS.releaseInfoMax} characters or fewer.`);
     }
@@ -351,6 +376,7 @@ export function SubmissionWizard({
   userId,
   previewUrls,
   isPublished = false,
+  hasCurrentAuthorization = false,
 }: {
   mode: "new" | "edit" | "revision";
   filmId?: string;
@@ -359,6 +385,7 @@ export function SubmissionWizard({
   userId: string;
   previewUrls: Record<string, string>;
   isPublished?: boolean;
+  hasCurrentAuthorization?: boolean;
 }) {
   const router = useRouter();
   const [state, setState] = useState<WizardState>(() => initialState(initial));
@@ -382,22 +409,14 @@ export function SubmissionWizard({
   const filesToRevoke = useRef<string[]>([]);
 
   const isRevision = mode === "revision";
+  const requiresYoutubeAuthorization = !isRevision && !hasCurrentAuthorization;
   const busy = saving || submitting || uploadingPoster || uploadingStill;
+
+  useUnsavedChangesWarning(dirty && !submitting);
 
   useEffect(() => {
     if (mode === "new") trackClientEvent({ type: "submission_start", path: "/submit" });
   }, [mode]);
-
-  useEffect(() => {
-    const handler = (event: BeforeUnloadEvent) => {
-      if (dirty && !savedAt) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty, savedAt]);
 
   useEffect(() => {
     const files = filesToRevoke.current;
@@ -430,7 +449,7 @@ export function SubmissionWizard({
   };
 
   const handleNext = () => {
-    const stepErrors = validateStep(step, state);
+    const stepErrors = validateStep(step, state, requiresYoutubeAuthorization);
     if (stepErrors.length > 0) {
       setErrors(stepErrors);
       return;
@@ -645,7 +664,7 @@ export function SubmissionWizard({
   /* ------------------------------ Final submit --------------------------- */
 
   const handleFinalSubmit = async () => {
-    const allErrors = validateStep(5, state);
+    const allErrors = validateStep(5, state, requiresYoutubeAuthorization);
     if (allErrors.length > 0) {
       setErrors(allErrors);
       const first = allErrors[0].toLowerCase();
@@ -718,6 +737,21 @@ export function SubmissionWizard({
         setGlobalError((prev) => prev ?? "We couldn't save your submission before sending it for review. Please try again.");
         return;
       }
+      const reacceptingYoutube =
+        state.youtubeCheckbox1 && state.youtubeCheckbox2 && rightsDeclarationsComplete(state.youtubeRights);
+      if (requiresYoutubeAuthorization || reacceptingYoutube) {
+        const authResult = await recordWorkAuthorizationAction({
+          workType: "film",
+          filmId: savedId,
+          checkbox1: state.youtubeCheckbox1,
+          checkbox2: state.youtubeCheckbox2,
+          rights: state.youtubeRights,
+        });
+        if (!authResult.ok) {
+          setGlobalError(authResult.error ?? "We couldn't record your YouTube distribution authorization. Please review the checkboxes and try again.");
+          return;
+        }
+      }
       const result = await submitFilmForReviewAction(savedId);
       if (!result.ok) {
         setGlobalError(result.message ?? "We couldn't submit your film right now. Please try again.");
@@ -763,6 +797,23 @@ export function SubmissionWizard({
       </div>
 
       {/* Official policy shown before the filmmaker begins submitting -------- */}
+      <section className="rounded-md border border-accent/35 bg-card p-5 sm:p-6" aria-labelledby="youtube-distribution-disclosure-heading">
+        <p className="eyebrow flex items-center gap-2">
+          <span className="accent-dot" aria-hidden="true" /> Required distribution authorization
+        </p>
+        <h2 id="youtube-distribution-disclosure-heading" className="mt-2 font-display text-2xl leading-tight text-foreground">
+          YouTube distribution permission is required to submit
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-foreground">{YOUTUBE_AGREEMENT_EARLY_DISCLOSURE}</p>
+        <p className="mt-2 text-xs leading-relaxed text-muted">
+          The full terms are in the{" "}
+          <Link href={YOUTUBE_AGREEMENT_URL} target="_blank" className="text-foreground underline underline-offset-2">
+            Indie Society YouTube Distribution Agreement
+          </Link>
+          . You will accept it affirmatively in Step 4. You can save drafts without accepting, but submission is blocked until both checkboxes and the rights declarations are completed.
+        </p>
+      </section>
+
       <section
         aria-labelledby="human-created-film-policy-notice-heading"
         className="rounded-md border border-accent/30 bg-card p-5 sm:p-6"
@@ -1438,6 +1489,82 @@ export function SubmissionWizard({
               are where you can offer clarification or evidence if a question is ever raised about AI use.
             </p>
 
+            <fieldset className="space-y-4 rounded-md border border-accent/35 bg-accent/[0.04] p-4">
+              <legend className="px-1 text-sm font-medium text-foreground">
+                YouTube distribution rights &amp; agreement{requiresYoutubeAuthorization ? " — required" : ""}
+              </legend>
+              {hasCurrentAuthorization && !isRevision ? (
+                <p className="rounded-sm border border-success/30 bg-success/10 px-3 py-2 text-xs leading-relaxed text-success">
+                  A current YouTube distribution authorization is already recorded for this film. You can leave these
+                  declarations unchecked to keep it, or affirmatively complete all declarations and both checkboxes to
+                  record a new acceptance.
+                </p>
+              ) : null}
+              <p className="text-xs leading-relaxed text-secondary">
+                Confirm you own or control the rights needed for YouTube distribution of this film. These declarations are recorded privately with your authorization evidence and reviewed by staff before any upload.
+              </p>
+              <div className="space-y-2.5">
+                {RIGHTS_DECLARATION_LABELS.map((item) => (
+                  <label key={item.key} className="flex cursor-pointer items-start gap-3 rounded-sm border border-border-subtle bg-surface/60 p-3">
+                    <Checkbox
+                      checked={state.youtubeRights[item.key]}
+                      onCheckedChange={(checked) =>
+                        update((prev) => ({
+                          ...prev,
+                          youtubeRights: { ...prev.youtubeRights, [item.key]: checked === true },
+                        }))
+                      }
+                      aria-label={item.label}
+                    />
+                    <span className="text-sm leading-relaxed text-secondary">{item.label}</span>
+                  </label>
+                ))}
+              </div>
+              <Field label="Rights notes" htmlFor="youtubeRightsNotes" hint="Optional · shared with staff reviewers">
+                <Textarea
+                  id="youtubeRightsNotes"
+                  value={state.youtubeRights.notes ?? ""}
+                  onChange={(event) =>
+                    update((prev) => ({
+                      ...prev,
+                      youtubeRights: { ...prev.youtubeRights, notes: event.target.value },
+                    }))
+                  }
+                  rows={2}
+                  maxLength={2000}
+                  placeholder="List any licenses, clearances or third-party material details staff should know."
+                />
+              </Field>
+              <div className="space-y-3 border-t border-border-subtle pt-4">
+                <label className="flex cursor-pointer items-start gap-3 rounded-sm border border-border-subtle bg-surface/60 p-3">
+                  <Checkbox
+                    id="youtubeAgreementCheckbox1"
+                    checked={state.youtubeCheckbox1}
+                    onCheckedChange={(checked) => update((prev) => ({ ...prev, youtubeCheckbox1: checked === true }))}
+                    aria-labelledby="youtube-checkbox-1-label"
+                  />
+                  <span id="youtube-checkbox-1-label" className="text-sm leading-relaxed text-secondary">
+                    <strong className="font-medium text-foreground">{YOUTUBE_CHECKBOX_1}</strong>{" "}
+                    <Link href={YOUTUBE_AGREEMENT_URL} target="_blank" className="text-foreground underline underline-offset-2">
+                      Read the full agreement
+                    </Link>
+                    .
+                  </span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-3 rounded-sm border border-border-subtle bg-surface/60 p-3">
+                  <Checkbox
+                    id="youtubeAgreementCheckbox2"
+                    checked={state.youtubeCheckbox2}
+                    onCheckedChange={(checked) => update((prev) => ({ ...prev, youtubeCheckbox2: checked === true }))}
+                    aria-labelledby="youtube-checkbox-2-label"
+                  />
+                  <span id="youtube-checkbox-2-label" className="text-sm leading-relaxed text-secondary">
+                    <strong className="font-medium text-foreground">{YOUTUBE_CHECKBOX_2}</strong>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
             <fieldset className="space-y-3">
               <legend className="text-[13px] font-medium text-foreground">Availability &amp; content notes</legend>
               <p className="text-xs leading-relaxed text-muted">
@@ -1625,6 +1752,18 @@ export function SubmissionWizard({
                     {state.declarations.aiVisualUse
                       ? AI_VISUAL_USE_LABELS[state.declarations.aiVisualUse]
                       : "Not answered"}
+                  </span>
+                </li>
+                <li className="flex items-start justify-between gap-3 sm:col-span-2">
+                  <span className="text-secondary">YouTube distribution authorization</span>
+                  <span className="text-right text-foreground">
+                    {state.youtubeCheckbox1 && state.youtubeCheckbox2 && rightsDeclarationsComplete(state.youtubeRights)
+                      ? "Accepted — recorded on submit"
+                      : hasCurrentAuthorization
+                        ? "Current authorization on record"
+                        : isRevision
+                          ? "Not required for a revision proposal"
+                          : "Not accepted"}
                   </span>
                 </li>
               </ul>

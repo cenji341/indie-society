@@ -64,7 +64,7 @@ export async function SiteHeader({ unreadCount: providedUnread }: { unreadCount?
         <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
           <Button asChild variant="ghost" size="sm" className="h-9 text-[13px]">
             <Link href="/submit">
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Submit Film
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Submit Project
             </Link>
           </Button>
           {ctx ? (

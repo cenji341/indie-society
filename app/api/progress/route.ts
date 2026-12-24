@@ -25,23 +25,34 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: "Invalid progress" }, { status: 400 });
   }
-  const { filmId, positionSeconds, durationSeconds, completed } = parsed.data;
+  const { filmId, episodeId, positionSeconds, durationSeconds, completed } = parsed.data;
 
   const supabase = await createClient();
   const allowed = await rateLimitIdentifier(supabase, "progress", ctx.user.id, 240, 300);
   if (!allowed) {
     return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   }
-  const { error } = await supabase.from("user_film_progress").upsert(
-    {
-      user_id: ctx.user.id,
-      film_id: filmId,
-      position_seconds: positionSeconds,
-      duration_seconds: durationSeconds,
-      completed,
-    },
-    { onConflict: "user_id,film_id" },
-  );
+  const { error } = filmId
+    ? await supabase.from("user_film_progress").upsert(
+        {
+          user_id: ctx.user.id,
+          film_id: filmId,
+          position_seconds: positionSeconds,
+          duration_seconds: durationSeconds,
+          completed,
+        },
+        { onConflict: "user_id,film_id" },
+      )
+    : await supabase.from("user_episode_progress").upsert(
+        {
+          user_id: ctx.user.id,
+          episode_id: episodeId as string,
+          position_seconds: positionSeconds,
+          duration_seconds: durationSeconds,
+          completed,
+        },
+        { onConflict: "user_id,episode_id" },
+      );
   if (error) {
     return NextResponse.json({ ok: false }, { status: 403 });
   }

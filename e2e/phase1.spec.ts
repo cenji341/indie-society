@@ -311,14 +311,17 @@ test("Workflow B — filmmaker onboarding", async ({ page }) => {
 
   // Dashboard now shows filmmaker actions.
   await page.goto("/dashboard");
-  await expect(page.getByRole("link", { name: "Submit a film" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Submit a project" }).first()).toBeVisible();
 });
 
 test("Workflow C — film submission with uploads, draft persistence, resume and submit", async ({ page }) => {
   await signInThroughUi(page, FILMMAKER_EMAIL, FILMMAKER_PASSWORD);
 
   await page.goto("/submit");
+  await expect(page.getByRole("heading", { name: "What type of project are you submitting?" })).toBeVisible();
+  await page.getByRole("link", { name: "Submit a film", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Submit a film" })).toBeVisible();
+  await expect(page.getByText("YouTube distribution permission is required to submit").first()).toBeVisible();
 
   // The Human-Created Film Policy is displayed before the filmmaker begins.
   await expect(page.getByRole("heading", { name: "Human-Created Film Policy" }).first()).toBeVisible();
@@ -427,6 +430,13 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
     .locator("#aiVisualUseExplanation")
     .fill("AI-assisted cleanup on two background plates; all principal animation is hand-made.");
   await page.locator("#creativeProcessNotes").fill(CREATIVE_NOTES);
+  await page.getByRole("checkbox", { name: "Music and soundtrack rights are owned or licensed." }).check();
+  await page.getByRole("checkbox", { name: "All footage and visual material is original or cleared for this use." }).check();
+  await page.getByRole("checkbox", { name: "Poster, backdrop and thumbnail artwork is owned or licensed." }).check();
+  await page.getByRole("checkbox", { name: "Performer and cast permissions are in place." }).check();
+  await page.getByRole("checkbox", { name: "Other third-party material (if any) is cleared or disclosed." }).check();
+  await page.getByRole("checkbox", { name: /I have read and agree to the Indie Society YouTube Distribution Agreement/ }).check();
+  await page.getByRole("checkbox", { name: /I confirm that I own or control the rights necessary to grant this permission/ }).check();
   await page.getByRole("button", { name: "Continue" }).click();
 
   // Step 5 — review and submit.
@@ -959,7 +969,7 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   await expect(rail.getByRole("link", { name: "Filmmakers", exact: true })).toBeVisible();
   const libraryNav = publicPage.getByRole("navigation", { name: "Library navigation" });
   await expect(libraryNav.getByRole("link", { name: "Watchlist", exact: true })).toBeVisible();
-  await expect(libraryNav.getByRole("link", { name: "Submit Film", exact: true })).toBeVisible();
+  await expect(libraryNav.getByRole("link", { name: "Submit Project", exact: true })).toBeVisible();
   await expect(rail.getByRole("link", { name: "Log in", exact: true })).toBeVisible();
   await rail.getByRole("link", { name: "Filmmakers", exact: true }).hover();
   await expect(rail.getByRole("link", { name: "Filmmakers", exact: true }).getByRole("tooltip")).toHaveText("Filmmakers");
@@ -1138,7 +1148,13 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   await signInThroughUi(adminPage, adminUser.email, adminUser.password);
   await adminPage.goto("/admin/emails");
   await expect(adminPage.getByRole("heading", { name: "Email delivery" })).toBeVisible();
-  await expect(adminPage.getByText("Email provider not configured.")).toBeVisible();
+  const emailEnv = loadEnv();
+  const providerConfigured = Boolean(emailEnv.RESEND_API_KEY && emailEnv.EMAIL_FROM);
+  if (providerConfigured) {
+    await expect(adminPage.getByText("Provider: Resend (configured)")).toBeVisible();
+  } else {
+    await expect(adminPage.getByText("Email provider not configured.")).toBeVisible();
+  }
   await expect(adminPage.getByText("Worker authentication not configured.")).toHaveCount(0);
   const emailRow = adminPage.locator("tbody tr", { hasText: emailTitle }).first();
   await expect(emailRow).toBeVisible();
@@ -1320,12 +1336,14 @@ test("Phase 1.5 — security headers, CSP, health probe and authenticated email 
   expect(healthRes.status()).toBe(200);
   const healthText = await healthRes.text();
   const health = JSON.parse(healthText);
+  const healthEnv = loadEnv();
+  const emailProviderConfigured = Boolean(healthEnv.RESEND_API_KEY && healthEnv.EMAIL_FROM);
   expect(health).toMatchObject({
     status: "ok",
     service: "indie-society",
     checks: { app: "ok", database: "ok", email_worker_auth: "configured" },
   });
-  expect(health.checks.email_provider).toBe("not_configured");
+  expect(health.checks.email_provider).toBe(emailProviderConfigured ? "configured" : "not_configured");
   expect(healthText).not.toMatch(/sb_secret_|sb_publishable_|eyJ[a-zA-Z0-9_-]{10,}|service_role|RESEND_API_KEY|SUPABASE/i);
 
   // Cron worker endpoint: unauthenticated and wrongly authenticated requests are rejected.
@@ -1736,7 +1754,7 @@ test("Responsive layout checks across 320–1920px viewports", async ({ page, br
   const privatePages: Array<{ name: string; page: Page; url: string; readyText: string }> = [
     { name: "dashboard", page, url: "/dashboard", readyText: "Welcome back" },
     { name: "submission-wizard", page, url: `/submit/${filmId}?revision=1`, readyText: "Propose changes" },
-    { name: "my-films", page, url: "/dashboard/films", readyText: "My films" },
+    { name: "my-projects", page, url: "/dashboard/films", readyText: "My projects" },
     { name: "admin-dashboard", page: mod.page, url: "/admin", readyText: "Pending submissions" },
     { name: "admin-review", page: mod.page, url: `/admin/submissions/${filmId}`, readyText: FILM_TITLE },
     { name: "admin-feedback", page: mod.page, url: "/admin/feedback", readyText: "Feedback & reports" },

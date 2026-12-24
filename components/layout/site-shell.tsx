@@ -7,29 +7,12 @@ import { getVerifiedDiscordInviteUrl } from "@/lib/config/community";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Shared page shell. `withSideRail` is enabled for the public-facing site only
- * so dashboards and admin keep their own dedicated navigation without a
- * duplicate rail.
+ * Shared application shell used by public, dashboard, submission and staff
+ * layouts. The global navigation rail and mobile drawer remain available on
+ * every main application page so visitors can always return home and move
+ * between streaming, creator and staff areas without duplicate headers.
  */
-export async function SiteShell({
-  children,
-  withSideRail = false,
-}: {
-  children: React.ReactNode;
-  withSideRail?: boolean;
-}) {
-  if (!withSideRail) {
-    return (
-      <div className="flex min-h-dvh flex-col">
-        <SiteHeader />
-        <main id="main" className="flex flex-1 flex-col">
-          {children}
-        </main>
-        <SiteFooter />
-      </div>
-    );
-  }
-
+export async function SiteShell({ children }: { children: React.ReactNode }) {
   const ctx = await getAuthContext();
   const avatarUrl = ctx ? publicStorageUrl("avatars", ctx.profile.avatar_path) : null;
   let unreadCount = 0;

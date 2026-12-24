@@ -10,6 +10,8 @@ import { ConfirmActionButton } from "@/components/dashboard/confirm-action-butto
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { deleteDraftAction } from "@/lib/actions/films";
+import { deleteSeriesDraftAction } from "@/lib/actions/series";
+import { listOwnerSeries } from "@/lib/queries/series";
 import { canSubmitFilms } from "@/lib/permissions/roles";
 import { MODERATION_STATUS_LABELS } from "@/lib/permissions/status";
 import { publicStorageUrl } from "@/lib/utils/storage";
@@ -18,7 +20,7 @@ import { firstParam } from "@/lib/validation/queries";
 import { cn } from "@/lib/utils/cn";
 import type { FilmRow, ModerationStatus } from "@/types/domain";
 
-export const metadata: Metadata = { title: "My films" };
+export const metadata: Metadata = { title: "My projects" };
 
 interface OwnerListRow {
   id: string;
@@ -60,6 +62,7 @@ export default async function DashboardFilmsPage({
   const justSubmitted = firstParam(params.submitted) === "1";
 
   const supabase = await createClient();
+  const series = await listOwnerSeries(user.id);
   const [filmsRes, revisionsRes] = await Promise.all([
     supabase
       .from("films")
@@ -98,6 +101,18 @@ export default async function DashboardFilmsPage({
     }
   }
 
+  const privateSeriesPaths = [
+    ...series.map((item) => item.poster_path).filter((path): path is string => Boolean(path)),
+  ];
+  if (privateSeriesPaths.length > 0) {
+    const { data: signed } = await supabase.storage
+      .from("submission-media")
+      .createSignedUrls([...new Set(privateSeriesPaths)], 3600);
+    for (const item of signed ?? []) {
+      if (item.path && item.signedUrl) signedPosterMap[item.path] = item.signedUrl;
+    }
+  }
+
   const countFor = (key: string) =>
     allFilms.filter((film) => {
       if (key === "all") return true;
@@ -119,22 +134,87 @@ export default async function DashboardFilmsPage({
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow flex items-center gap-2">
-            <span className="accent-dot" aria-hidden="true" /> Submissions
+            <span className="accent-dot" aria-hidden="true" /> Projects
           </p>
-          <h1 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">My films</h1>
+          <h1 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">My projects</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-secondary">
-            Drafts, submissions in review, films with requested changes and everything that has been approved
-            or published.
+            Films and episodic series in draft, review, changes requested, approved or published states.
           </p>
         </div>
         {canSubmit ? (
           <Button asChild>
             <Link href="/submit">
-              <Plus className="h-4 w-4" aria-hidden="true" /> New submission
+              <Plus className="h-4 w-4" aria-hidden="true" /> New project
             </Link>
           </Button>
         ) : null}
       </header>
+
+      {series.length > 0 ? (
+        <section aria-labelledby="my-series-heading" className="space-y-3">
+          <h2 id="my-series-heading" className="font-display text-xl text-foreground">Series projects</h2>
+          <ul className="space-y-4">
+            {series.map((item) => {
+              const posterUrl = item.poster_public_path
+                ? publicStorageUrl("series-media", item.poster_public_path)
+                : item.poster_path
+                  ? signedPosterMap[item.poster_path] ?? null
+                  : null;
+              const editable = item.moderation_status === "draft" || item.moderation_status === "changes_requested";
+              return (
+                <li key={item.id} className="rounded-md border border-border-subtle bg-card p-4 sm:p-5">
+                  <div className="flex gap-4 sm:gap-5">
+                    <Link href={`/dashboard/series/${item.id}`} className="relative block w-[72px] shrink-0 overflow-hidden rounded-xs sm:w-[92px]" aria-label={`Open ${item.title}`}>
+                      <div className="poster-frame rounded-xs">
+                        {posterUrl ? <Image src={posterUrl} alt="" fill sizes="92px" className="object-cover" /> : <PosterPlaceholder title={item.title} />}
+                      </div>
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="font-display text-xl leading-tight text-foreground">
+                            <Link href={`/dashboard/series/${item.id}`} className="underline-offset-4 hover:text-accent-hover hover:underline">{item.title}</Link>
+                          </h3>
+                          <p className="mt-1 text-xs text-secondary">
+                            Series · {item.release_year ?? "Year TBA"} · {item.season_count} season{item.season_count === 1 ? "" : "s"} · {item.episode_count} episode{item.episode_count === 1 ? "" : "s"} ({item.published_episode_count} published · {item.draft_episode_count} draft)
+                            {item.primary_genre_name ? ` · ${item.primary_genre_name}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-accent-hover">Series</span>
+                          <ModerationBadge status={item.moderation_status} />
+                          {item.moderation_status === "approved" ? <PublicationBadge status={item.publication_status} /> : null}
+                        </div>
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        {editable ? (
+                          <Button asChild size="sm"><Link href={`/submit/series/${item.id}`}>Continue editing</Link></Button>
+                        ) : null}
+                        <Button asChild size="sm" variant="secondary"><Link href={`/dashboard/series/${item.id}`}>Manage series</Link></Button>
+                        {item.publication_status === "published" && item.slug ? (
+                          <Button asChild size="sm" variant="ghost"><Link href={`/series/${item.slug}`}>View public page <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></Link></Button>
+                        ) : null}
+                        {item.moderation_status === "draft" ? (
+                          <ConfirmActionButton
+                            label={<><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete draft</>}
+                            title={`Delete “${item.title}”?`}
+                            description="This permanently removes the series draft, its seasons, episodes and uploaded artwork. This cannot be undone."
+                            confirmLabel="Delete draft"
+                            pendingLabel="Deleting…"
+                            variant="ghost"
+                            size="sm"
+                            action={deleteSeriesDraftAction.bind(null, item.id)}
+                          />
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="navigation" aria-label="Filter submissions by status">
         {TABS.map((item) => {
@@ -158,38 +238,28 @@ export default async function DashboardFilmsPage({
         })}
       </div>
 
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && series.length === 0 ? (
         <EmptyState
-          title={
-            allFilms.length === 0
-              ? "No films yet"
-              : `No films in “${TABS.find((item) => item.key === tab)?.label ?? tab}”`
-          }
+          title="No projects yet"
           description={
-            allFilms.length === 0
-              ? canSubmit
-                ? "Every filmmaker starts with a first draft. Build your submission step by step and save it whenever you need."
-                : "Activate your filmmaker profile to start submitting films for review."
-              : "Try a different status filter to see the rest of your films."
+            canSubmit
+              ? "Create a standalone film or an episodic series. You can save a draft at any point and return when you're ready."
+              : "Activate your filmmaker profile to start submitting projects for review."
           }
           action={
-            allFilms.length === 0 ? (
-              canSubmit ? (
-                <Button asChild>
-                  <Link href="/submit">Start a submission</Link>
-                </Button>
-              ) : (
-                <Button asChild>
-                  <Link href="/dashboard/filmmaker">Activate filmmaker profile</Link>
-                </Button>
-              )
+            canSubmit ? (
+              <Button asChild>
+                <Link href="/submit">Create a project</Link>
+              </Button>
             ) : (
-              <Button asChild variant="secondary">
-                <Link href="/dashboard/films">Show all films</Link>
+              <Button asChild>
+                <Link href="/dashboard/filmmaker">Activate filmmaker profile</Link>
               </Button>
             )
           }
         />
+      ) : filtered.length === 0 ? (
+        <p className="rounded-md border border-dashed border-border p-5 text-sm text-secondary">No film projects match this status filter.</p>
       ) : (
         <ul className="space-y-4">
           {filtered.map((film) => {

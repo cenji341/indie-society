@@ -141,9 +141,10 @@ export const socialLinksSchema = z
     x: optionalHttpsUrlSchema(),
     letterboxd: optionalHttpsUrlSchema(),
     youtube: optionalHttpsUrlSchema(),
+    tiktok: optionalHttpsUrlSchema().default(""),
     vimeo: optionalHttpsUrlSchema(),
   })
-  .default({ instagram: "", x: "", letterboxd: "", youtube: "", vimeo: "" });
+  .default({ instagram: "", x: "", letterboxd: "", youtube: "", tiktok: "", vimeo: "" });
 
 export type SocialLinksInput = z.infer<typeof socialLinksSchema>;
 
@@ -155,7 +156,7 @@ export function emptyToNull(value: string | null | undefined): string | null {
 export function parseSocialLinks(value: unknown): Record<string, string> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const out: Record<string, string> = {};
-  for (const key of ["instagram", "x", "letterboxd", "youtube", "vimeo"]) {
+  for (const key of ["instagram", "x", "letterboxd", "youtube", "tiktok", "vimeo"]) {
     const v = (value as Record<string, unknown>)[key];
     if (typeof v === "string" && isHttpsUrl(v)) out[key] = v;
   }

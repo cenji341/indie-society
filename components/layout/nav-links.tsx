@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils/cn";
 
 const LINKS = [
   { href: "/films", label: "Discover" },
+  { href: "/series", label: "Series" },
   { href: "/filmmakers", label: "Filmmakers" },
   { href: "/about", label: "About" },
 ];

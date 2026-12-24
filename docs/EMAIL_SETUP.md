@@ -1,22 +1,22 @@
-# Indie Society — Transactional Email Setup (Phase 1.5)
+# Indie Society — Transactional Email Setup
 
-This document explains how to turn on real transactional email delivery for Indie Society. The application code, database outbox, admin view and worker are implemented and tested; **actual delivery is blocked until the operator configures the provider and verifies a real inbox** (see Section 8).
+Last updated: 24 December 2026. The provider, SMTP, scheduler and outbox delivery are **configured and verified in production**; this guide remains the reference for setup/troubleshooting and for re-verifying after credential or DNS changes.
 
 ## 1. Current delivery status
 
-| Item | Status on 23 December 2026 |
+| Item | Status on 24 December 2026 |
 | --- | --- |
 | In-app notifications (source of truth) | Working and verified end-to-end |
-| Database outbox + `notifications` trigger | Applied in migration `20261223100000_email_outbox.sql` |
-| Worker endpoint `/api/cron/email` | Implemented; rejects unauthenticated requests |
-| Local `CRON_SECRET` | Present in gitignored `.env.local` for local auth tests |
-| `RESEND_API_KEY` / `EMAIL_FROM` | **Not configured** |
-| Outbound provider delivery | **Not verified / none sent** — do not claim email delivery works |
-| Supabase Auth custom SMTP | **Not configured**; built-in SMTP is rate-limited (2/hour) |
+| Database outbox + `notifications` trigger | Applied (`20261223100000_email_outbox.sql`) and verified |
+| Worker endpoint `/api/cron/email` | Implemented; rejects unauthenticated requests; scheduled via Netlify `email-worker` every 5 minutes |
+| `RESEND_API_KEY` / `EMAIL_FROM` / reply-to | Configured in Netlify production env (values server-only, not documented) |
+| Outbound provider delivery | Verified: scheduled worker delivered a controlled notification; Resend auth signup/reset emails delivered to real inbox |
+| Supabase Auth custom SMTP | Configured with Resend verified domain; signup verification and password reset verified |
 | Admin outbox page `/admin/emails` | Working and verified (masks recipients; requeue tested) |
 | Member email preference | Working (`Dashboard → Settings`); verified opt-out/in in DB and E2E |
+| Contact forwarding | `contact@indiesociety.online` → owner mailbox configured and displayed on `/contact` |
 
-While the provider is not configured, notifications still work in-app and email rows stay `queued`; the worker returns HTTP 503 `email_provider_not_configured` and never pretends a send succeeded.
+If provider config is ever removed, notifications still work in-app and email rows stay `queued`; the worker returns HTTP 503 `email_provider_not_configured` and never pretends a send succeeded.
 
 ## 2. Architecture
 

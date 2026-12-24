@@ -9,7 +9,10 @@ function encodePath(path: string): string {
 }
 
 /** Builds the public URL for an object in a public storage bucket. */
-export function publicStorageUrl(bucket: "avatars" | "film-posters" | "film-stills", path: string | null | undefined): string | null {
+export function publicStorageUrl(
+  bucket: "avatars" | "film-posters" | "film-stills" | "series-media",
+  path: string | null | undefined,
+): string | null {
   if (!path) return null;
   if (!SUPABASE_URL) return null;
   return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${encodePath(path)}`;

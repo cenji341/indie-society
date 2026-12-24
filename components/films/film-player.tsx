@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import { AlertTriangle, ExternalLink, Loader2, Play, RotateCcw } from "lucide-react";
 import type { ViewingVideoEmbed } from "@/lib/validation/urls";
@@ -39,15 +40,17 @@ function trackEvent(
   }
 }
 
+type ProgressTarget = { filmId: string } | { episodeId: string };
+
 function saveProgressBeacon(
-  filmId: string,
+  target: ProgressTarget,
   positionSeconds: number,
   durationSeconds: number,
   completed: boolean,
 ): void {
   if (typeof window === "undefined") return;
   try {
-    const body = JSON.stringify({ filmId, positionSeconds, durationSeconds, completed });
+    const body = JSON.stringify({ ...target, positionSeconds, durationSeconds, completed });
     if (typeof navigator.sendBeacon === "function") {
       const blob = new Blob([body], { type: "application/json" });
       if (navigator.sendBeacon("/api/progress", blob)) return;
@@ -77,6 +80,9 @@ export function FilmPlayer({
   title,
   posterUrl,
   filmId,
+  episodeId,
+  nextHref,
+  nextLabel,
   isAuthenticated = false,
   initialPositionSeconds = 0,
   initialCompleted = false,
@@ -85,6 +91,9 @@ export function FilmPlayer({
   title: string;
   posterUrl: string | null;
   filmId?: string;
+  episodeId?: string;
+  nextHref?: string;
+  nextLabel?: string;
   isAuthenticated?: boolean;
   initialPositionSeconds?: number;
   initialCompleted?: boolean;
@@ -107,9 +116,16 @@ export function FilmPlayer({
   const [resume, setResume] = useState<number | null>(null);
   const [completedNotice, setCompletedNotice] = useState(false);
 
+  const progressTarget: ProgressTarget | null = filmId
+    ? { filmId }
+    : episodeId
+      ? { episodeId }
+      : null;
+  const progressKey = filmId ? `film:${filmId}` : episodeId ? `episode:${episodeId}` : null;
+
   const persist = useCallback(
     (positionSeconds: number, durationSeconds: number, completed: boolean, beacon = false) => {
-      if (!isAuthenticated || !filmId) return;
+      if (!isAuthenticated || !progressTarget) return;
       const roundedPosition = Math.max(0, Math.floor(positionSeconds));
       const roundedDuration = Math.max(0, Math.floor(durationSeconds));
       if (
@@ -123,13 +139,13 @@ export function FilmPlayer({
       lastSavedRef.current = { position: roundedPosition, completed };
       completedRef.current = completed;
       if (beacon) {
-        saveProgressBeacon(filmId, roundedPosition, roundedDuration, completed);
+        saveProgressBeacon(progressTarget, roundedPosition, roundedDuration, completed);
       } else {
         void fetch("/api/progress", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            filmId,
+            ...progressTarget,
             positionSeconds: roundedPosition,
             durationSeconds: roundedDuration,
             completed,
@@ -138,7 +154,8 @@ export function FilmPlayer({
         }).catch(() => undefined);
       }
     },
-    [filmId, isAuthenticated],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isAuthenticated, progressKey],
   );
 
   // Keep native playback rate in sync when React state changes.
@@ -149,7 +166,7 @@ export function FilmPlayer({
 
   // Save progress when the tab is hidden/closed (beacon survives unload).
   useEffect(() => {
-    if (!isAuthenticated || !filmId) return;
+    if (!isAuthenticated || !progressKey) return;
     const flush = () => {
       const el = videoRef.current;
       if (!el || el.readyState < 1) return;
@@ -166,7 +183,7 @@ export function FilmPlayer({
       window.removeEventListener("pagehide", flush);
       flush();
     };
-  }, [filmId, isAuthenticated, persist]);
+  }, [progressKey, isAuthenticated, persist]);
 
   if (video.kind === "file") {
     const handleLoadedMetadata = () => {
@@ -408,8 +425,13 @@ export function FilmPlayer({
           ) : null}
 
           {completedNotice ? (
-            <div className="pointer-events-none absolute left-3 top-3 rounded-sm border border-accent/30 bg-background/95 px-3 py-1.5 text-xs text-accent-hover shadow-xl">
-              Watched to the end
+            <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2 rounded-sm border border-accent/30 bg-background/95 px-3 py-1.5 text-xs text-accent-hover shadow-xl">
+              <span>Watched to the end</span>
+              {nextHref ? (
+                <Link href={nextHref} className="font-medium text-foreground underline underline-offset-2">
+                  {nextLabel ?? "Next episode"}
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </div>

@@ -12,11 +12,14 @@ import {
   listPublishedLanguages,
   listPublishedYears,
 } from "@/lib/queries/films";
+import { SeriesGrid } from "@/components/series/series-card";
+import { listPublishedSeries } from "@/lib/queries/series";
 import {
   buildFilmsHref,
   parseFilmSearchParams,
   type RawSearchParams,
 } from "@/lib/validation/queries";
+import { cn } from "@/lib/utils/cn";
 import { pluralize } from "@/lib/utils/format";
 import { AnalyticsEvent } from "@/components/analytics/analytics";
 
@@ -33,12 +36,13 @@ export default async function FilmsPage({
   searchParams: Promise<RawSearchParams>;
 }) {
   const params = parseFilmSearchParams(await searchParams);
-  const [result, genres, years, countries, languages] = await Promise.all([
+  const [result, genres, years, countries, languages, seriesMatches] = await Promise.all([
     listPublishedFilms({ ...params }),
     listGenres(),
     listPublishedYears(),
     listPublishedCountries(),
     listPublishedLanguages(),
+    params.q ? listPublishedSeries({ q: params.q, perPage: 6 }) : Promise.resolve({ series: [], total: 0, page: 1, pageCount: 1 }),
   ]);
 
   const outOfRange = result.total > 0 && result.films.length === 0 && params.page > result.pageCount;
@@ -56,9 +60,16 @@ export default async function FilmsPage({
         />
       ) : null}
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="font-display text-[24px] leading-tight text-foreground sm:text-[28px]">
-          Discover independent film
-        </h1>
+        <div>
+          <nav aria-label="Catalogue type" className="mb-2 flex gap-1 text-xs">
+            <Link href={`/browse${params.q ? `?q=${encodeURIComponent(params.q)}` : ""}`} className="rounded-full border border-border px-3 py-1 text-secondary hover:text-foreground">All titles</Link>
+            <Link href="/films" aria-current="page" className={cn("rounded-full border border-accent/60 bg-accent/10 px-3 py-1 text-foreground")}>Films</Link>
+            <Link href={`/series${params.q ? `?q=${encodeURIComponent(params.q)}` : ""}`} className="rounded-full border border-border px-3 py-1 text-secondary hover:text-foreground">Series</Link>
+          </nav>
+          <h1 className="font-display text-[24px] leading-tight text-foreground sm:text-[28px]">
+            Discover independent film
+          </h1>
+        </div>
         <p className="text-xs text-secondary" aria-live="polite">
           {result.total === 0
             ? "No published films found"
@@ -120,6 +131,19 @@ export default async function FilmsPage({
             }
           />
         )}
+
+        {params.q && seriesMatches.series.length > 0 ? (
+          <section aria-labelledby="film-search-series-heading" className="border-t border-border-subtle pt-8">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="film-search-series-heading" className="font-display text-xl text-foreground">Series matching “{params.q}”</h2>
+                <p className="mt-0.5 text-xs text-muted">Published series and episodes also match this search.</p>
+              </div>
+              <Button asChild variant="ghost" size="sm"><Link href={`/browse?q=${encodeURIComponent(params.q)}&type=series`}>Search all series results</Link></Button>
+            </div>
+            <SeriesGrid series={seriesMatches.series} />
+          </section>
+        ) : null}
       </div>
     </div>
   );

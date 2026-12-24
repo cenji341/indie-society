@@ -33,7 +33,7 @@ export function DashboardNav({
 
   const items = [
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
-    { href: "/dashboard/films", label: "My films", icon: Film },
+    { href: "/dashboard/films", label: "My projects", icon: Film, also: ["/dashboard/series"] },
     { href: "/dashboard/watchlist", label: "Watchlist", icon: Star },
     { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
     { href: "/dashboard/filmmaker", label: "Filmmaker profile", icon: Clapperboard },
@@ -69,7 +69,9 @@ export function DashboardNav({
           const Icon = item.icon;
           const active = item.exact
             ? pathname === item.href
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            : pathname === item.href ||
+              pathname.startsWith(`${item.href}/`) ||
+              (item.also ?? []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
           return (
             <Link
               key={item.href}
@@ -109,7 +111,7 @@ function ButtonLink({ href }: { href: string }) {
       href={href}
       className="hidden h-10 items-center justify-center gap-2 rounded-sm bg-accent-strong px-4 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-strong-hover lg:flex"
     >
-      <Upload className="h-4 w-4" aria-hidden="true" /> Submit a film
+      <Upload className="h-4 w-4" aria-hidden="true" /> Submit a project
     </Link>
   );
 }

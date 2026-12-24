@@ -59,6 +59,38 @@ export async function toggleFavoriteAction(
   return { ok: true, saved: save };
 }
 
+export async function toggleSeriesFavoriteAction(
+  seriesId: string,
+  slug: string,
+  save: boolean,
+): Promise<{ ok: boolean; saved?: boolean; error?: string; requiresAuth?: boolean }> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { ok: false, requiresAuth: true, error: "Sign in to save series to your watchlist." };
+  const parsed = z.uuid().safeParse(seriesId);
+  if (!parsed.success) return { ok: false, error: "Invalid series." };
+  const supabase = await createClient();
+  if (save) {
+    const { error } = await supabase
+      .from("user_series_favorites")
+      .insert({ user_id: ctx.user.id, series_id: parsed.data });
+    if (error && error.code !== "23505") {
+      return { ok: false, error: "We couldn't save that series right now. Please try again." };
+    }
+  } else {
+    const { error } = await supabase
+      .from("user_series_favorites")
+      .delete()
+      .eq("user_id", ctx.user.id)
+      .eq("series_id", parsed.data);
+    if (error) return { ok: false, error: "We couldn't remove that series right now. Please try again." };
+  }
+  revalidatePath(`/series/${slug}`);
+  revalidatePath("/series");
+  revalidatePath("/dashboard/watchlist");
+  revalidatePath("/dashboard");
+  return { ok: true, saved: save };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Reports                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -191,6 +223,7 @@ export async function updateProfileAction(
       x: formData.get("social_x") ?? "",
       letterboxd: formData.get("social_letterboxd") ?? "",
       youtube: formData.get("social_youtube") ?? "",
+      tiktok: formData.get("social_tiktok") ?? "",
       vimeo: formData.get("social_vimeo") ?? "",
     },
     emailNotifications: formData.get("emailNotifications") === "on",

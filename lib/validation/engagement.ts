@@ -6,22 +6,33 @@ import { z } from "zod";
 
 export const MAX_FILM_SECONDS = 86400;
 
-export const playbackProgressSchema = z.object({
-  filmId: z.uuid("Invalid film"),
-  positionSeconds: z
-    .number()
-    .finite()
-    .min(0)
-    .max(MAX_FILM_SECONDS)
-    .transform((value) => Math.floor(value)),
-  durationSeconds: z
-    .number()
-    .finite()
-    .min(0)
-    .max(MAX_FILM_SECONDS)
-    .transform((value) => Math.floor(value)),
-  completed: z.boolean().default(false),
-});
+export const playbackProgressSchema = z
+  .object({
+    filmId: z.uuid("Invalid film").optional(),
+    episodeId: z.uuid("Invalid episode").optional(),
+    positionSeconds: z
+      .number()
+      .finite()
+      .min(0)
+      .max(MAX_FILM_SECONDS)
+      .transform((value) => Math.floor(value)),
+    durationSeconds: z
+      .number()
+      .finite()
+      .min(0)
+      .max(MAX_FILM_SECONDS)
+      .transform((value) => Math.floor(value)),
+    completed: z.boolean().default(false),
+  })
+  .superRefine((data, ctx) => {
+    if ((!data.filmId && !data.episodeId) || (Boolean(data.filmId) && Boolean(data.episodeId))) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["filmId"],
+        message: "Provide exactly one filmId or episodeId",
+      });
+    }
+  });
 export type PlaybackProgressInput = z.infer<typeof playbackProgressSchema>;
 
 /** Resume only meaningful positions (not the first seconds or the final credits). */

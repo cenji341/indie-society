@@ -8,6 +8,8 @@ import { buildWizardInitial } from "@/lib/submissions/initial";
 import { FilmmakerGate } from "@/components/submissions/filmmaker-gate";
 import { SubmissionWizard } from "@/components/submissions/submission-wizard";
 import { firstParam } from "@/lib/validation/queries";
+import { createClient } from "@/lib/supabase/server";
+import { YOUTUBE_AGREEMENT_VERSION } from "@/lib/policy/youtube-distribution";
 
 export const metadata: Metadata = { title: "Edit submission" };
 
@@ -30,6 +32,18 @@ export default async function EditSubmissionPage({
   const sp = await searchParams;
   const wantsRevision = firstParam(sp.revision) === "1";
   const { film, credits, media, genreIds, genres, pendingRevision, previewUrls } = detail;
+  const supabase = await createClient();
+  const { data: activeAuthorization } = await supabase
+    .from("distribution_authorizations")
+    .select("id")
+    .eq("work_type", "film")
+    .eq("film_id", film.id)
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .eq("agreement_version", YOUTUBE_AGREEMENT_VERSION)
+    .limit(1)
+    .maybeSingle();
+  const hasCurrentAuthorization = Boolean(activeAuthorization);
 
   if (wantsRevision && film.moderation_status === "approved") {
     const initial = buildWizardInitial(film, credits, media, genreIds, pendingRevision, { forRevision: true });
@@ -42,6 +56,7 @@ export default async function EditSubmissionPage({
         userId={user.id}
         previewUrls={previewUrls}
         isPublished={film.publication_status === "published"}
+        hasCurrentAuthorization={hasCurrentAuthorization}
       />
     );
   }
@@ -59,6 +74,7 @@ export default async function EditSubmissionPage({
       genres={genres}
       userId={user.id}
       previewUrls={previewUrls}
+      hasCurrentAuthorization={hasCurrentAuthorization}
     />
   );
 }

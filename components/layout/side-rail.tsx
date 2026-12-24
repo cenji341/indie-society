@@ -8,6 +8,8 @@ import {
   Film,
   Home,
   LayoutDashboard,
+  Shield,
+  Tv,
   Upload,
   UserRound,
   Users,
@@ -16,7 +18,7 @@ import {
 import { BrandMark } from "./wordmark";
 import { DiscordIcon } from "@/components/icons/discord-icon";
 import { cn } from "@/lib/utils/cn";
-import type { Role } from "@/lib/permissions/roles";
+import { isStaff, type Role } from "@/lib/permissions/roles";
 
 interface RailUser {
   displayName: string;
@@ -87,13 +89,15 @@ export function SideRail({
 
   const onFilms = pathname === "/films" || pathname.startsWith("/films/");
   const filmsAZ = onFilms && sort === "title_asc";
-  const discover = onFilms && !filmsAZ;
+  const discover = (onFilms && !filmsAZ) || pathname === "/browse";
   const onFilmmakers = pathname === "/filmmakers" || pathname.startsWith("/filmmakers/");
   const onWatchlist = pathname.startsWith("/dashboard/watchlist");
   const onSubmit = pathname === "/submit" || pathname.startsWith("/submit/");
   const onDashboard =
     Boolean(user) && pathname.startsWith("/dashboard") && !onWatchlist;
+  const onAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const onAuth = !user && (pathname === "/login" || pathname === "/signup");
+  const showStaffNav = Boolean(user && isStaff(user.role));
 
   return (
     <aside
@@ -126,6 +130,12 @@ export function SideRail({
           icon={Film}
           active={filmsAZ}
         />
+        <RailLink
+          href="/series"
+          label="Series"
+          icon={Tv}
+          active={pathname === "/series" || pathname.startsWith("/series/")}
+        />
         <RailLink href="/filmmakers" label="Filmmakers" icon={Users} active={onFilmmakers} />
       </nav>
 
@@ -138,7 +148,10 @@ export function SideRail({
           icon={Bookmark}
           active={onWatchlist}
         />
-        <RailLink href="/submit" label="Submit Film" icon={Upload} active={onSubmit} />
+        <RailLink href="/submit" label="Submit Project" icon={Upload} active={onSubmit} />
+        {showStaffNav ? (
+          <RailLink href="/admin" label="Moderation" icon={Shield} active={onAdmin} />
+        ) : null}
       </nav>
 
       <div className="mt-auto flex flex-col items-center gap-1.5">

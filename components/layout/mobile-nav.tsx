@@ -2,9 +2,27 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Home, Menu, X, Search, Film, Users, Info, LogOut, LayoutDashboard, Shield, Star, Settings, Bell, Flag } from "lucide-react";
+import {
+  Bell,
+  Bookmark,
+  Compass,
+  Film,
+  Flag,
+  Home,
+  Info,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Search,
+  Settings,
+  Shield,
+  Tv,
+  Upload,
+  Users,
+  X,
+} from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DiscordIcon } from "@/components/icons/discord-icon";
@@ -22,15 +40,30 @@ export function MobileNav({
   signOut: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "/";
+  const searchParams = useSearchParams();
+  const sort = searchParams?.get("sort") ?? null;
   const discordUrl = getVerifiedDiscordInviteUrl();
 
+  const onFilms = pathname === "/films" || pathname.startsWith("/films/");
+  const filmsAZ = onFilms && sort === "title_asc";
+
   const primary = [
-    { href: "/", label: "Home", icon: Home },
-    { href: "/films", label: "Discover films", icon: Film },
-    { href: "/filmmakers", label: "Filmmakers", icon: Users },
-    { href: "/feedback", label: "Feedback & reporting", icon: Flag },
-    { href: "/about", label: "About Indie Society", icon: Info },
+    { href: "/", label: "Home", icon: Home, active: pathname === "/" },
+    { href: "/films", label: "Discover films", icon: Compass, active: (onFilms && !filmsAZ) || pathname === "/browse" },
+    { href: "/films?sort=title_asc", label: "Films A to Z", icon: Film, active: filmsAZ },
+    { href: "/series", label: "Series", icon: Tv, active: pathname === "/series" || pathname.startsWith("/series/") },
+    { href: "/filmmakers", label: "Filmmakers", icon: Users, active: pathname === "/filmmakers" || pathname.startsWith("/filmmakers/") },
+    { href: "/feedback", label: "Feedback & reporting", icon: Flag, active: pathname === "/feedback" },
+    { href: "/about", label: "About Indie Society", icon: Info, active: pathname === "/about" },
+  ];
+
+  const library = [
+    { href: "/dashboard/watchlist", label: "Watchlist", icon: Bookmark, active: pathname.startsWith("/dashboard/watchlist") },
+    { href: "/submit", label: "Submit a project", icon: Upload, active: pathname === "/submit" || pathname.startsWith("/submit/") },
+    ...(user
+      ? [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, active: pathname.startsWith("/dashboard") && !pathname.startsWith("/dashboard/watchlist") }]
+      : []),
   ];
 
   return (
@@ -61,7 +94,9 @@ export function MobileNav({
         >
           <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
             <DialogTitle className="sr-only">Navigation menu</DialogTitle>
-            <Wordmark />
+            <span onClick={() => setOpen(false)}>
+              <Wordmark />
+            </span>
             <DialogPrimitive.Close
               className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-secondary transition-colors hover:bg-elevated hover:text-foreground"
               aria-label="Close navigation menu"
@@ -70,7 +105,7 @@ export function MobileNav({
             </DialogPrimitive.Close>
           </div>
 
-          <form action="/films" method="get" role="search" className="px-5 pt-4">
+          <form action="/films" method="get" role="search" className="px-5 pt-4" onSubmit={() => setOpen(false)}>
             <label htmlFor="mobile-search" className="sr-only">
               Search films
             </label>
@@ -92,29 +127,18 @@ export function MobileNav({
               <div className="mb-3 rounded-md border border-border-subtle bg-card p-4">
                 <p className="truncate text-sm font-medium text-foreground">{user.displayName}</p>
                 <p className="truncate text-xs text-muted">@{user.username}</p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <Button asChild size="sm" variant="secondary">
-                    <Link href="/dashboard" onClick={() => setOpen(false)}>
-                      <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> Dashboard
-                    </Link>
-                  </Button>
-                  <Button asChild size="sm">
-                    <Link href="/submit" onClick={() => setOpen(false)}>
-                      Submit a film
-                    </Link>
-                  </Button>
-                </div>
               </div>
             ) : null}
 
             <nav aria-label="Mobile" className="flex flex-col">
               {primary.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const active = item.active;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
                     onClick={() => {
                       if (item.href === "/films" && typeof window !== "undefined") {
                         const input = document.getElementById("mobile-search") as HTMLInputElement | null;
@@ -130,7 +154,7 @@ export function MobileNav({
                       active ? "bg-elevated text-foreground" : "text-secondary hover:bg-elevated hover:text-foreground",
                     )}
                   >
-                    <Icon className="h-[18px] w-[18px] text-muted" aria-hidden="true" />
+                    <Icon className={cn("h-[18px] w-[18px]", active ? "text-accent-hover" : "text-muted")} aria-hidden="true" />
                     {item.label}
                   </Link>
                 );
@@ -147,34 +171,66 @@ export function MobileNav({
                   Join our Discord
                 </a>
               ) : null}
+              <div className="my-2 h-px bg-border-subtle" aria-hidden="true" />
+              {library.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={item.active ? "page" : undefined}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm transition-colors",
+                      item.active ? "bg-elevated text-foreground" : "text-secondary hover:bg-elevated hover:text-foreground",
+                    )}
+                  >
+                    <Icon className={cn("h-4 w-4", item.active ? "text-accent-hover" : "text-muted")} aria-hidden="true" />
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
 
             {user ? (
               <>
                 <div className="my-3 h-px bg-border-subtle" />
                 <nav aria-label="Account" className="flex flex-col">
-                  <Link href="/dashboard/films" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-secondary hover:bg-elevated hover:text-foreground">
-                    <Film className="h-4 w-4 text-muted" aria-hidden="true" /> My films
-                  </Link>
-                  <Link href="/dashboard/watchlist" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-secondary hover:bg-elevated hover:text-foreground">
-                    <Star className="h-4 w-4 text-muted" aria-hidden="true" /> Watchlist
-                  </Link>
-                  <Link href="/dashboard/notifications" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-secondary hover:bg-elevated hover:text-foreground">
-                    <Bell className="h-4 w-4 text-muted" aria-hidden="true" /> Notifications
-                    {user.unreadCount > 0 ? (
-                      <span className="ml-auto rounded-full bg-accent-strong px-1.5 text-[10px] font-semibold leading-4 text-accent-ink">
-                        {user.unreadCount}
-                      </span>
-                    ) : null}
-                  </Link>
-                  <Link href="/dashboard/settings" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-secondary hover:bg-elevated hover:text-foreground">
-                    <Settings className="h-4 w-4 text-muted" aria-hidden="true" /> Settings
-                  </Link>
-                  {isStaff(user.role) ? (
-                    <Link href="/admin" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm text-secondary hover:bg-elevated hover:text-foreground">
-                      <Shield className="h-4 w-4 text-muted" aria-hidden="true" /> Moderation
-                    </Link>
-                  ) : null}
+                  {[
+                    {
+                      href: "/dashboard/films",
+                      label: "My projects",
+                      icon: Film,
+                      active: pathname.startsWith("/dashboard/films") || pathname.startsWith("/dashboard/series"),
+                    },
+                    { href: "/dashboard/notifications", label: "Notifications", icon: Bell, active: pathname.startsWith("/dashboard/notifications") },
+                    { href: "/dashboard/settings", label: "Settings", icon: Settings, active: pathname.startsWith("/dashboard/settings") },
+                    ...(isStaff(user.role)
+                      ? [{ href: "/admin", label: "Moderation", icon: Shield, active: pathname === "/admin" || pathname.startsWith("/admin/") }]
+                      : []),
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        aria-current={item.active ? "page" : undefined}
+                        onClick={() => setOpen(false)}
+                        className={cn(
+                          "flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm transition-colors",
+                          item.active ? "bg-elevated text-foreground" : "text-secondary hover:bg-elevated hover:text-foreground",
+                        )}
+                      >
+                        <Icon className={cn("h-4 w-4", item.active ? "text-accent-hover" : "text-muted")} aria-hidden="true" />
+                        {item.label}
+                        {item.label === "Notifications" && user.unreadCount > 0 ? (
+                          <span className="ml-auto rounded-full bg-accent-strong px-1.5 text-[10px] font-semibold leading-4 text-accent-ink">
+                            {user.unreadCount}
+                          </span>
+                        ) : null}
+                      </Link>
+                    );
+                  })}
                 </nav>
                 <div className="my-3 h-px bg-border-subtle" />
                 <form action={signOut}>

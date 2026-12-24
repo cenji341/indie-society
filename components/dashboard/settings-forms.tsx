@@ -132,6 +132,7 @@ export function ProfileSettingsForm({
               ["x", "X"],
               ["letterboxd", "Letterboxd"],
               ["youtube", "YouTube"],
+              ["tiktok", "TikTok"],
               ["vimeo", "Vimeo"],
             ] as const
           ).map(([key, label]) => (

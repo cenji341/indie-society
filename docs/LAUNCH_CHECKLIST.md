@@ -20,12 +20,12 @@ Legend: **DONE** (implemented and verified) · **BLOCKED** (needs owner credenti
 | CI/CD | DONE | GitHub `cenji341/indie-society` `main`; Actions run 51469569631 verified typecheck/lint/unit/build/deploy; secrets configured |
 | Vercel (preferred host) | BLOCKED | Account created but email identity verification (code to `crazzycarter341@gmail.com`) blocks CLI/token/GitHub app/deploy; no Vercel deployment exists |
 | Environment variables | DONE | Production public + server-only secrets configured in Netlify/GitHub; no secrets committed; `.env.example` documents all vars |
-| Database migrations applied | DONE | 16 migrations incl. 3 new (`130000`, `130100`, `130200`) applied via `pnpm db:push`; existing data preserved |
-| Database backups/PITR | **BLOCKED** | Provider reports PITR off, backups empty; schedule requires Enterprise; manual encrypted dump + restore drill not set up |
+| Database migrations applied | DONE | 30 migrations incl. all Phase 2.0 (`20261224010000`–`20261224011000`) applied via `pnpm db:push`; existing data/films preserved |
+| Database backups/PITR | DONE (CI encrypted backup) / PITR off | Weekly encrypted backup workflow to private repo `cenji341/indie-society-backups`; release `backup-20261224T010236Z` verified with isolated restore (0 checksum mismatches). Provider PITR remains paid option |
 | Storage buckets/policies | DONE | `submission-media` private; public buckets staff-write only; upload magic-byte verification + RLS verified by DB tests |
 | Authentication config | DONE (partial) | Supabase Site URL `https://indiesociety.online`; path-scoped redirect allow list; `mailer_autoconfirm=false`; sign-in/sign-out/session verified |
-| Real auth emails (SMTP) | **BLOCKED / NOT VERIFIED** | Built-in Supabase SMTP rate-limited; custom SMTP not configured; real-inbox verification/password reset not tested |
-| Transactional notification email | **BLOCKED / NOT VERIFIED** | No Resend key/verified sender; `/api/cron/email` returns 503 when unconfigured; Netlify has no Vercel cron — needs external scheduler/Netlify scheduled function |
+| Real auth emails (SMTP) | DONE | Resend custom SMTP on verified domain; signup verification and password reset delivered to real inbox and verified |
+| Transactional notification email | DONE | Resend sending verified; Netlify scheduled `email-worker` every 5 min delivered controlled notification; contact forwarding configured |
 | Netlify Free limits | MONITOR | 300 credits/month (deploy 15), ~100 GB bandwidth; over-limit pauses sites; no paid plan purchased; free HUD script blocked by CSP |
 
 ## 3. Streaming and catalogue
@@ -99,4 +99,9 @@ Legend: **DONE** (implemented and verified) · **BLOCKED** (needs owner credenti
 | Error monitoring | DONE | Redacted structured server logs via instrumentation + sanitised client error route/boundaries; hosted runtime logs; no paid SaaS |
 | Real browser smoke on production | DONE | Chromium desktop/tablet/mobile, HTTP/auth/feedback/playback/progress/admin-denial verified; screenshots in `.local/screenshots/prod-*` |
 | Automated test suites | DONE | TypeScript 0 errors; ESLint 0; unit 115/8 files; DB 36/4 files; E2E 14 (see final report); production build passes |
-| Launch recommendation | **LIMITED PUBLIC BETA** | Ready for limited beta with owner monitoring; close SMTP/backups/legal/email scheduling before broader commercial launch |
+| Phase 2.0 series & episodes | DONE (code/tests; production verification in final report) | Creator series wizard/dashboard, seasons/episodes, public `/series`/episode pages, `/browse`; staff moderation/publication; additive migrations applied |
+| Mandatory YouTube distribution authorization | DONE (legal review pending) | Required per new film and per episode; exact text/version/hash/evidence immutable; staff evidence viewer/export; removal/dispute blocking. **Agreement flagged for qualified legal review before third-party YouTube distribution** |
+| YouTube official channel integration | IMPLEMENTED / OWNER ACTION | External In-production OAuth client, sensitive scopes, encrypted server-only token storage, refresh/rotation, monitoring; manual YouTube Studio workflow default; automatic uploads preserved behind `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false`. Official channel consent/connection, live verification and Google OAuth verification completion require owner/Google actions; never claim verification complete early |
+| Google OAuth verification | IN PROGRESS / NOT COMPLETE | Owner approved proceeding; branding/Data Access verification + demo video must accurately reflect deployed app; submission not complete until Google confirms. Do not bypass API restrictions |
+| Global navigation consistency | DONE (code + E2E; production verification on release) | Shared classic Darkroom desktop rail + mobile drawer across public/dashboard/submission/settings/staff pages; logo/Home always `/`; staff links hidden from non-staff; active states; unsaved film/series confirmation cleared after draft save. See docs/NAVIGATION.md |
+| Launch recommendation | **LIMITED PUBLIC BETA / PHASE 2 PRE-LAUNCH GATE** | Ready for limited beta with owner monitoring; close legal review of YouTube agreement/policies, Google verification/channel connection, and owner legal-entity/contact review before real third-party YouTube distribution |

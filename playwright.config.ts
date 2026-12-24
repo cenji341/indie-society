@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 3000);
-const baseURL = `http://localhost:${PORT}`;
+const productionBaseUrl = process.env.E2E_BASE_URL?.replace(/\/$/, "");
+const baseURL = productionBaseUrl ? `${productionBaseUrl}` : `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -25,10 +26,12 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
   ],
-  webServer: {
-    command: `pnpm start --port ${PORT}`,
-    url: baseURL,
-    reuseExistingServer: true,
-    timeout: 90_000,
-  },
+  webServer: productionBaseUrl
+    ? undefined
+    : {
+        command: `pnpm start --port ${PORT}`,
+        url: baseURL,
+        reuseExistingServer: true,
+        timeout: 90_000,
+      },
 });

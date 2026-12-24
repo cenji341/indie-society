@@ -1,10 +1,10 @@
-# Indie Society — Public Beta (Phases 1.6–1.9)
+# Indie Society — Public Beta (Phases 1.6–1.9 + Phase 2.0)
 
 **Independent cinema deserves to be seen — and watched.**
 
 Indie Society is a production-deployed platform for discovering and watching independent films, with filmmaker portfolios, human-reviewed submissions and moderation. Built with **Next.js 16.5.3 (App Router)**, **React 19.3.1**, **TypeScript strict**, **Tailwind CSS 4**, **Supabase (Postgres, Auth, Storage, RLS)** and Radix/Lucide primitives. Visual system: **Classic Darkroom — Warm Charcoal & Champagne Gold**.
 
-> **Production:** https://indiesociety.online (www redirects 301 to canonical). Hosted on **Netlify Free** with GitHub Actions CI/CD (`cenji341/indie-society`, `main`); DNS at Porkbun; Supabase project `npxhpftsogmnwakgfrkz`. **Public beta status:** available for limited public testing. Remaining owner blockers: custom SMTP/real auth email verification, Resend/scheduler for transactional email, database backups/PITR + restore drill, legal/operator-contact review, and Vercel identity verification if migrating hosts. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) and [docs/PRODUCTION_OPERATIONS.md](docs/PRODUCTION_OPERATIONS.md).
+> **Production:** https://indiesociety.online (www redirects 301 to canonical). Hosted on **Netlify Free** with GitHub Actions CI/CD (`cenji341/indie-society`, `main`); DNS at Porkbun; Supabase project `npxhpftsogmnwakgfrkz`. **Phase 2.0 launch model:** films + episodic series/seasons/episodes, mandatory per-work YouTube distribution authorization with immutable evidence, and **manual YouTube Studio uploads as the default** staff workflow; the complete automatic YouTube API integration is preserved behind server-side `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false` until Google verification and any required YouTube API compliance audit are approved. Remaining owner/legal blockers: qualified legal review of the YouTube Distribution Agreement and policies, Google OAuth verification/demo completion (not submitted as complete until Google confirms), official channel connection/consent, and operator/legal-entity review. See [docs/PHASE_2_0_YOUTUBE.md](docs/PHASE_2_0_YOUTUBE.md), [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) and [docs/PRODUCTION_OPERATIONS.md](docs/PRODUCTION_OPERATIONS.md).
 
 ## Official palette (Classic Darkroom)
 
@@ -29,7 +29,17 @@ Gold is used sparingly; text on gold buttons is dark `#0E0E0D`. Fraunces (displa
 
 Human-Created Film Policy (v2026-12-23.2) applies to all submissions: films primarily/substantially composed of AI-generated visuals are not eligible; minor AI use is disclosed and human-reviewed; conventional CGI/VFX/animation is not automatically generative AI. See [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md).
 
-## What is implemented (Phases 1.6–1.9)
+## What is implemented (Phases 1.6–1.9 and Phase 2.0)
+
+### Phase 2.0 — Series, mandatory YouTube authorization and manual-first YouTube distribution
+- Episodic series/seasons/episodes: creator submission wizard and dashboard management, public `/series`, series detail and season/episode playback pages, `/browse` films + series discovery, series watchlist favorites, episode progress/Continue Watching, staff series/episode moderation and publication queues, public views with RLS isolation.
+- Mandatory YouTube Distribution Agreement acceptance for every new creator film and every episode separately: exact agreement text/version/SHA-256, account/email, work identity/title, UTC timestamp, both affirmative checkboxes, five rights declarations, IP/user-agent evidence, immutable acceptance history, staff-only evidence viewer/export, withdrawal/dispute/removal workflow that blocks new uploads. Current agreement version `2026-12-24.2` (version `.1` preserved for historical evidence); flagged for qualified legal review.
+- Staff `/admin/youtube` dashboard with **manual YouTube Studio upload workflow as the launch default**: secure authorized-source access, generated YouTube title/description with filmmaker credits and links, Copy Title / Copy Description / Copy Source URL controls, YouTube URL/video-ID validation, official channel ownership verification via YouTube Data API using the connected official channel OAuth token, explicit official embed publication, unpublishing, removal tracking and full audit history.
+- Preserved automatic YouTube integration behind `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false` by default: Google OAuth (admin-only, encrypted server-only token storage, automatic refresh/rotation, revocation handling), upload queue, private resumable upload, explicit publication, metadata updates, monitoring and removal. Automatic actions remain hidden/rejected while disabled; manual uploads stay available if enabled later.
+- Filmmaker attribution: generated YouTube descriptions include creator display name, Indie Society profile link, work link, principal credits, production company and approved website/social links; mandatory attribution cannot be removed when editing.
+- Technical hardening: `series_moderation_reviews` remains staff-only with creators reading `my_series_feedback` (no private notes leak); public series/episode views run under RLS with anon-safe helper permissions; OAuth credentials table is service-role only.
+- **Consistent global navigation:** shared Classic Darkroom side rail and mobile drawer across public, dashboard, submission, settings and staff pages; logo/Home always return to `/`; staff-only links hidden from unauthorised users; accessible active states; unsaved film/series submission confirmation without warnings after draft save. See [docs/NAVIGATION.md](docs/NAVIGATION.md).
+- See [docs/PHASE_2_0_YOUTUBE.md](docs/PHASE_2_0_YOUTUBE.md) for full migration list, OAuth/Google Cloud configuration, manual and automatic workflow details, verification status and owner/legal actions.
 
 ### Production deployment (Phase 1.6)
 - Live at `https://indiesociety.online`; Netlify Free (site `indie-society`, public visitor access enabled, Let's Encrypt TLS, `force_ssl`), Porkbun DNS `A @ 75.2.60.5` + `CNAME www indie-society.netlify.app`.
@@ -65,9 +75,9 @@ Human-Created Film Policy (v2026-12-23.2) applies to all submissions: films prim
 | --- | --- |
 | `pnpm typecheck` | Strict TypeScript — 0 errors |
 | `pnpm lint` | ESLint — 0 errors/warnings |
-| `pnpm test` | Unit/component tests — **115 tests / 8 files** |
-| `pnpm test:db` | Hosted Supabase RLS/storage/policy/engagement tests — **36 tests / 4 files** |
-| `pnpm test:e2e` | Playwright Chromium against local production server — **14 serial tests** (run after `pnpm build` + `pnpm start --port 3000`) |
+| `pnpm test` | Unit/component tests — **137 tests / 9 files** |
+| `pnpm test:db` | Hosted Supabase RLS/storage/policy/engagement/Phase 2 tests — **49 tests / 6 files** |
+| `pnpm test:e2e` | Playwright Chromium against local production server (or `E2E_BASE_URL` deployment) — **21 serial tests / 4 files** (`phase1`, `phase2`, `navigation`), run after `pnpm build` + `pnpm start --port 3000` |
 | `pnpm build` | Production build (also run in GitHub Actions on Linux) |
 | `pnpm db:push` | Applies pending migrations via Supabase Management API |
 
@@ -87,6 +97,8 @@ Required env groups are documented in [.env.example](.env.example): public Supab
 
 ## Documentation index
 
+- [docs/PHASE_2_0_YOUTUBE.md](docs/PHASE_2_0_YOUTUBE.md) — Phase 2.0 series, mandatory authorization, manual-first YouTube Studio workflow, automatic feature flag, OAuth configuration and owner/legal actions
+- [docs/NAVIGATION.md](docs/NAVIGATION.md) — shared global navigation shell, mobile drawer, active states, role visibility and unsaved-change protection
 - [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) — current DONE/BLOCKED/NOT VERIFIED beta launch gate
 - [docs/PHASE_1_6_DEPLOYMENT.md](docs/PHASE_1_6_DEPLOYMENT.md) — production hosting/domain/DNS/TLS/Supabase/env/smoke
 - [docs/PHASE_1_7_STREAMING.md](docs/PHASE_1_7_STREAMING.md) — homepage/player/search/progress/responsive

@@ -18,6 +18,7 @@ import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
 import { getFilmProgress } from "@/lib/queries/engagement";
 import { getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
+import { getPublishedYoutubeVideoForFilm } from "@/lib/queries/series";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate, formatRuntime, getInitials, hostnameOf, toIsoDuration, truncate } from "@/lib/utils/format";
 import { parseVideoEmbed, parseViewingVideo } from "@/lib/validation/urls";
@@ -72,13 +73,14 @@ export default async function FilmDetailPage({ params }: PageProps) {
   const detail = await getPublishedFilmBySlug(slug);
   if (!detail) notFound();
 
-  const { film, credits, media, curated } = detail;
+  const { film, credits, media, curated, creatorLinks } = detail;
   const ctx = await getAuthContext();
-  const [related, genres, favoriteIds, progress] = await Promise.all([
+  const [related, genres, favoriteIds, progress, officialYoutubeId] = await Promise.all([
     getRelatedPublishedFilms(film, 4),
     listGenres(),
     ctx ? getFavoriteFilmIds(ctx.user.id) : Promise.resolve(new Set<string>()),
     ctx ? getFilmProgress(ctx.user.id, film.id) : Promise.resolve(null),
+    getPublishedYoutubeVideoForFilm(film.id),
   ]);
 
   const genreNames = film.genre_slugs
@@ -91,9 +93,20 @@ export default async function FilmDetailPage({ params }: PageProps) {
   const heroBackdropUrl = backdropUrl ?? posterUrl;
   const avatarUrl = publicStorageUrl("avatars", film.filmmaker_avatar_path);
   const embed = film.trailer_url ? parseVideoEmbed(film.trailer_url) : null;
-  // Viewing links are played on this page when they are an allowlisted
-  // YouTube/Vimeo embed or a direct MP4/WebM/OGV file URL.
-  const viewingEmbed = film.viewing_url ? parseViewingVideo(film.viewing_url) : null;
+  // A verified official Indie Society YouTube upload is used for playback when
+  // available; the creator-provided source remains stored as the fallback.
+  const viewingEmbed = officialYoutubeId
+    ? {
+        kind: "iframe" as const,
+        provider: "youtube" as const,
+        id: officialYoutubeId,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${officialYoutubeId}`,
+        label: "YouTube",
+        sourceUrl: `https://www.youtube.com/watch?v=${officialYoutubeId}`,
+      }
+    : film.viewing_url
+      ? parseViewingVideo(film.viewing_url)
+      : null;
   const isCurated = film.source_type === "curated_open_license";
   const isFilmmaker = film.filmmaker_role === "filmmaker";
   const filmmakerHref =
@@ -676,6 +689,30 @@ export default async function FilmDetailPage({ params }: PageProps) {
                   </Link>
                 </Button>
               ) : null}
+              {(() => {
+                const links: Array<[string, string | null | undefined]> = [
+                  ["Official website", creatorLinks.websiteUrl],
+                  ["YouTube", creatorLinks.socialLinks?.youtube],
+                  ["Instagram", creatorLinks.socialLinks?.instagram],
+                  ["TikTok", creatorLinks.socialLinks?.tiktok],
+                  ["Vimeo", creatorLinks.socialLinks?.vimeo],
+                  ["X", creatorLinks.socialLinks?.x],
+                  ["Letterboxd", creatorLinks.socialLinks?.letterboxd],
+                ];
+                const valid = links.filter((entry): entry is [string, string] => Boolean(entry[1] && /^https:\/\//.test(entry[1] as string)));
+                if (valid.length === 0) return null;
+                return (
+                  <ul className="mt-4 space-y-2 border-t border-border-subtle pt-4 text-xs">
+                    {valid.map(([label, url]) => (
+                      <li key={label}>
+                        <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="text-secondary underline-offset-4 hover:text-foreground hover:underline">
+                          {label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()}
             </div>
           )}
 

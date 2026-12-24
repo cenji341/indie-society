@@ -1,8 +1,9 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { listFeaturedFilms, listGenres } from "./films";
+import { listFeaturedSeries, listNewEpisodes, listRecentSeries } from "./series";
 import type { FilmmakerDirectoryEntry, FilmmakerListItem } from "./filmmakers";
-import type { Genre, PublishedFilm } from "@/types/domain";
+import type { Genre, PublishedEpisode, PublishedFilm, PublishedSeries } from "@/types/domain";
 
 export interface SpotlightFilmmaker {
   filmmaker: FilmmakerDirectoryEntry;
@@ -18,6 +19,9 @@ export interface HomeData {
   featured: PublishedFilm[];
   recent: PublishedFilm[];
   shortFilms: PublishedFilm[];
+  featuredSeries: PublishedSeries[];
+  recentSeries: PublishedSeries[];
+  newEpisodes: PublishedEpisode[];
   genres: Genre[];
   genreRows: GenreFilmRow[];
   featuredFilmmakers: FilmmakerListItem[];
@@ -29,7 +33,7 @@ export interface HomeData {
 export async function getHomeData(): Promise<HomeData> {
   const supabase = await createClient();
 
-  const [featured, genres, allRes, filmmakerRowsRes, ownerRowsRes] = await Promise.all([
+  const [featured, genres, allRes, filmmakerRowsRes, ownerRowsRes, featuredSeries, recentSeries, newEpisodes] = await Promise.all([
     listFeaturedFilms(12),
     listGenres(),
     supabase
@@ -40,6 +44,9 @@ export async function getHomeData(): Promise<HomeData> {
       .limit(80),
     supabase.from("filmmaker_directory").select("*").order("created_at", { ascending: false }).limit(100),
     supabase.from("published_films").select("filmmaker_username"),
+    listFeaturedSeries(8),
+    listRecentSeries(8),
+    listNewEpisodes(10),
   ]);
 
   const allFilms = (allRes.data ?? []) as unknown as PublishedFilm[];
@@ -148,6 +155,9 @@ export async function getHomeData(): Promise<HomeData> {
     featured,
     recent,
     shortFilms,
+    featuredSeries,
+    recentSeries,
+    newEpisodes,
     genres,
     genreRows,
     featuredFilmmakers,

@@ -143,6 +143,10 @@ export interface PublishedFilmDetail {
   credits: FilmCredit[];
   media: FilmMediaRow[];
   curated: CuratedFilmMetadata | null;
+  creatorLinks: {
+    websiteUrl: string | null;
+    socialLinks: Record<string, string>;
+  };
 }
 
 export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFilmDetail | null> {
@@ -156,7 +160,7 @@ export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFil
   if (error || !film) return null;
 
   const typedFilm = film as unknown as PublishedFilm;
-  const [creditsRes, mediaRes, curatedRes] = await Promise.all([
+  const [creditsRes, mediaRes, curatedRes, creatorRes] = await Promise.all([
     supabase
       .from("credits")
       .select("id, film_id, profile_id, person_name, credit_type, display_order, created_at")
@@ -168,6 +172,9 @@ export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFil
       .eq("film_id", typedFilm.id)
       .order("display_order", { ascending: true }),
     supabase.from("curated_film_metadata").select("*").eq("film_id", typedFilm.id).maybeSingle(),
+    typedFilm.filmmaker_id && typedFilm.source_type === "filmmaker_submission"
+      ? supabase.from("profiles").select("website_url, social_links").eq("id", typedFilm.filmmaker_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   const credits = ((creditsRes.data ?? []) as unknown as FilmCredit[]).sort((a, b) => {
@@ -176,11 +183,16 @@ export async function getPublishedFilmBySlug(slug: string): Promise<PublishedFil
     return diff !== 0 ? diff : a.display_order - b.display_order;
   });
 
+  const creator = creatorRes.data as { website_url?: string | null; social_links?: Record<string, string> | null } | null;
   return {
     film: typedFilm,
     credits,
     media: (mediaRes.data ?? []) as unknown as FilmMediaRow[],
     curated: (curatedRes.data ?? null) as unknown as CuratedFilmMetadata | null,
+    creatorLinks: {
+      websiteUrl: typedFilm.official_website_url ?? creator?.website_url ?? null,
+      socialLinks: creator?.social_links ?? {},
+    },
   };
 }
 

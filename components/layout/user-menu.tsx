@@ -74,7 +74,7 @@ export function UserMenu({
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/dashboard/films">
-            <Film aria-hidden="true" /> My films
+            <Film aria-hidden="true" /> My projects
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>

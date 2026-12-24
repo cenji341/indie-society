@@ -5,7 +5,7 @@ import { LegalPage } from "@/components/shared/legal-page";
 export const metadata: Metadata = {
   title: "Privacy policy",
   description:
-    "How Indie Society collects, uses, stores and protects personal data in its public beta. Draft for legal review.",
+    "How Indie Society collects, uses, stores and protects personal data, including mandatory YouTube distribution authorization evidence. Draft for legal review.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -47,9 +47,47 @@ export default function PrivacyPage() {
         <li>Poster and still images you upload. Raw uploads are stored in a private storage bucket accessible only to you and moderators. When a film is approved and published, approved copies are placed in public storage buckets so visitors can view them; they are removed from the public buckets if the film is unpublished.</li>
         <li>Drafts, moderation status, feedback shown to you, revision proposals, moderation reviews (including private moderator notes, which you cannot see), and an audit log of moderation actions.</li>
       </ul>
+      <h3>Series, episodes and mandatory YouTube distribution authorization evidence</h3>
+      <ul>
+        <li>
+          Series and episode information (titles, synopses, seasons, episode numbers, credits, artwork, viewing
+          sources and content declarations), together with the status of drafts, submissions, moderation
+          decisions and publication.
+        </li>
+        <li>
+          For every new creator film and every series episode, the mandatory YouTube Distribution Agreement
+          acceptance evidence: your authenticated account ID, the account email at the time of acceptance,
+          the specific Work identity and title, the agreement version, the exact agreement text and its SHA-256
+          hash, the UTC acceptance timestamp, your two affirmative checkbox acceptances, your rights
+          declarations (music, footage, artwork, performances, other third-party material and optional notes),
+          your IP address and browser user-agent string when collected, and the authorization status and event
+          history (including superseded, withdrawn, disputed or revoked statuses).
+        </li>
+        <li>
+          Removal, withdrawal and dispute requests: work identity and title, requested scope (YouTube only,
+          website only or both), reason, details, request status, staff notes, resolution actor and timestamps.
+          Staff-only evidence records include staff who reviewed and approved rights, upload method (manual
+          through YouTube Studio or automated through the YouTube API), official channel ownership
+          verification, official YouTube video ID/URL, privacy status, publication/unpublication and removal
+          history, and related audit logs.
+        </li>
+        <li>
+          <strong>Official YouTube channel OAuth credentials:</strong> only an authorised administrator connects
+          the official Indie Society YouTube channel. Google OAuth access and refresh tokens for that official
+          channel are stored encrypted in a server-only database table that browser sessions cannot read. They
+          are used solely to identify the connected official channel, verify that linked videos belong to it,
+          and (when automatic uploads are enabled or a removal is completed) manage official uploads. They are
+          never exposed to creators, viewers or the browser, and are never logged. Creators and viewers do not
+          connect Google accounts to Indie Society.
+        </li>
+        <li>
+          Public playback metadata for verified official uploads (YouTube video ID, title, work association
+          and publication timestamp) is shown on public work pages when staff publish the official embed.
+        </li>
+      </ul>
       <h3>Community data</h3>
       <ul>
-        <li>Watchlist entries, notifications and their read status.</li>
+        <li>Watchlist entries, series favorites, notifications and their read status.</li>
         <li>
           Viewing progress for signed-in members on direct HTML5 video streams: film identifier, last
           position, duration, completion flag and timestamps. Progress is saved in visits of roughly 10–15
@@ -94,9 +132,10 @@ export default function PrivacyPage() {
       <h2>3. Why we use it</h2>
       <ul>
         <li>To create and secure your account, verify your email and let you reset your password.</li>
-        <li>To display your public profile, filmmaker page and published films.</li>
-        <li>To run the submission and moderation workflow, including feedback, notifications and audit records.</li>
-        <li>To provide your watchlist, viewing progress and Continue Watching row, and handle feedback and reports about content.</li>
+        <li>To display your public profile, filmmaker page and published films and series.</li>
+        <li>To run the submission, mandatory YouTube authorization, rights-review and moderation workflow, including feedback, notifications, official upload verification, publication/removal records and audit history.</li>
+        <li>To provide your watchlist, series favorites, episode progress and Continue Watching row, and handle feedback, removal/dispute requests and reports about content.</li>
+        <li>To operate the official Indie Society YouTube channel integration (manual uploads through YouTube Studio and, when enabled by an administrator, automated YouTube API uploads), including verifying that an official video belongs to the connected official channel.</li>
         <li>To measure aggregate product usage and reliability without tracking individuals.</li>
         <li>To protect the platform against abuse, fraud and security threats.</li>
       </ul>
@@ -110,12 +149,21 @@ export default function PrivacyPage() {
       <h2>4. Where your data is stored and who processes it</h2>
       <ul>
         <li><strong>Supabase</strong> provides authentication, the PostgreSQL database, file storage and APIs. Data is hosted in the Supabase project region (currently US West / Oregon).</li>
-        <li><strong>Vercel</strong> provides application hosting and processes server logs and request metadata there.</li>
+        <li><strong>Netlify</strong> provides application hosting and scheduled functions, and processes server logs and request metadata there.</li>
         <li>
-          <strong>YouTube and Vimeo</strong> receive requests when you play an embedded film or trailer on
-          Indie Society (embedded players load only after you choose to play). If a filmmaker supplies a direct
+          <strong>YouTube and Vimeo</strong> receive requests when you play an embedded film, episode or trailer
+          on Indie Society (embedded players load only after you choose to play). If a filmmaker supplies a direct
           MP4/WebM/OGV file link, your browser requests the video from that file&apos;s host, and an explicit
           link lets you open the provider&apos;s own page. Those providers&apos; own privacy policies apply.
+        </li>
+        <li>
+          <strong>Google / YouTube API Services:</strong> Indie Society uses YouTube Data API v3 to verify official
+          channel ownership and, when automatic uploads are enabled by an administrator, to upload private videos
+          and update visibility/metadata for the official Indie Society channel. Authorized staff connect the
+          official channel via Google OAuth. Google user data obtained through the official channel connection is
+          used only for these channel-integration purposes, is not sold, and is handled in accordance with the
+          Google API Services User Data Policy, including its Limited Use requirements. YouTube&apos;s own terms and
+          privacy policy apply to videos hosted on YouTube.
         </li>
         <li>Submission notifications are stored in-app; a transactional email provider (Resend) is used for notification emails only when the operator configures it. Supabase Auth sends verification and password-reset emails through the configured SMTP provider.</li>
         <li>Wikimedia Commons, YouTube and Vimeo host or embed the films themselves; request metadata is processed by those hosts when you load or play a film from them.</li>
@@ -128,17 +176,21 @@ export default function PrivacyPage() {
 
       <h2>5. How long we keep data</h2>
       <p>
-        Account, profile and submission data are kept while your account exists. Published films remain until
+        Account, profile and submission data are kept while your account exists. Published films and series remain until
         unpublished or removed. Viewing progress can be cleared by finishing the film or asking staff to
         remove it; it is deleted when your account or the film is deleted. Feedback, reports and account
         deletion requests are kept while staff review them and for a reasonable period afterwards to
         document decisions and prevent abuse. Aggregate analytics events contain no account identifiers and
         are kept for operational reporting (target: no longer than 13 months; old rows may be cleared in
         bulk). Moderation and audit records may be retained after content is removed to protect the
-        community and demonstrate fair process. Uploaded objects removed through the app are deleted from
-        active storage; backup copies expire on the provider&apos;s backup cycle. Automated backups are not
-        currently guaranteed — see the operator notes. Specific retention periods must be finalised before
-        commercial launch (owner/legal review required).
+        community and demonstrate fair process. Mandatory YouTube distribution authorization acceptances and
+        their original acceptance fields are immutable and retained with their event history, upload/publication
+        records and removal/dispute records to document consent and respond to legitimate rights inquiries;
+        withdrawn or revoked authorizations do not erase historical acceptance evidence. Official channel OAuth
+        tokens are overwritten or deleted when the channel is disconnected or authorization is revoked. Uploaded
+        objects removed through the app are deleted from active storage; backup copies expire on the provider&apos;s
+        backup cycle. Automated backups are not currently guaranteed — see the operator notes. Specific retention
+        periods must be finalised before commercial launch (owner/legal review required).
       </p>
 
       <h2>6. Your choices and rights</h2>
@@ -153,6 +205,13 @@ export default function PrivacyPage() {
           moderation history are not silently destroyed; moderation, audit and licensing records may be
           retained where necessary for community protection or legal obligations. This is a recorded request
           workflow, not instant automated deletion.
+        </li>
+        <li>
+          <strong>YouTube distribution authorization and removal requests:</strong> You can review your recorded
+          authorizations and submit a withdrawal, dispute or removal request from the film or series dashboard,
+          and you can contact staff through the <Link href="/contact">contact page</Link> or{" "}
+          <Link href="/feedback">feedback and reporting page</Link>. While a YouTube withdrawal or dispute request
+          is open, new YouTube uploads of that work are blocked while staff review it.
         </li>
         <li>
           <strong>Feedback and reports:</strong> You can contact staff without an account through the{" "}

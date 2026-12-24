@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  authorizeFilmForTest,
   cleanupTestUsers,
   createAdminClient,
   createAnonClient,
@@ -332,6 +333,7 @@ describe("RLS, privilege escalation and storage isolation", () => {
     });
     expect(noGuidelines).not.toBeNull();
 
+    await authorizeFilmForTest(filmmaker.client, filmId);
     const { error: submitError } = await filmmaker.client.rpc("submit_film_for_review", {
       p_film_id: filmId,
       p_guidelines_confirmed: true,
@@ -957,6 +959,7 @@ describe("RLS, privilege escalation and storage isolation", () => {
       .from("credits")
       .insert({ film_id: policyFilmId, person_name: "Filmmaker B", credit_type: "director", display_order: 0 });
     expect(creditError).toBeNull();
+    await authorizeFilmForTest(filmmakerB.client, policyFilmId);
     const { error: submitError } = await filmmakerB.client.rpc("submit_film_for_review", {
       p_film_id: policyFilmId,
       p_guidelines_confirmed: true,

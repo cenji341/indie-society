@@ -20,7 +20,7 @@ import {
 export const metadata: Metadata = {
   title: "Submission guidelines",
   description:
-    "How to prepare, submit and update a film on Indie Society: required details, artwork limits, rights declarations and the moderation workflow.",
+    "How to prepare, submit and update a film, series or episode on Indie Society: required details, artwork limits, rights declarations, mandatory YouTube distribution authorization and the moderation workflow.",
   alternates: { canonical: "/submission-guidelines" },
 };
 
@@ -133,12 +133,69 @@ export default function SubmissionGuidelinesPage() {
         </li>
         <li>You keep full ownership of your film. See the <Link href="/terms">Terms of Use</Link> for the limited permission you give us to display your submission materials.</li>
         <li>
-          Indie Society does not upload, host or transcode film files. You will provide a viewing link that
-          plays inside your film page: a YouTube or Vimeo link, or a direct <code>https://</code> URL to an
-          MP4, WebM or OGV video file. Other <code>https://</code> links (for example your own film website)
-          open externally as a clearly labelled &ldquo;Watch film&rdquo; link.
+          You will provide a viewing link that plays inside your work page: a YouTube or Vimeo link, or a direct{" "}
+          <code>https://</code> URL to an MP4, WebM or OGV video file. Other <code>https://</code> links (for
+          example your own film website) open externally as a clearly labelled &ldquo;Watch film&rdquo; link.
+        </li>
+        <li>
+          New creator films and series episodes must accept the mandatory{" "}
+          <Link href="/youtube-distribution-agreement">YouTube Distribution Agreement</Link>. With that
+          authorization and staff rights approval, Indie Society may also upload an approved work to its official
+          YouTube channel — manually through YouTube Studio by default, or through the YouTube API only when an
+          administrator enables automatic uploads. A verified official YouTube upload may become the playback
+          source on Indie Society. You do not need to connect a Google account.
         </li>
       </ul>
+
+      <h2 id="youtube-distribution-authorization">Mandatory YouTube distribution authorization</h2>
+      <p>
+        Indie Society requires separate affirmative acceptance of the current{" "}
+        <Link href="/youtube-distribution-agreement">Indie Society YouTube Distribution Agreement</Link> for every
+        new creator film and every series episode. Each acceptance applies only to that specific film or episode;
+        accepting for one episode does not authorize another episode, season or future work.
+      </p>
+      <ul>
+        <li>
+          <strong>Drafts and final submission:</strong> you can save drafts without accepting the agreement, but
+          final submission is blocked on the server until both checkboxes are affirmatively accepted, all
+          required rights declarations are confirmed, and the submission guidelines are accepted. Checkboxes are
+          never pre-checked.
+        </li>
+        <li>
+          <strong>Rights declarations:</strong> for each film or episode you must confirm music and soundtrack
+          rights, footage and visual material rights, poster/backdrop/thumbnail artwork rights, performer and
+          cast permissions, and that any other third-party material is cleared or disclosed. You are responsible
+          for the accuracy of these declarations; staff review them and the authorization evidence before any
+          upload or publication.
+        </li>
+        <li>
+          <strong>Evidence recorded:</strong> when you accept, Indie Society records the exact agreement text,
+          agreement version, SHA-256 hash, your authenticated account ID, account email at acceptance, work
+          identity and title, UTC timestamp, both checkbox acceptances, your rights declarations, and your IP
+          address and user-agent string when collected. Original acceptance evidence is immutable and private to
+          staff; you can view your recorded authorization status from your dashboard.
+        </li>
+        <li>
+          <strong>Lawyer review notice:</strong> the agreement is flagged for qualified legal review before
+          Indie Society distributes third-party works on YouTube. It records consent and declarations; it is not
+          independent verification that every third-party right has been cleared and is not legal advice.
+        </li>
+        <li>
+          <strong>Withdrawal, disputes and removal:</strong> you can request withdrawal or removal of YouTube
+          distribution, website distribution or both from your dashboard. While a YouTube withdrawal, dispute or
+          rights claim is open, Indie Society blocks new YouTube uploads for that work while staff review the
+          request. Approved removals hide the official embed and/or unpublish the work as requested; historical
+          authorization, dispute and audit records are retained as evidence.
+        </li>
+      </ul>
+      <p>
+        Staff may upload approved, authorized works to the official Indie Society YouTube channel. Manual uploads
+        through YouTube Studio are the launch default; automatic API uploads remain available only when a
+        server-side feature flag is enabled by an administrator. Any linked official YouTube video must be
+        verified as belonging to the connected official Indie Society channel before it is marked as an official
+        upload and used for playback. Indie Society does not claim YouTube verification is complete unless Google
+        confirms approval, and YouTube may restrict or remove videos under its own policies.
+      </p>
 
       <h2>What you will need</h2>
       <h3>1. Film information</h3>
@@ -192,7 +249,8 @@ export default function SubmissionGuidelinesPage() {
           <em>Yes, for substantial visual content</em>) under the Human-Created Film Policy (required, never
           preselected; an optional explanation may be added for minor supporting AI);
         </li>
-        <li>whether the film is already publicly available;</li>
+        <li>that you own or control the rights needed for YouTube distribution (music, footage, artwork, performances and any other third-party material), and that you have read and accept the current <Link href="/youtube-distribution-agreement">Indie Society YouTube Distribution Agreement</Link> (for films and for each series episode separately);</li>
+        <li>whether the work is already publicly available;</li>
         <li>whether it contains mature content, graphic violence or sensitive subject matter.</li>
       </ul>
       <p>
@@ -206,7 +264,7 @@ export default function SubmissionGuidelinesPage() {
       <h2>Drafts and editing</h2>
       <p>
         You can save a draft at any point from any step of the submission form and resume it later from{" "}
-        <Link href="/dashboard/films">My films</Link>. While a film is a draft or has changes requested, you
+        <Link href="/dashboard/films">My projects</Link>. While a film or series is a draft or has changes requested, you
         can edit its details, credits, artwork and links freely. Once submitted, it is locked for review.
       </p>
 
@@ -243,12 +301,23 @@ export default function SubmissionGuidelinesPage() {
         While a proposal is pending, the existing published version stays unchanged.
       </p>
 
+      <h2>Series and episodes</h2>
+      <p>
+        Episodic projects are submitted as a series with one or more seasons and episodes. Each episode requires
+        its own complete details, thumbnail, viewing source, credits, rights declarations, AI-use disclosure and
+        separate affirmative acceptance of the YouTube Distribution Agreement before it can be submitted.
+        Series and episodes are moderated and published individually after staff review. You can add episodes
+        later from your series dashboard; each new episode must pass the same mandatory authorization, rights
+        and moderation checks before any manual or automatic YouTube upload.
+      </p>
+
       <h2>Rights and ownership</h2>
       <p>
-        Filmmakers retain ownership of their films and artwork. By submitting, you confirm you have the rights
-        to share the materials and grant Indie Society a limited, non-exclusive licence to store, resize and
-        display the submission materials for the purpose of operating and promoting the platform. Full
-        wording is in the <Link href="/terms">Terms of Use</Link>.
+        Filmmakers retain ownership of their films, series, episodes and artwork. By submitting, you confirm you
+        have the rights to share the materials, grant Indie Society a limited, non-exclusive licence to store,
+        resize and display the submission materials for the purpose of operating and promoting the platform, and
+        accept the separate <Link href="/youtube-distribution-agreement">YouTube Distribution Agreement</Link>{" "}
+        where required. Full wording is in the <Link href="/terms">Terms of Use</Link>.
       </p>
 
       <h2>Need help?</h2>

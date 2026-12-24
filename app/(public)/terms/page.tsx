@@ -5,7 +5,7 @@ import { LegalPage } from "@/components/shared/legal-page";
 export const metadata: Metadata = {
   title: "Terms of use",
   description:
-    "The terms that govern your use of Indie Society in Phase 1, including filmmaker ownership and the limited licence to display submissions. Draft for legal review.",
+    "The terms that govern your use of Indie Society, including filmmaker ownership, the limited display licence and mandatory YouTube distribution authorization. Draft for legal review.",
   alternates: { canonical: "/terms" },
 };
 
@@ -39,18 +39,33 @@ export default function TermsPage() {
         other materials you submit.</strong> Indie Society does not acquire ownership of your work.
       </p>
       <p>
-        By submitting a film, you grant Indie Society a non-exclusive, worldwide, royalty-free licence to
+        By submitting a film or series, you grant Indie Society a non-exclusive, worldwide, royalty-free licence to
         store, copy, resize, cache and display the submission materials you authorise — including your
-        poster, stills, synopsis, credits, trailer link, viewing link and film information — solely to
-        operate, present and promote the platform and your film on it. This licence ends for public display
-        when your film is unpublished or removed, except for copies retained in backups for a reasonable
-        period and records kept for moderation integrity. Nothing in this licence permits Indie Society to
+        poster, stills, synopsis, credits, trailer link, viewing link and film or series information — solely to
+        operate, present and promote the platform and your work on it. This licence ends for public display
+        when your work is unpublished or removed, except for copies retained in backups for a reasonable
+        period and records kept for moderation and authorization integrity. Nothing in this licence permits Indie Society to
         sell your film, claim authorship, or use your materials outside the platform.
+      </p>
+      <h3>Mandatory YouTube distribution authorization</h3>
+      <p>
+        Every new creator film and every series episode requires a separate, affirmative acceptance of the current{" "}
+        <Link href="/youtube-distribution-agreement">Indie Society YouTube Distribution Agreement</Link> before
+        final submission. The authorization is non-exclusive and does not transfer ownership of your work. You
+        confirm that you own or control the necessary rights, including music, footage, artwork, performances and
+        any other third-party material, or have obtained the required permissions. Drafts may be saved without
+        accepting the agreement, but final submission is blocked on the server until both affirmative checkboxes
+        and all required rights declarations are accepted. Indie Society records the exact agreement text,
+        version, SHA-256 hash, UTC timestamp, account and work identifiers, declarations, and IP address and
+        user-agent evidence when collected. Original acceptance evidence is immutable and private to staff.
+        Indie Society staff must review the authorization and rights declarations before any official upload or
+        publication. The agreement is flagged for qualified legal review before actual third-party distribution
+        and does not guarantee that every third-party right has been cleared.
       </p>
 
       <h2>4. Your responsibilities</h2>
       <ul>
-        <li>You confirm that each film is your original work or that you are authorised to submit it, and that you have permission to use all supplied artwork and links.</li>
+        <li>You confirm that each film or series episode is your original work or that you are authorised to submit and distribute it, and that you have permission to use all supplied artwork and links. You are responsible for the accuracy of your music, footage, artwork, performance and other third-party rights declarations.</li>
         <li>
           You disclose honestly whether generative AI was used to create any visual elements in the film
           (<em>No</em>, <em>Yes, for minor supporting elements</em>, or <em>Yes, for substantial visual content</em>),
@@ -66,15 +81,29 @@ export default function TermsPage() {
 
       <h2>5. Submissions, moderation and publication</h2>
       <ul>
-        <li>Submitting a film places it in the moderation queue. It is not public until it is both approved and published by a moderator. We do not guarantee that any film will be approved or published, and we do not promise a review turnaround time.</li>
-        <li>Moderators may approve, request changes, reject, publish, feature or unpublish any submission, and record feedback, private notes and audit records.</li>
+        <li>Submitting a film or series/episode places it in the moderation queue. It is not public until it is both approved and published by a moderator. We do not guarantee that any film, series or episode will be approved, published, uploaded to YouTube or published on YouTube, and we do not promise a review turnaround time.</li>
+        <li>Moderators may approve, request changes, reject, publish, feature or unpublish any film, series or episode submission, and record feedback, private notes and audit records.</li>
         <li>Approved films cannot be edited directly. Changes are proposed as revisions and take effect only when a moderator approves them. Unpublishing keeps the film record in your dashboard.</li>
         <li>
-          Indie Society does not upload, host or transcode full-length films. Viewing links and trailers are
-          played through embedded third-party players (for example YouTube or Vimeo) or directly from a
-          filmmaker-supplied MP4/WebM/OGV file URL on the filmmaker&apos;s chosen host; other links open on the
-          filmmaker&apos;s chosen platform. We do not control and are not responsible for third-party content,
-          players or availability.
+          Viewing links and trailers supplied by creators are played through embedded third-party players (for
+          example YouTube or Vimeo) or directly from a creator-supplied MP4/WebM/OGV file URL on the creator&apos;s
+          chosen host; other links open on the creator&apos;s chosen platform. In addition, with the mandatory
+          YouTube distribution authorization and staff approval, Indie Society may upload an approved film or
+          episode to its official YouTube channel, either manually through YouTube Studio (the launch default)
+          or through the YouTube Data API when an administrator enables automatic uploads. Indie Society verifies
+          that a linked official video belongs to its connected official channel before using it as the official
+          Indie Society playback source. Manual uploads do not require creators or viewers to connect a Google
+          account. Indie Society does not control and is not responsible for third-party platforms, players,
+          YouTube API restrictions or availability, and YouTube may remove or restrict content under its own
+          policies.
+        </li>
+        <li>
+          <strong>Removal and disputes.</strong> Creators may request withdrawal or removal of YouTube
+          distribution, website distribution or both through the dashboard removal workflow. While a YouTube
+          withdrawal, dispute or rights claim is open, Indie Society blocks new YouTube uploads for that work
+          while staff review the request. Approved removals make the official upload private, remove the public
+          embed and/or unpublish the work as applicable; historical authorization, dispute and audit records are
+          retained as evidence of consent and resolution.
         </li>
         <li>
           <strong>Human-Created Film Policy.</strong> AI may be used as a minor supporting tool, but films
@@ -105,9 +134,12 @@ export default function TermsPage() {
 
       <h2>7. Third-party services</h2>
       <p>
-        Authentication, database and storage services are provided by Supabase. Embedded trailers are served
-        by YouTube or Vimeo. Follow-up links lead to filmmaker-selected websites. Your use of those services
-        may be subject to their own terms and privacy policies.
+        Authentication, database and storage services are provided by Supabase; application hosting and
+        scheduled functions are provided by Netlify. Embedded trailers, official uploads and other creator
+        viewing links may be served by YouTube or Vimeo. The official Indie Society YouTube channel integration
+        uses Google OAuth and YouTube API Services; YouTube&apos;s own terms and privacy policy apply to videos
+        hosted on YouTube. Follow-up links lead to filmmaker-selected websites. Your use of those services may
+        be subject to their own terms and privacy policies.
       </p>
 
       <h2>8. Disclaimers and liability</h2>

@@ -8,8 +8,9 @@ const COLUMNS = [
     heading: "Explore",
     links: [
       { href: "/films", label: "Film catalogue" },
+      { href: "/series", label: "Series catalogue" },
       { href: "/filmmakers", label: "Filmmakers" },
-      { href: "/submit", label: "Submit a film" },
+      { href: "/submit", label: "Submit a project" },
     ],
   },
   {
@@ -27,6 +28,7 @@ const COLUMNS = [
     links: [
       { href: "/privacy", label: "Privacy policy" },
       { href: "/terms", label: "Terms of use" },
+      { href: "/youtube-distribution-agreement", label: "YouTube distribution agreement" },
     ],
   },
 ];
