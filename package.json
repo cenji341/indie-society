@@ -34,7 +34,11 @@
     "backup": "node scripts/backup.mjs",
     "backup:verify": "node scripts/verify-backup.mjs",
     "smoke:prod": "node scripts/prod-smoke.mjs",
-    "ops:status": "node scripts/ops-status.mjs"
+    "ops:status": "node scripts/ops-status.mjs",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.25",
@@ -47,6 +51,7 @@
     "@radix-ui/react-tabs": "^1.2.6",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.121.0",
+    "@vinext/cloudflare": "^1.5.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "1.96.0",
@@ -55,12 +60,16 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.94.0",
+    "react-server-dom-webpack": "^19.3.1",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
+    "vinext": "^1.4.9",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
@@ -69,12 +78,16 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "cf": "^1.4.0",
     "eslint": "^9.39.0",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.30.1",
+  "type": "module"
 }
