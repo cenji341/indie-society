@@ -1,14 +1,25 @@
-name: Production checks and deploy
+name: Production release (manual approval)
 
+# The single authoritative production deployment path.
+# - Never runs on push: merging to main only runs CI checks.
+# - Manual workflow_dispatch + typed confirmation.
+# - The GitHub `production` environment requires owner approval and is
+#   restricted to the main branch.
+# - Do not enable Netlify automatic Git builds or deploy hooks alongside this.
 on:
-  push:
-    branches: [main]
-    # Documentation-only changes do not need a 15-credit production deploy on
-    # Netlify Free. Use workflow_dispatch when a docs change must be shipped.
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
   workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type RELEASE to confirm this production deployment"
+        required: true
+        default: ""
+      reason:
+        description: "Short release note / reason"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
 
 concurrency:
   group: production-deploy
@@ -16,21 +27,33 @@ concurrency:
 
 jobs:
   verify-and-deploy:
+    name: Verify, deploy and health-check production
+    if: ${{ github.event.inputs.confirm == 'RELEASE' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    environment: production
+    timeout-minutes: 25
     steps:
+      - name: Require main branch
+        if: github.ref_name != 'main'
+        run: |
+          echo "Production deployments must run from the main branch."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
         with:
-          node-version: 22
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 12.30.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -42,8 +65,9 @@ jobs:
           pnpm test
 
       - name: Build and deploy to Netlify
-        run: pnpm dlx --package=netlify-cli netlify deploy --build --prod --message "Deploy ${{ github.sha }}"
+        run: pnpm dlx --package=netlify-cli netlify deploy --build --prod --message "Release ${{ github.sha }}"
         env:
+          APP_ENV: production
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -51,3 +75,6 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://indiesociety.online
           NEXT_PUBLIC_CONTACT_EMAIL: contact@indiesociety.online
           NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
+
+      - name: Verify production health and read-only smoke checks
+        run: node scripts/prod-smoke.mjs --base https://indiesociety.online --wait-seconds 80 --require-environment

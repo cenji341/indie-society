@@ -1,0 +1,12 @@
+{
+  "production": {
+    "supabaseProjectRef": "npxhpftsogmnwakgfrkz",
+    "supabaseUrl": "https://npxhpftsogmnwakgfrkz.supabase.co",
+    "siteUrl": "https://indiesociety.online",
+    "siteHosts": ["indiesociety.online", "www.indiesociety.online"]
+  },
+  "development": {
+    "supabaseProjectRef": "uyjtemlieyigayejfjkh",
+    "supabaseUrl": "https://uyjtemlieyigayejfjkh.supabase.co"
+  }
+}

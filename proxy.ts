@@ -3,10 +3,12 @@ import { createServerClient } from "@supabase/ssr";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 import { hasSupabaseAuthCookie } from "@/lib/supabase/auth-cookie";
 import { buildCsp, SECURITY_HEADERS } from "@/lib/security/csp";
+import { resolveAppEnvironment } from "@/lib/config/environment";
 
-function applySecurityHeaders(response: NextResponse, csp: string, isHttps: boolean): NextResponse {
+function applySecurityHeaders(response: NextResponse, csp: string, isHttps: boolean, noindex: boolean): NextResponse {
   response.headers.set("Content-Security-Policy", csp);
   for (const header of SECURITY_HEADERS) response.headers.set(header.key, header.value);
+  if (noindex) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   if (isHttps) {
     response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
   }
@@ -21,6 +23,12 @@ function applySecurityHeaders(response: NextResponse, csp: string, isHttps: bool
  */
 export async function proxy(request: NextRequest) {
   const isDev = process.env.NODE_ENV === "development";
+  let noindex = false;
+  try {
+    noindex = resolveAppEnvironment() === "staging";
+  } catch {
+    noindex = false;
+  }
   const isHttps =
     request.nextUrl.protocol === "https:" ||
     request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
@@ -35,7 +43,7 @@ export async function proxy(request: NextRequest) {
   const nextResponse = () => NextResponse.next({ request: { headers: requestHeaders } });
   let response = nextResponse();
 
-  const finish = (res: NextResponse) => applySecurityHeaders(res, csp, isHttps);
+  const finish = (res: NextResponse) => applySecurityHeaders(res, csp, isHttps, noindex);
 
   const { pathname, search } = request.nextUrl;
   const isProtected =

@@ -1,40 +1,109 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  DEV_SUPABASE_PROJECT_REF,
+  PRODUCTION_SITE_HOSTS,
+  PRODUCTION_SUPABASE_PROJECT_REF,
+  extractSupabaseProjectRef,
+} from "../../lib/config/environment";
 
-/** Loads .env.local (used by integration tests and scripts). */
-export function loadEnv(): Record<string, string> {
-  const file = path.resolve(process.cwd(), ".env.local");
+const TEST_ENV_FILE = ".env.test.local";
+
+function readTestEnvFile(): Record<string, string> {
+  const file = path.resolve(process.cwd(), TEST_ENV_FILE);
+  if (!fs.existsSync(file)) {
+    throw new Error(`Missing ${TEST_ENV_FILE}. Tests require the isolated test environment (see docs/DEVELOPMENT_WORKFLOW.md).`);
+  }
   const fromFile: Record<string, string> = {};
-  if (fs.existsSync(file)) {
-    for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-      if (!line || line.startsWith("#") || !line.includes("=")) continue;
-      const idx = line.indexOf("=");
-      fromFile[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    if (!line || line.startsWith("#") || !line.includes("=")) continue;
+    const idx = line.indexOf("=");
+    fromFile[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  }
+  return fromFile;
+}
+
+function assertSafeTestEnv(env: Record<string, string | undefined>): void {
+  const url = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const ref = extractSupabaseProjectRef(env.SUPABASE_PROJECT_REF) ?? extractSupabaseProjectRef(url);
+  const declaredRef = (env.SUPABASE_PROJECT_REF ?? "").trim();
+  if (ref === PRODUCTION_SUPABASE_PROJECT_REF || declaredRef === PRODUCTION_SUPABASE_PROJECT_REF) {
+    throw new Error(`SAFETY: tests refused to run with the production Supabase project (${PRODUCTION_SUPABASE_PROJECT_REF}).`);
+  }
+  if (env.RESEND_API_KEY?.trim()) {
+    throw new Error("SAFETY: RESEND_API_KEY must not be present in the test environment.");
+  }
+  let siteHost = "";
+  try {
+    siteHost = new URL(env.NEXT_PUBLIC_SITE_URL ?? "").hostname.toLowerCase();
+  } catch {
+    siteHost = "";
+  }
+  if (siteHost && PRODUCTION_SITE_HOSTS.includes(siteHost)) {
+    throw new Error(`SAFETY: tests refused to run with the production site URL (${siteHost}).`);
+  }
+  if (url) {
+    let host = "";
+    try {
+      host = new URL(url).hostname.toLowerCase();
+    } catch {
+      throw new Error("SAFETY: NEXT_PUBLIC_SUPABASE_URL in the test environment is not a valid URL.");
+    }
+    const isLocal = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
+    if (!isLocal && ref !== DEV_SUPABASE_PROJECT_REF) {
+      throw new Error(`SAFETY: tests may only use the isolated dev Supabase project (${DEV_SUPABASE_PROJECT_REF}) or a local instance; got ${url}.`);
     }
   }
-  return { ...fromFile, ...(process.env as Record<string, string>) };
+}
+
+/** Loads .env.test.local authoritatively (never .env.local) and verifies it is isolated. */
+export function loadEnv(): Record<string, string> {
+  const fromFile = readTestEnvFile();
+  // Only allow process env values when explicitly running in the test env
+  // (run-with-env test). The env file wins over stray shell variables.
+  const fromProcess = process.env.APP_ENV === "test" ? (process.env as Record<string, string>) : {};
+  const env = { ...fromProcess, ...fromFile, APP_ENV: "test" };
+  assertSafeTestEnv(env);
+  return env;
 }
 
 export function getTestConfig() {
   const env = loadEnv();
+  assertSafeTestEnv(env);
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY;
   if (!url || !publishableKey || !serviceKey) {
     throw new Error(
-      "Integration tests require NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and SUPABASE_SERVICE_ROLE_KEY in .env.local",
+      "Integration tests require NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and SUPABASE_SERVICE_ROLE_KEY in .env.test.local",
     );
   }
   return { url, publishableKey, serviceKey };
 }
 
+/** Verifies a Supabase client used for destructive test operations points at the isolated test project. */
+export function assertSafeAdminClient(admin: SupabaseClient): void {
+  const candidate = admin as unknown as {
+    supabaseUrl?: string;
+    rest?: { url?: string };
+  };
+  const rawUrl = candidate.supabaseUrl ?? candidate.rest?.url ?? "";
+  const ref = extractSupabaseProjectRef(rawUrl);
+  if (!rawUrl || ref === PRODUCTION_SUPABASE_PROJECT_REF) {
+    throw new Error("SAFETY: destructive test helper refused a non-test or production Supabase client.");
+  }
+  if (ref && ref !== DEV_SUPABASE_PROJECT_REF) {
+    const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/i.test(rawUrl);
+    if (!isLocal) {
+      throw new Error(`SAFETY: destructive test helper refused Supabase project ${ref}.`);
+    }
+  }
+}
+
 export function loadPat(): string | null {
   const env = loadEnv();
-  if (env.SUPABASE_ACCESS_TOKEN) return env.SUPABASE_ACCESS_TOKEN;
-  const localFile = path.resolve(process.cwd(), ".local", "supabase_pat.txt");
-  if (fs.existsSync(localFile)) return fs.readFileSync(localFile, "utf8").trim();
-  return null;
+  return env.SUPABASE_ACCESS_TOKEN ? env.SUPABASE_ACCESS_TOKEN : null;
 }
 
 /**
@@ -45,9 +114,14 @@ export function loadPat(): string | null {
  */
 export async function setAuthAutoconfirm(value: boolean): Promise<void> {
   const env = loadEnv();
+  assertSafeTestEnv(env);
+  const ref = extractSupabaseProjectRef(env.SUPABASE_PROJECT_REF) ?? extractSupabaseProjectRef(env.NEXT_PUBLIC_SUPABASE_URL);
+  if (ref !== DEV_SUPABASE_PROJECT_REF || ref === PRODUCTION_SUPABASE_PROJECT_REF) {
+    throw new Error("SAFETY: auth configuration toggling is only permitted for the isolated dev Supabase project.");
+  }
   const pat = loadPat();
   if (!pat) throw new Error("SUPABASE_ACCESS_TOKEN is required to toggle auth config for E2E tests.");
-  const res = await fetch(`https://api.supabase.com/v1/projects/${env.SUPABASE_PROJECT_REF}/config/auth`, {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/config/auth`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${pat}`, "Content-Type": "application/json" },
     body: JSON.stringify({ mailer_autoconfirm: value }),
@@ -57,9 +131,11 @@ export async function setAuthAutoconfirm(value: boolean): Promise<void> {
 
 export function createAdminClient(): SupabaseClient {
   const { url, serviceKey } = getTestConfig();
-  return createClient(url, serviceKey, {
+  const client = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
+  assertSafeAdminClient(client);
+  return client;
 }
 
 export function createAnonClient(): SupabaseClient {
@@ -84,6 +160,7 @@ export async function createTestUser(
   role: "member" | "filmmaker" | "moderator" | "admin" = "member",
   options: { emailDomain?: string } = {},
 ): Promise<TestUser> {
+  assertSafeAdminClient(admin);
   const stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e5).toString(36)}`;
   // Default `.test` addresses are blocked from outbox enqueueing by the DB
   // trigger. Outbox-specific DB tests opt into a non-reserved synthetic domain
@@ -132,6 +209,8 @@ export async function createTestUser(
 /** Removes test users and any storage objects created under their folders / film folders. */
 export async function cleanupTestUsers(admin: SupabaseClient, userIds: string[]): Promise<void> {
   if (userIds.length === 0) return;
+  // Hard safety gate: destructive test cleanup may never touch production.
+  assertSafeAdminClient(admin);
 
   const { data: films } = await admin.from("films").select("id").in("owner_id", userIds);
   const filmIds = ((films ?? []) as Array<{ id: string }>).map((film) => film.id);
@@ -298,6 +377,7 @@ export async function authorizeFilmForTest(client: SupabaseClient, filmId: strin
 
 /** Finds and removes any leftover test accounts (emails prefixed e2e_/test_/probe_). */
 export async function cleanupOrphanTestUsers(admin: SupabaseClient): Promise<void> {
+  assertSafeAdminClient(admin);
   const ids: string[] = [];
   for (let page = 1; page <= 10; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });

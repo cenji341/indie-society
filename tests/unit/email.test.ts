@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 
 vi.mock("server-only", () => ({}));
 
@@ -8,6 +11,7 @@ import {
   readEmailDeliveryConfig,
   sendEmailWithResend,
 } from "@/lib/email/provider";
+import { readLocalEmailSinkConfig, sendEmailToLocalSink } from "@/lib/email/local-sink";
 import {
   processEmailOutbox,
   readOutboxDailyLimit,
@@ -124,10 +128,11 @@ describe("email templates", () => {
 });
 
 describe("Resend provider adapter", () => {
-  it("reads config only when api key and valid sender are present", () => {
-    expect(readEmailDeliveryConfig({})).toBeNull();
-    expect(readEmailDeliveryConfig({ RESEND_API_KEY: "re_x", EMAIL_FROM: "not-an-email" })).toBeNull();
-    expect(readEmailDeliveryConfig({ RESEND_API_KEY: "re_x", EMAIL_FROM: "hello@indiesociety.example" })).toEqual({
+  it("reads config only in production when api key and valid sender are present", () => {
+    const prod = { APP_ENV: "production" };
+    expect(readEmailDeliveryConfig(prod)).toBeNull();
+    expect(readEmailDeliveryConfig({ ...prod, RESEND_API_KEY: "re_x", EMAIL_FROM: "not-an-email" })).toBeNull();
+    expect(readEmailDeliveryConfig({ ...prod, RESEND_API_KEY: "re_x", EMAIL_FROM: "hello@indiesociety.example" })).toEqual({
       provider: "resend",
       apiKey: "re_x",
       from: "hello@indiesociety.example",
@@ -135,11 +140,66 @@ describe("Resend provider adapter", () => {
     });
     expect(
       readEmailDeliveryConfig({
+        ...prod,
         RESEND_API_KEY: "re_x",
         EMAIL_FROM: "Indie Society <hello@indiesociety.example>",
         EMAIL_REPLY_TO: "invalid",
       })?.replyTo,
     ).toBeNull();
+  });
+
+  it("never falls back to Resend credentials outside production", () => {
+    for (const appEnv of ["development", "test", "staging"]) {
+      expect(
+        readEmailDeliveryConfig({
+          APP_ENV: appEnv,
+          RESEND_API_KEY: "re_production_key",
+          EMAIL_FROM: "Indie Society <notifications@indiesociety.online>",
+        }),
+      ).toBeNull();
+    }
+  });
+
+  it("uses a local file catcher outside production and refuses it in production", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "indie-mail-"));
+    try {
+      const config = readLocalEmailSinkConfig({
+        APP_ENV: "development",
+        EMAIL_DELIVERY_MODE: "file",
+        EMAIL_CATCHER_DIR: dir,
+      });
+      expect(config).toEqual({ provider: "local-file", directory: path.resolve(dir) });
+      const outcome = await sendEmailToLocalSink(config!, {
+        to: "dev.viewer@example.invalid",
+        subject: "Local catcher test",
+        html: "<p>Hello catcher</p>",
+        text: "Hello catcher",
+        idempotencyKey: "local-test-1",
+      });
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) expect(outcome.providerMessageId).toMatch(/^local-/);
+      const files = await fs.readdir(dir);
+      expect(files.some((file) => file.endsWith(".json"))).toBe(true);
+      expect(files.some((file) => file.endsWith(".html"))).toBe(true);
+      const jsonFile = files.find((file) => file.endsWith(".json"))!;
+      const payload = JSON.parse(await fs.readFile(path.join(dir, jsonFile), "utf8"));
+      expect(payload).toMatchObject({
+        to: "dev.viewer@example.invalid",
+        subject: "Local catcher test",
+        transport: "local-file",
+      });
+      expect(
+        readLocalEmailSinkConfig({ APP_ENV: "production", EMAIL_DELIVERY_MODE: "file", EMAIL_CATCHER_DIR: dir }),
+      ).toBeNull();
+      const forbidden = await sendEmailToLocalSink(
+        { provider: "local-file", directory: dir },
+        { to: "x@example.org", subject: "s", html: "h", text: "t", idempotencyKey: "k" },
+        { APP_ENV: "production" },
+      );
+      expect(forbidden).toEqual({ ok: false, retryable: false, error: "local_email_sink_forbidden_in_production" });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("blocks reserved test/example/disposable recipient domains before any provider request", () => {

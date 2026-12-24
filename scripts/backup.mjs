@@ -21,31 +21,32 @@ import path from "node:path";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { PRODUCTION_SUPABASE_PROJECT_REF, ROOT, loadEnvironment } from "./lib/env.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = ROOT;
 const args = process.argv.slice(2);
 function argValue(flag, fallback = null) {
   const idx = args.indexOf(flag);
   return idx >= 0 && args[idx + 1] ? args[idx + 1] : fallback;
 }
-function loadEnvFile(file) {
-  if (!fs.existsSync(file)) return {};
-  const out = {};
-  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-    if (!line || line.startsWith("#") || !line.includes("=")) continue;
-    const i = line.indexOf("=");
-    out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-  }
-  return out;
+let loaded;
+try {
+  loaded = loadEnvironment("production");
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
 }
-const env = { ...loadEnvFile(path.join(root, ".env.local")), ...process.env };
+const env = loaded.env;
 const url = env.NEXT_PUBLIC_SUPABASE_URL;
-const projectRef = env.SUPABASE_PROJECT_REF;
-const pat = env.SUPABASE_ACCESS_TOKEN || (fs.existsSync(path.join(root, ".local", "supabase_pat.txt")) ? fs.readFileSync(path.join(root, ".local", "supabase_pat.txt"), "utf8").trim() : "");
+const projectRef = env.SUPABASE_PROJECT_REF || loaded.projectRef;
+const pat = env.SUPABASE_ACCESS_TOKEN || "";
 const storageKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_KEY;
 if (!url || !projectRef || !pat || !storageKey) {
   console.error("Missing required backup configuration (Supabase URL/ref/tokens).");
+  process.exit(1);
+}
+if (projectRef !== PRODUCTION_SUPABASE_PROJECT_REF) {
+  console.error("Refusing to create a production backup for a non-production project ref.");
   process.exit(1);
 }
 

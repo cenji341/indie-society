@@ -15,34 +15,44 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { PRODUCTION_SUPABASE_PROJECT_REF, ROOT, flagValue, loadEnvironment } from "./lib/env.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = ROOT;
 const dataFile = path.join(root, "scripts", "data", "curated-films.json");
 const assetsDir = path.join(root, ".local", "curated-processed");
-const dryRun = process.argv.includes("--dry-run");
-const onlyIndex = process.argv.indexOf("--only");
-const onlyKey = onlyIndex >= 0 ? process.argv[onlyIndex + 1] : null;
-
-function loadEnv() {
-  const env = {};
-  const file = path.join(root, ".env.local");
-  if (fs.existsSync(file)) {
-    for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-      if (!line || line.startsWith("#") || !line.includes("=")) continue;
-      const idx = line.indexOf("=");
-      env[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
-    }
-  }
-  return { ...env, ...process.env };
+const args = process.argv.slice(2);
+const dryRun = args.includes("--dry-run");
+const envArg = flagValue(args, "--env", "development") || "development";
+const onlyKey = flagValue(args, "--only");
+if (envArg !== "development" && envArg !== "production") {
+  console.error("--env must be development or production.");
+  process.exit(1);
 }
-
-const env = loadEnv();
+let loaded;
+try {
+  loaded = loadEnvironment(envArg);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
+const env = loaded.env;
 const url = env.NEXT_PUBLIC_SUPABASE_URL;
 const serverKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !serverKey) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL and a server-only Supabase secret/service key in .env.local.");
+  console.error("Missing NEXT_PUBLIC_SUPABASE_URL and a server-only Supabase secret/service key in the selected environment.");
+  process.exit(1);
+}
+if (envArg === "development" && loaded.projectRef === PRODUCTION_SUPABASE_PROJECT_REF) {
+  console.error("Refusing to prepare curated films against production in development mode.");
+  process.exit(1);
+}
+if (envArg === "production" && !args.includes("--confirm-production")) {
+  console.error("Preparing curated drafts in production requires --env production --confirm-production.");
+  process.exit(1);
+}
+if (envArg === "production" && loaded.projectRef !== PRODUCTION_SUPABASE_PROJECT_REF) {
+  console.error("Production curated preparation must target the production project.");
   process.exit(1);
 }
 

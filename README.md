@@ -75,28 +75,51 @@ Human-Created Film Policy (v2026-12-23.2) applies to all submissions: films prim
 | --- | --- |
 | `pnpm typecheck` | Strict TypeScript — 0 errors |
 | `pnpm lint` | ESLint — 0 errors/warnings |
-| `pnpm test` | Unit/component tests — **137 tests / 9 files** |
-| `pnpm test:db` | Hosted Supabase RLS/storage/policy/engagement/Phase 2 tests — **49 tests / 6 files** |
-| `pnpm test:e2e` | Playwright Chromium against local production server (or `E2E_BASE_URL` deployment) — **21 serial tests / 4 files** (`phase1`, `phase2`, `navigation`), run after `pnpm build` + `pnpm start --port 3000` |
-| `pnpm build` | Production build (also run in GitHub Actions on Linux) |
-| `pnpm db:push` | Applies pending migrations via Supabase Management API |
+| `pnpm test` | Unit/component tests — **195 tests / 16 files** (isolated test env) |
+| `pnpm test:db` | RLS/storage/policy/engagement/Series DB tests against isolated dev Supabase — **67 tests / 10 files** |
+| `pnpm test:e2e` | Builds with test env + Playwright Chromium against isolated dev Supabase — **21 serial tests / 4 files** |
+| `pnpm build:local` | Production build with development env (isolated dev DB) |
+| `pnpm build:staging` | Production build with staging mode (dev DB, noindex, analytics/email off) |
+| `pnpm db:push:dev` | Applies pending migrations to isolated dev project only |
+| `pnpm verify:migrations` | Migration naming/immutability/destructive-change safety check |
+| `pnpm smoke:prod` | Read-only production health/headers/robots/sitemap/redirect checks |
 
 Production smoke evidence (HTTP + real Chromium at 320–1920 px, playback/seek, feedback, auth/onboarding) is summarised in [docs/PHASE_1_6_DEPLOYMENT.md](docs/PHASE_1_6_DEPLOYMENT.md) and screenshots are in gitignored `.local/screenshots/prod-*`.
 
 ## Quick start (local)
 
-```bash
+```powershell
 pnpm install
-# copy .env.example to .env.local and fill public Supabase keys + server-only values
-pnpm db:push        # apply migrations to linked hosted project (local tooling token)
-pnpm db:seed        # genres + empty settings (safe/reference only)
-pnpm dev            # http://localhost:3000
+pnpm env:check           # verify separated .env.*.local files without printing secrets
+pnpm db:push:dev         # migrations -> isolated dev Supabase project (never production)
+pnpm db:seed             # reference genres/settings in dev only
+$env:ALLOW_DEV_SEED="1"; pnpm seed:dev          # synthetic dev fixtures
+$env:ALLOW_DEV_SEED="1"; pnpm seed:dev:curated  # optional open-licensed catalogue fixtures
+pnpm dev                 # http://localhost:3000 (isolated dev DB, local email catcher)
 ```
 
-Required env groups are documented in [.env.example](.env.example): public Supabase URL/publishable key/site URL/Discord; server-only `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `FEEDBACK_RATE_LIMIT_SALT`, optional Resend email values; local tooling `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_SERVICE_ROLE_KEY`. Never commit `.env.local`.
+Environment files are separated and gitignored: `.env.development.local`,
+`.env.test.local`, `.env.staging.local` (isolated dev project/dev mode) and
+`.env.ops.local` (explicit production ops commands only). `.env.local` is not
+used. See [docs/DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) for the
+full development, testing, staging, approval-only release and rollback guide,
+and [docs/INFRASTRUCTURE_AUDIT.md](docs/INFRASTRUCTURE_AUDIT.md) for the audit.
+
+### Publishing & production safety
+
+- Normal development never deploys production. Work on `feature/*` branches →
+  PR → CI checks → merge to `main` (CI only). Production release requires
+  manual workflow dispatch + owner approval on the GitHub `production`
+  environment; the workflow verifies production health afterwards.
+- Production migrations are separate and require a verified fresh encrypted
+  backup + explicit approval (`pnpm db:push:prod -- --confirm-production
+  --backup-verified <report>`). Never reset/seed production.
 
 ## Documentation index
 
+- [docs/DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) — **primary guide**: local development, isolated Supabase, local email catcher, testing, staging, approval-only release, migrations, rollback, environment variables
+- [docs/INFRASTRUCTURE_AUDIT.md](docs/INFRASTRUCTURE_AUDIT.md) — audit of pre-isolation risks and isolation decision
+- [docs/OPERATIONS_MONITORING.md](docs/OPERATIONS_MONITORING.md) — costs, thresholds and manual investigation procedures
 - [docs/PHASE_2_0_YOUTUBE.md](docs/PHASE_2_0_YOUTUBE.md) — Phase 2.0 series, mandatory authorization, manual-first YouTube Studio workflow, automatic feature flag, OAuth configuration and owner/legal actions
 - [docs/NAVIGATION.md](docs/NAVIGATION.md) — shared global navigation shell, mobile drawer, active states, role visibility and unsaved-change protection
 - [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) — current DONE/BLOCKED/NOT VERIFIED beta launch gate

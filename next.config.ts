@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 import { SECURITY_HEADERS } from "./lib/security/csp";
+import { assertEnvironmentSafety } from "./lib/config/environment";
+
+// Fail fast on contradictory or dangerous deployment configuration (for
+// example production Supabase credentials in development/test/staging).
+const appEnvironment = assertEnvironmentSafety();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -17,7 +22,10 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: SECURITY_HEADERS,
+        headers: [
+          ...SECURITY_HEADERS,
+          ...(appEnvironment === "staging" ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
+        ],
       },
     ];
   },

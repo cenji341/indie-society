@@ -1,5 +1,12 @@
 # Indie Society — Deployment Guide (Netlify production + Vercel reference)
 
+> **Current workflow (24 Dec 2026):** the authoritative development/testing,
+> staging, approval-only release and rollback guide is
+> [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md). `.env.local`,
+> `pnpm db:push` against production and push-to-main deploys below are legacy;
+> use isolated env files, `pnpm db:push:dev`, PR + CI and the manual approval
+> GitHub Actions release.
+
 > **Current production status (24 December 2026):** **deployed and live at https://indiesociety.online** on **Netlify Free** (project `indie-society`, site id `3fad2a3e-a991-4bae-851d-cee4324fbf90`), with GitHub Actions CI/CD from `https://github.com/cenji341/indie-society` (`main`), Porkbun DNS `A @ 75.2.60.5` + `CNAME www indie-society.netlify.app`, Let's Encrypt TLS + forced HTTPS, canonical www→apex 301, and Supabase Auth Site URL/redirect allow list updated. Resend custom SMTP/auth emails, Netlify scheduled `email-worker` (5 min), contact forwarding, encrypted weekly backups to private repo with verified restore, and API rate limiting are configured. Phase 2.0 adds series/episodes, mandatory per-work YouTube distribution authorization evidence, and manual-first YouTube Studio distribution (automatic API uploads preserved behind `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false`). The authoritative runbook is [PRODUCTION_OPERATIONS.md](PRODUCTION_OPERATIONS.md), Phase 2.0 details are in [PHASE_2_0_YOUTUBE.md](PHASE_2_0_YOUTUBE.md), and verification status is [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
 >
 > **Vercel status:** a Vercel account/team ("Indie Society", Hobby) exists, but publishing (CLI login/token creation, GitHub App import, folder deploy) is blocked by Vercel email identity verification sent to `crazzycarter341@gmail.com`. No Vercel deployment exists; do not create a duplicate deployment without owner decision. The Vercel reference steps below remain for a future migration only.

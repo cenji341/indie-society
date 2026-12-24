@@ -1,5 +1,11 @@
 # Indie Society — Development Handoff
 
+> **24 Dec 2026 workflow update:** development/testing now uses isolated Supabase
+> dev project `uyjtemlieyigayejfjkh` with separated env files and a local email
+> catcher; production deployment is approval-only after the prepared PR is
+> merged. Read [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md) first. Older
+> details below reference `.env.local`/`pnpm db:push` legacy flows.
+
 Updated: 24 December 2026 (Phases 1.6–1.9 — production beta)
 
 ## Current status (24 December 2026)

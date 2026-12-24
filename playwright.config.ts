@@ -1,8 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 3000);
-const productionBaseUrl = process.env.E2E_BASE_URL?.replace(/\/$/, "");
-const baseURL = productionBaseUrl ? `${productionBaseUrl}` : `http://localhost:${PORT}`;
+const externalBaseUrl = process.env.E2E_BASE_URL?.replace(/\/$/, "");
+if (externalBaseUrl) {
+  const host = new URL(externalBaseUrl).hostname.toLowerCase();
+  if (host === "indiesociety.online" || host === "www.indiesociety.online") {
+    throw new Error("Refusing to run mutating E2E tests against the production site. Use scripts/prod-smoke.mjs for read-only production checks.");
+  }
+}
+const baseURL = externalBaseUrl ? `${externalBaseUrl}` : `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -26,12 +32,12 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
   ],
-  webServer: productionBaseUrl
+  webServer: externalBaseUrl
     ? undefined
     : {
-        command: `pnpm start --port ${PORT}`,
+        command: `node scripts/run-with-env.mjs test -- next start --port ${PORT}`,
         url: baseURL,
-        reuseExistingServer: true,
+        reuseExistingServer: false,
         timeout: 90_000,
       },
 });
