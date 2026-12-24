@@ -5,7 +5,8 @@ import { Alert, Card } from "@/components/ui/misc";
 import { ModerationBadge } from "@/components/films/status-badge";
 import { requireStaff } from "@/lib/auth/session";
 import { getAdminCounts, listAdminSubmissions, listAuditLogs } from "@/lib/queries/admin";
-import { isStaff } from "@/lib/permissions/roles";
+import { getViewerStats } from "@/lib/queries/viewers";
+import { canAdminister, isStaff } from "@/lib/permissions/roles";
 import { formatDateTime } from "@/lib/utils/format";
 import { firstParam } from "@/lib/validation/queries";
 
@@ -19,10 +20,11 @@ export default async function AdminOverviewPage({
   const { profile } = await requireStaff();
   const params = await searchParams;
   const error = firstParam(params.error);
-  const [counts, pending, logs] = await Promise.all([
+  const [counts, pending, logs, viewerStats] = await Promise.all([
     getAdminCounts(),
     listAdminSubmissions("pending_review", 1),
     listAuditLogs(1),
+    canAdminister(profile.role) ? getViewerStats() : Promise.resolve(null),
   ]);
 
   const stats: Array<{ label: string; value: number; hint: string; href: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -33,6 +35,13 @@ export default async function AdminOverviewPage({
     { label: "Rejected", value: counts.rejected, hint: "Not accepted", href: "/admin/submissions?status=rejected", icon: Flag },
     { label: "Drafts", value: counts.drafts, hint: "Unsubmitted filmmaker drafts", href: "/admin/submissions?status=draft", icon: Film },
     { label: "Total users", value: counts.users, hint: "Registered profiles", href: isStaff(profile.role) ? "/admin/users" : "/admin", icon: Users },
+    ...(viewerStats
+      ? [
+          { label: "Total viewers", value: viewerStats.totalViewers, hint: "No staff or filmmaker access", href: "/admin/viewers", icon: Users },
+          { label: "New viewers (7 days)", value: viewerStats.newViewers7d, hint: "Viewer accounts created in 7 days", href: "/admin/viewers?sort=newest", icon: Users },
+          { label: "New viewers (30 days)", value: viewerStats.newViewers30d, hint: "Viewer accounts created in 30 days", href: "/admin/viewers?sort=newest", icon: Users },
+        ]
+      : []),
     { label: "Filmmakers", value: counts.filmmakers, hint: "Active filmmaker accounts", href: "/filmmakers", icon: Film },
     { label: "Open reports", value: counts.openReports, hint: "Open or under review", href: "/admin/reports", icon: Flag },
   ];
