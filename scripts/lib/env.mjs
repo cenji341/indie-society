@@ -150,7 +150,7 @@ export function assertEnvironmentSafety(env = process.env) {
  * files cannot leak production credentials); for production ops/CI the process
  * environment wins over the local .env.ops.local file.
  */
-export function loadEnvironment(kind, { required = true } = {}) {
+export function loadEnvironment(kind) {
   if (!APP_ENVIRONMENTS.includes(kind)) throw new Error(`Unknown environment: ${kind}`);
   const file = path.join(ROOT, ENV_FILES[kind]);
   const fileExists = fs.existsSync(file);
