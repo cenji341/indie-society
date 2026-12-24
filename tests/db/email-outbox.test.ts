@@ -30,6 +30,8 @@ describe("transactional email outbox and delivery state machine", () => {
     moderator = await createTestUser(admin, "emailmoderator", "moderator");
     adminUser = await createTestUser(admin, "emailadmin", "admin");
     createdUserIds.push(member.id, optedOut.id, moderator.id, adminUser.id);
+    // Only the member used for outbox assertions needs email enqueuing.
+    await admin.from("profiles").update({ email_notifications_enabled: true }).eq("id", member.id);
   });
 
   afterAll(async () => {
@@ -49,6 +51,12 @@ describe("transactional email outbox and delivery state machine", () => {
       .select("id")
       .single();
     if (error || !data) throw new Error(`notification insert failed: ${error?.message}`);
+    // Keep rows out of reach of the live 5-minute scheduler during assertions;
+    // tests that exercise claim move the specific row to due first.
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() + 3_600_000).toISOString() })
+      .eq("notification_id", data.id);
     return data.id as string;
   }
 
@@ -172,6 +180,10 @@ describe("transactional email outbox and delivery state machine", () => {
     const outboxId = queuedRow!.id as string;
 
     // Make this row immediately due and claim it (the RPC claims all due rows up to limit).
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq("id", outboxId);
     const { data: claimed, error: claimError } = await admin.rpc("claim_email_outbox", { p_limit: 100 });
     expect(claimError).toBeNull();
     const mine = (claimed as Array<{ id: string; status: string; attempts: number }>).find(
@@ -197,7 +209,10 @@ describe("transactional email outbox and delivery state machine", () => {
     expect(new Date(retried!.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 20_000);
 
     // Bring it forward for the next attempt.
-    await admin.from("email_outbox").update({ next_attempt_at: new Date(Date.now() - 1000).toISOString() }).eq("id", outboxId);
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq("id", outboxId);
     const { data: claimedAgain, error: claimAgainError } = await admin.rpc("claim_email_outbox", { p_limit: 100 });
     expect(claimAgainError).toBeNull();
     const mineAgain = (claimedAgain as Array<{ id: string; attempts: number }>).find((row) => row.id === outboxId);
@@ -225,6 +240,10 @@ describe("transactional email outbox and delivery state machine", () => {
       .eq("notification_id", permanentNotification)
       .single();
     const permanentId = permanentQueued!.id as string;
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq("id", permanentId);
     const { data: claimedThird } = await admin.rpc("claim_email_outbox", { p_limit: 100 });
     expect((claimedThird as Array<{ id: string }>).some((row) => row.id === permanentId)).toBe(true);
     const { error: permanentError } = await admin.rpc("mark_email_outbox_failed", {
@@ -265,6 +284,12 @@ describe("transactional email outbox and delivery state machine", () => {
       .eq("action", "email_requeued")
       .contains("metadata", { outbox_id: permanentId });
     expect(auditRows?.length).toBe(1);
+
+    // Keep the requeued fixture away from the live scheduler until cleanup.
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() + 3_600_000).toISOString() })
+      .eq("id", permanentId);
 
     // Requeue on a queued (not failed) row is rejected.
     const { error: requeueQueued } = await adminUser.client.rpc("admin_requeue_email", { p_id: permanentId });

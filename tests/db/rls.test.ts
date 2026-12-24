@@ -31,11 +31,25 @@ describe("RLS, privilege escalation and storage isolation", () => {
   let filmId: string;
   let revisionId: string;
   let policyVersion: string;
+  const OWNER_PROFILE_ID = "86d7c35e-1272-4749-8a33-1daf345569a7";
+  let ownerEmailBefore: boolean | null = null;
   const createdUserIds: string[] = [];
 
   beforeAll(async () => {
     admin = createAdminClient();
     anon = createAnonClient();
+    // Submission tests trigger the staff alert, which includes the real owner.
+    // Keep the live email worker from delivering test alerts while assertions
+    // run; notifications are cleaned up with the test films.
+    const { data: owner } = await admin
+      .from("profiles")
+      .select("email_notifications_enabled")
+      .eq("id", OWNER_PROFILE_ID)
+      .maybeSingle();
+    if (owner) {
+      ownerEmailBefore = owner.email_notifications_enabled;
+      await admin.from("profiles").update({ email_notifications_enabled: false }).eq("id", OWNER_PROFILE_ID);
+    }
     memberA = await createTestUser(admin, "membera", "member");
     memberB = await createTestUser(admin, "memberb", "member");
     filmmaker = await createTestUser(admin, "filmmaker", "filmmaker");
@@ -71,6 +85,12 @@ describe("RLS, privilege escalation and storage isolation", () => {
 
   afterAll(async () => {
     if (admin) await cleanupTestUsers(admin, createdUserIds);
+    if (admin && ownerEmailBefore !== null) {
+      await admin
+        .from("profiles")
+        .update({ email_notifications_enabled: ownerEmailBefore })
+        .eq("id", OWNER_PROFILE_ID);
+    }
   });
 
   it("new accounts start as members and profiles never store email addresses", async () => {

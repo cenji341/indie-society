@@ -103,6 +103,15 @@ export async function createTestUser(
   if (profileError || !profile) throw new Error(`profile lookup failed for ${label}: ${profileError?.message}`);
   if (profile.role !== "member") throw new Error(`new user ${label} should start as member, got ${profile.role}`);
 
+  // Keep test accounts from queueing real outbound email through the production
+  // worker/scheduler; tests that exercise the outbox enable it explicitly for
+  // the target user. Role-change notifications still appear in-app.
+  const { error: prefError } = await admin
+    .from("profiles")
+    .update({ email_notifications_enabled: false })
+    .eq("id", userId);
+  if (prefError) throw new Error(`email preference setup failed for ${label}: ${prefError.message}`);
+
   if (role !== "member") {
     const { error: roleError } = await admin.from("profiles").update({ role }).eq("id", userId);
     if (roleError) throw new Error(`role update failed for ${label}: ${roleError.message}`);
@@ -144,6 +153,30 @@ export async function cleanupTestUsers(admin: SupabaseClient, userIds: string[])
       const paths = (listed ?? []).map((item) => `${filmId}/${item.name}`);
       if (paths.length > 0) await admin.storage.from(bucket).remove(paths);
     }
+  }
+
+  // Clean notifications/outbox rows caused by test films. Staff alerts go to
+  // real moderator/admin accounts (including the owner), and notifications are
+  // not tied to the film by a foreign key, so remove them explicitly before the
+  // film disappears.
+  for (const filmId of filmIds) {
+    const submissionPath = `/admin/submissions/${filmId}`;
+    const { data: notifRows } = await admin
+      .from("notifications")
+      .select("id")
+      .contains("metadata", { film_id: filmId });
+    const notificationIds = ((notifRows ?? []) as Array<{ id: string }>).map((row) => row.id);
+    if (notificationIds.length > 0) {
+      await admin.from("email_outbox").delete().in("notification_id", notificationIds);
+      await admin.from("notifications").delete().in("id", notificationIds);
+    }
+    await admin.from("email_outbox").delete().eq("link_path", submissionPath);
+    await admin.from("notifications").delete().eq("link_path", submissionPath);
+  }
+
+  if (userIds.length > 0) {
+    await admin.from("email_outbox").delete().in("user_id", userIds);
+    await admin.from("notifications").delete().in("user_id", userIds);
   }
 
   // Remove test films first (cascades credits, genres, media, revisions and

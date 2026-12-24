@@ -81,9 +81,10 @@ export default function ContactPage() {
       </p>
 
       <Alert tone="warning" className="mt-8">
-        <strong className="font-medium">Note for the site owner:</strong> Indie Society does not invent a
-        company address, legal entity or contact email. Add the real operator details (legal name, address,
-        contact email) and have these drafts reviewed by a qualified legal professional before commercial
+        <strong className="font-medium">Operator details:</strong>{" "}
+        {contactEmail ? "The email address above is monitored for this deployment. " : ""}
+        Indie Society does not invent a company address or legal entity. Confirm the operator&apos;s legal
+        details and have these draft policies reviewed by a qualified legal professional before commercial
         launch.
       </Alert>
     </LegalPage>

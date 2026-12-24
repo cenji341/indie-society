@@ -27,6 +27,8 @@ describe("staff new-submission notifications and email outbox", () => {
     staff = await createTestUser(admin, "staffnotify", "moderator");
     filmmaker = await createTestUser(admin, "subnotify", "filmmaker");
     createdUserIds.push(staff.id, filmmaker.id);
+    // Staff alerts only queue email when the staff member has email enabled.
+    await admin.from("profiles").update({ email_notifications_enabled: true }).eq("id", staff.id);
     const ownerId = "86d7c35e-1272-4749-8a33-1daf345569a7";
     const { data: owner } = await admin
       .from("profiles")
@@ -76,6 +78,13 @@ describe("staff new-submission notifications and email outbox", () => {
       .update({ moderation_status: "pending_review", submitted_at: new Date().toISOString() })
       .eq("id", filmId);
     expect(updateError).toBeNull();
+
+    // Keep the queued fixture away from the live scheduler while assertions run.
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() + 3_600_000).toISOString() })
+      .eq("user_id", staff.id)
+      .eq("type", "staff_new_submission");
 
     const { data: staffNotifications } = await admin
       .from("notifications")
