@@ -51,3 +51,6 @@ next-env.d.ts
 /playwright/.cache/
 /coverage/
 
+
+# Local Netlify folder
+.netlify
