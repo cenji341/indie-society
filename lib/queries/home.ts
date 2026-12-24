@@ -1,5 +1,6 @@
 import "server-only";
-import { createClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { createPublicClient } from "@/lib/supabase/public";
 import { listFeaturedFilms, listGenres } from "./films";
 import { listFeaturedSeries, listNewEpisodes, listRecentSeries } from "./series";
 import type { FilmmakerDirectoryEntry, FilmmakerListItem } from "./filmmakers";
@@ -30,8 +31,9 @@ export interface HomeData {
   spotlight: SpotlightFilmmaker | null;
 }
 
-export async function getHomeData(): Promise<HomeData> {
-  const supabase = await createClient();
+const getHomeDataCached = unstable_cache(
+  async (): Promise<HomeData> => {
+    const supabase = createPublicClient();
 
   const [featured, genres, allRes, filmmakerRowsRes, ownerRowsRes, featuredSeries, recentSeries, newEpisodes] = await Promise.all([
     listFeaturedFilms(12),
@@ -122,11 +124,12 @@ export async function getHomeData(): Promise<HomeData> {
     .slice(0, 4);
 
   let spotlight: SpotlightFilmmaker | null = null;
-  const { data: setting } = await supabase
+  const { data: settingData } = await supabase
     .from("site_settings")
     .select("value")
     .eq("key", "featured_filmmaker")
     .maybeSingle();
+  const setting = (settingData ?? null) as { value?: unknown } | null;
 
   const userId =
     setting && setting.value && typeof setting.value === "object"
@@ -164,4 +167,11 @@ export async function getHomeData(): Promise<HomeData> {
     backdrops,
     spotlight,
   };
+  },
+  ["public-home-data"],
+  { revalidate: 60, tags: ["public-home", "public-films", "public-series", "public-filmmakers"] },
+);
+
+export async function getHomeData(): Promise<HomeData> {
+  return getHomeDataCached();
 }

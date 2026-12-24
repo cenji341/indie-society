@@ -10,6 +10,7 @@ import {
   seriesModerationSchema,
 } from "@/lib/validation/series";
 import { extensionOf } from "@/lib/utils/storage";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 
 export interface AdminSeriesFormState {
   success?: string;
@@ -38,6 +39,7 @@ function friendlyError(error: { message?: string; code?: string }, fallback: str
 }
 
 function refreshSeriesPaths(seriesId?: string | null, slug?: string | null) {
+  revalidatePublicContent();
   revalidatePath("/admin");
   revalidatePath("/admin/series");
   revalidatePath("/admin/audit");
@@ -298,6 +300,7 @@ export async function resolveRemovalRequestAction(_prev: AdminSeriesFormState, f
     p_notes: parsed.data.notes || null,
   });
   if (error) return { error: friendlyError(error, "We couldn't resolve that request.") };
+  revalidatePublicContent();
   revalidatePath("/admin/youtube");
   revalidatePath("/admin/authorizations");
   revalidatePath("/dashboard/series");

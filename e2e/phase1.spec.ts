@@ -171,17 +171,11 @@ test("Workflow A — registration, email verification, login, profile edit, sign
   await expect(page.getByLabel("Display name")).toHaveValue("E2E Director");
   await page.getByRole("checkbox").check();
 
-  // The hosted project uses Supabase's built-in auth email sender, which is
-  // rate limited and cannot deliver to arbitrary test inboxes. Set
-  // E2E_UI_SIGNUP=1 to submit the real signUp endpoint when rate limits allow.
-  // By default we provision the same unconfirmed account through the Admin API
-  // and then run the real email-verification callback in the browser.
-  const realSignup = process.env.E2E_UI_SIGNUP === "1";
-  if (realSignup) {
-    await page.getByRole("button", { name: "Create account" }).click();
-    await page.waitForURL((url) => url.pathname === "/dashboard" || url.pathname === "/verify-email", { timeout: 30_000 });
-  }
-
+  // Never call the real signUp endpoint with a `.test` address against the
+  // shared production Supabase project: that would spend production Resend
+  // quota on an undeliverable verification email. Provision the same
+  // unconfirmed account through the Admin API instead and run the real
+  // email-verification callback/token flow in the browser below.
   const { data: userList } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
   let created = userList.users.find((user) => user.email === FILMMAKER_EMAIL);
   if (!created) {
@@ -196,38 +190,28 @@ test("Workflow A — registration, email verification, login, profile edit, sign
   }
   filmmakerUserId = created.id;
   createdUserIds.push(filmmakerUserId);
+  // Keep test accounts opted out of transactional email in addition to the
+  // database-level reserved-domain guard.
+  await admin.from("profiles").update({ email_notifications_enabled: false }).eq("id", filmmakerUserId);
 
-  if (!realSignup) {
-    // Verify-email screen shown after signup while confirmation is pending.
-    await page.goto(`/verify-email?email=${encodeURIComponent(FILMMAKER_EMAIL)}`);
-    await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
-    await expect(page.getByText(FILMMAKER_EMAIL)).toBeVisible();
+  // Verify-email screen shown after signup while confirmation is pending.
+  await page.goto(`/verify-email?email=${encodeURIComponent(FILMMAKER_EMAIL)}`);
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  await expect(page.getByText(FILMMAKER_EMAIL)).toBeVisible();
 
-    // Complete email verification with a real Supabase-generated token through
-    // our /auth/callback route (verifies the OTP, sets cookies, redirects).
-    const link = await admin.auth.admin.generateLink({
-      type: "signup",
-      email: FILMMAKER_EMAIL,
-      password: FILMMAKER_PASSWORD,
-      options: { redirectTo: `${BASE}/auth/callback?next=/dashboard` },
-    });
-    expect(link.error).toBeNull();
-    const hashedToken = link.data.properties?.hashed_token;
-    expect(hashedToken).toBeTruthy();
-    await page.goto(`${BASE}/auth/callback?token_hash=${encodeURIComponent(hashedToken!)}&type=signup&next=/dashboard`);
-    await page.waitForURL((url) => url.pathname === "/dashboard");
-  } else if (page.url().endsWith("/verify-email")) {
-    // Signup succeeded with email confirmation required; no session yet.
-    const link = await admin.auth.admin.generateLink({
-      type: "signup",
-      email: FILMMAKER_EMAIL,
-      password: FILMMAKER_PASSWORD,
-      options: { redirectTo: `${BASE}/auth/callback?next=/dashboard` },
-    });
-    const hashedToken = link.data.properties?.hashed_token;
-    await page.goto(`${BASE}/auth/callback?token_hash=${encodeURIComponent(hashedToken!)}&type=signup&next=/dashboard`);
-    await page.waitForURL((url) => url.pathname === "/dashboard");
-  }
+  // Complete email verification with a real Supabase-generated token through
+  // our /auth/callback route (verifies the OTP, sets cookies, redirects).
+  const link = await admin.auth.admin.generateLink({
+    type: "signup",
+    email: FILMMAKER_EMAIL,
+    password: FILMMAKER_PASSWORD,
+    options: { redirectTo: `${BASE}/auth/callback?next=/dashboard` },
+  });
+  expect(link.error).toBeNull();
+  const hashedToken = link.data.properties?.hashed_token;
+  expect(hashedToken).toBeTruthy();
+  await page.goto(`${BASE}/auth/callback?token_hash=${encodeURIComponent(hashedToken!)}&type=signup&next=/dashboard`);
+  await page.waitForURL((url) => url.pathname === "/dashboard");
 
   await expect(page.getByRole("heading", { name: /Welcome back, E2E\./ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Activate filmmaker profile" }).first()).toBeVisible();

@@ -16,6 +16,7 @@ import {
 } from "@/lib/validation/film";
 import { optionalHttpsUrlSchema, optionalTrailerUrlSchema } from "@/lib/validation/urls";
 import { isOwnedMediaPath } from "@/lib/utils/storage";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { ActionResult, FilmRow } from "@/types/domain";
 import type { CreditsInput, DeclarationsInput, MediaInput } from "@/lib/validation/film";
 
@@ -123,6 +124,7 @@ function normalizeError(error: { message?: string; code?: string }, fallback: st
 }
 
 function revalidateFilmPaths(filmId: string, slug?: string | null) {
+  revalidatePublicContent();
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/films");
   revalidatePath(`/dashboard/films/${filmId}`);
@@ -341,6 +343,9 @@ export async function submitFilmForReviewAction(filmId: string): Promise<ActionR
     .maybeSingle();
   const film = filmRow as unknown as Pick<FilmRow, "id" | "owner_id" | "moderation_status" | "slug" | "title"> | null;
   if (!film || film.owner_id !== ctx.user.id) return { ok: false, message: "Submission not found." };
+  // Idempotent retry: a double-click/network retry after the first request
+  // already submitted this draft must not surface an error or duplicate alerts.
+  if (film.moderation_status === "pending_review") return { ok: true };
   if (film.moderation_status !== "draft" && film.moderation_status !== "changes_requested") {
     return { ok: false, message: "This submission cannot be submitted in its current state." };
   }

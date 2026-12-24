@@ -9,9 +9,9 @@ import {
 
 /**
  * Verifies the staff_new_submission notification trigger: staff receive one
- * in-app notification and one queued email snapshot (no private notes), the
- * submitting filmmaker does not receive the staff alert, and opted-out staff
- * receive no email outbox row. All test records are removed afterwards.
+ * in-app notification (dashboard-only, never email), the submitting filmmaker
+ * does not receive the staff alert, and no outbox row is created regardless of
+ * the staff member's email preference. All test records are removed afterwards.
  */
 describe("staff new-submission notifications and email outbox", () => {
   let admin: SupabaseClient;
@@ -56,7 +56,7 @@ describe("staff new-submission notifications and email outbox", () => {
     await cleanupTestUsers(admin, createdUserIds);
   });
 
-  it("notifies staff and queues an email snapshot without alerting the filmmaker", async () => {
+  it("notifies staff in-app only (no email outbox) without alerting the filmmaker", async () => {
     const { data: film, error: filmError } = await admin
       .from("films")
       .insert({
@@ -101,9 +101,7 @@ describe("staff new-submission notifications and email outbox", () => {
       .select("id, notification_id, recipient_email, type, title, status, link_path")
       .eq("user_id", staff.id)
       .eq("type", "staff_new_submission");
-    expect(staffOutbox).toHaveLength(1);
-    expect(staffOutbox?.[0]?.status).toBe("queued");
-    expect(staffOutbox?.[0]?.link_path).toBe(`/admin/submissions/${filmId}`);
+    expect(staffOutbox ?? []).toHaveLength(0);
 
     const { data: filmmakerNotifications } = await admin
       .from("notifications")
@@ -113,7 +111,7 @@ describe("staff new-submission notifications and email outbox", () => {
     expect(filmmakerNotifications ?? []).toHaveLength(0);
   });
 
-  it("does not enqueue staff email when the staff member opted out", async () => {
+  it("still creates the in-app staff alert without email when the staff member opted out", async () => {
     await admin.from("profiles").update({ email_notifications_enabled: false }).eq("id", staff.id);
     const { data: film } = await admin
       .from("films")

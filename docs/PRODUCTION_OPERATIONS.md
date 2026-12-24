@@ -77,7 +77,8 @@ Local Windows Netlify CLI build fails at plugin symlink copy (`EPERM`) without D
 - Uses `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_REF` from `.env.local` / `.local/supabase_pat.txt`.
 - Applied migrations are recorded in `supabase_migrations.schema_migrations`.
 - Migrations are additive; never run `supabase db reset` against production. Back up first once backup procedure exists.
-- Latest applied set (30): baseline 13 + engagement/beta/ops migrations (`130000`–`130500`) + all Phase 2.0 migrations `20261224010000`–`20261224011000` (series/authorization/YouTube integration/monitoring/manual workflow/agreement v2/audit-trigger FK cleanup and delete immutability). Never reset production; migrations are additive and existing data/films are preserved.
+- Latest applied set includes baseline 13 + engagement/beta/ops migrations (`130000`–`130500`) + Phase 2.0 migrations `20261224010000`–`20261224011000` + ratings/viewers/manual-YouTube preparation (`20261224020000`–`20261224040000`) + resource-reliability hardening `20261224130000_resource_reliability_hardening.sql`. Never reset production; migrations are additive and existing data/films are preserved. The pre-hardening encrypted backup `.local/backups/pre-efficiency-hardening.enc` (also archived by the backup workflow) was verified with isolated restore before applying the migration.
+- Resource safeguards, caching/auth isolation, email quota rules and monitoring thresholds are documented in `docs/RESOURCE_RELIABILITY.md`.
 
 ## 4. DNS / TLS operations
 
@@ -95,7 +96,8 @@ Local Windows Netlify CLI build fails at plugin symlink copy (`EPERM`) without D
 
 ## 6. Monitoring, analytics and error logs
 
-- Health: `GET /api/health` returns coarse status only (app, database ok, site URL configured_https, email provider/worker auth configured).
+- Health: `GET /api/health` returns coarse status only (app, database, email delivery state, site URL configured_https, email provider/worker auth configured). It returns 503 when the database is unavailable or email delivery is degraded/backlogged (failed rows, stale locks, or queued backlog older than 30 minutes exceeding 20 rows). Set an uptime monitor to alert on non-200/`status != ok`; detailed failures are in `/admin/emails`, never in the public health payload.
+- Resource monitoring: monitor Resend daily usage/quota and domain status, Supabase database/API metrics/Disk IO, and Netlify Usage & Billing credits. Netlify Free production deploys cost 15 credits each — batch changes and avoid docs-only pushes/deploys. Outbox daily guardrail defaults to 75 sends (hard ceiling 90) to reserve at least 10 Resend sends/day for Supabase Auth verification/reset emails.
 - Server errors: `instrumentation.ts` `onRequestError` logs redacted structured JSON (`server_request_error`) to Netlify function/runtime logs. Client error boundaries POST sanitised fields to `/api/client-errors` → `client_error` log lines. No third-party monitoring SaaS; view logs in Netlify → Project → Logs (functions/runtime). Logs redact keys/tokens/emails/private notes and omit stacks/cookies.
 - Analytics: first-party cookieless events in `platform_events`, admin view `/admin/analytics`. No IP/user ids/raw search text/cookies. To shorten retention, periodically delete old rows (e.g., `delete from public.platform_events where created_at < now() - interval '13 months';`) via Supabase SQL/service role.
 - Feedback/takedown queue: `/admin/feedback` (staff); member reports `/admin/reports`; deletion requests `/admin/users`.
@@ -103,7 +105,7 @@ Local Windows Netlify CLI build fails at plugin symlink copy (`EPERM`) without D
 
 ## 7. Backups and recovery
 
-**Current status:** Supabase provider PITR remains off and provider backups empty (Enterprise plan not purchased). A manual/CI encrypted backup routine is implemented in `.github/workflows/backup.yml` (weekly Sunday 03:17 UTC and `workflow_dispatch`): it creates an AES-256-GCM encrypted logical backup (database data, auth user metadata, storage buckets/objects, schema migrations), verifies it locally, uploads it to the private repository `cenji341/indie-society-backups` as a release, and prunes releases older than 90 days. The backup release `backup-20261224T010236Z` was verified (22 tables/244 rows/19 migrations/2 auth users/52 storage objects; isolated restore verified 0 checksum mismatches). Backup secrets are stored in GitHub Actions secrets only; never commit `BACKUP_ENCRYPTION_KEY` or backup files. Before risky schema migrations, trigger a fresh backup manually and verify it. Provider PITR remains an optional paid upgrade requiring owner approval.
+**Current status:** Supabase provider PITR remains off and provider backups empty (Enterprise plan not purchased). A manual/CI encrypted backup routine is implemented in `.github/workflows/backup.yml` (weekly Sunday 03:17 UTC and `workflow_dispatch`): it creates an AES-256-GCM encrypted logical backup (database data, auth user metadata, storage buckets/objects, schema migrations), verifies it locally, uploads it to the private repository `cenji341/indie-society-backups` as a release, and prunes releases older than 90 days. The backup release `backup-20261224T010236Z` was verified; before the 24 Dec resource-reliability migration a fresh encrypted backup `.local/backups/pre-efficiency-hardening.enc` was created and verified (38 tables, 1,294 rows, 34 schema migrations, 5 auth users, 70 storage objects / 20.18 MB; isolated restore into a temporary schema restored 40 tables/1,304 rows with 0 checksum mismatches). Backup secrets are stored in GitHub Actions secrets only; never commit `BACKUP_ENCRYPTION_KEY` or backup files. Before risky schema migrations, trigger a fresh backup manually and verify it. Provider PITR remains an optional paid upgrade requiring owner approval.
 
 Restore outline and verification: use `scripts/verify-backup.mjs` for integrity checks and restore into an isolated schema/project before changing production; never restore over production without a verified pre-restore backup.
 
@@ -111,7 +113,7 @@ Recovery outline:
 
 - **App**: revert the bad commit or re-run the last known-good GitHub Actions deployment; Netlify Deploys page can also promote a previous deploy. Env changes require redeploy.
 - **Database**: restore latest verified backup/dump into current or fresh Supabase project; apply migrations; restore Storage; update env keys; verify RLS/health.
-- **Email**: outbox rows durable; failed rows visible/requeueable at `/admin/emails`; pause scheduler if provider/DNS broken.
+- **Email**: outbox rows durable; failed rows visible/requeueable at `/admin/emails`; quota/429 responses defer automatically without consuming retries; reserved test domains never send. Pause scheduler if provider/DNS broken. Check `/api/health` `checks.email_delivery` before/after changes.
 - **Secrets**: rotate at provider, update Netlify env + GitHub secrets + local `.env.local`, redeploy, revoke old keys, review audit logs (`/admin/audit`).
 - **Domain/host**: DNS/TLS values above; Netlify project id; if Netlify account compromised, rotate Netlify token, disable deploy hook, review deploy history/audit.
 
@@ -131,9 +133,11 @@ Recovery outline:
 3. Encrypted weekly backups to private repo `cenji341/indie-society-backups` with verified restore drill; provider PITR remains off unless paid upgrade approved.
 4. **Legal review required:** qualified attorney review of the YouTube Distribution Agreement (`/youtube-distribution-agreement`), Privacy Policy, Terms and Submission Guidelines before actual third-party YouTube distribution. Operator legal entity/contact details still need finalisation.
 5. **Google/YouTube owner actions:** Google OAuth app is External and In production with sensitive scopes `youtube` and `youtube.upload`; verification is NOT complete until Google approves. Branding verification previously failed because `https://indiesociety.online` is not registered to the `indiesocietyapp@gmail.com` account: verify home-page ownership in Google Search Console (DNS TXT at Porkbun or Search Console HTML file), wait 24 hours, then retry branding verification; Data Access verification is disabled until branding is verified and published. Owner approval received to proceed; demo video/justifications must accurately reflect deployed app and only be submitted when complete. Owner/admin must complete Google consent/channel selection for the official Indie Society brand channel at `/admin/youtube`. Do not bypass API restrictions. Manual upload workflow is default; keep `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false` until verification and any API compliance audit are approved.
-6. Monitor Netlify Free credits (300/month; deploy=15) and bandwidth; upgrade/host migration requires owner approval/cost.
-7. Firefox/Safari browser QA not performed (Chromium/Playwright only where installed).
-8. No paid malware scanning/CAPTCHA/WAF; monitor feedback/logs.
+6. Monitor Netlify Free credits (300/month; deploy=15) and bandwidth; upgrade/host migration requires owner approval/cost. On 24 Dec 2026, 13 production deploys accounted for ~195 of the ~217.6 credits used; runtime bandwidth/web requests were a small share. Keep future changes batched into fewer deployments.
+7. Monitor Supabase Free Disk IO: 24 Dec peaks coincided with automated/QA auth and API traffic; anonymous public auth calls and uncached catalog reads have been removed and analytics batched. Avoid load tests with signup/auth mutations against production; use isolated projects for mutation load.
+8. Firefox/Safari browser QA not performed (Chromium/Playwright only where installed).
+9. No paid malware scanning/CAPTCHA/WAF; monitor feedback/logs.
+10. No staging Supabase project exists: local E2E/dev still reads the production project when `.env.local` points there. Reserved-domain guards, disabled test email preferences and admin-provisioned test accounts prevent outbound email/provider quota use, but an isolated staging project (owner decision) is recommended before mutation-heavy testing or schema experiments.
 
 ## 10. Useful commands
 

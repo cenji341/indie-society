@@ -4,6 +4,7 @@ import { EmailRequeueButton } from "@/components/admin/email-requeue-button";
 import { requireAdmin } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { readEmailDeliveryConfig } from "@/lib/email/provider";
+import { readOutboxDailyLimit } from "@/lib/email/worker";
 import { EMAIL_EVENT_LABELS } from "@/lib/email/templates";
 import { formatDateTime, maskEmail } from "@/lib/utils/format";
 import type { EmailOutboxRow } from "@/types/domain";
@@ -23,7 +24,9 @@ export default async function AdminEmailsPage() {
   await requireAdmin();
   const supabase = await createClient();
 
-  const [countsRes, rowsRes] = await Promise.all([
+  const utcDayStart = new Date();
+  utcDayStart.setUTCHours(0, 0, 0, 0);
+  const [countsRes, rowsRes, dailySentRes] = await Promise.all([
     Promise.all(
       STATUS_ORDER.map(async (status) => {
         const { count } = await supabase
@@ -34,9 +37,16 @@ export default async function AdminEmailsPage() {
       }),
     ),
     supabase.from("email_outbox").select("*").order("created_at", { ascending: false }).limit(100),
+    supabase
+      .from("email_outbox")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "sent")
+      .gte("sent_at", utcDayStart.toISOString()),
   ]);
 
   const counts = Object.fromEntries(countsRes) as Record<(typeof STATUS_ORDER)[number], number>;
+  const dailyLimit = readOutboxDailyLimit();
+  const dailySent = dailySentRes.count ?? 0;
   const rows = (rowsRes.data ?? []) as unknown as EmailOutboxRow[];
   const providerConfigured = readEmailDeliveryConfig() !== null;
   const cronConfigured = Boolean((process.env.CRON_SECRET ?? "").trim());
@@ -47,8 +57,9 @@ export default async function AdminEmailsPage() {
         <h2 className="font-display text-2xl text-foreground">Email delivery</h2>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-secondary">
           Transactional emails are queued automatically from in-app notifications (submission received,
-          staff new-submission alerts, changes requested, approved, rejected, published/unpublished, revision
-          decisions, report updates and role changes). Failed deliveries can be reviewed here and requeued.
+          changes requested, approved, rejected, published/unpublished, revision decisions, report updates
+          and role changes). Routine new-submission alerts for staff stay in the moderation dashboard and
+          are not sent by email. Failed deliveries can be reviewed here and requeued.
           Recipient addresses are masked; private moderator notes are never included in emails.
         </p>
       </div>
@@ -68,14 +79,49 @@ export default async function AdminEmailsPage() {
         </Alert>
       ) : null}
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {counts.failed > 0 ? (
+        <Alert tone="error">
+          <strong className="font-medium">{counts.failed} failed email{counts.failed === 1 ? "" : "s"} need review.</strong>{" "}
+          Open the failed delivery record, inspect the last error, and requeue only after confirming the
+          original attempt was not delivered.
+        </Alert>
+      ) : null}
+      {counts.queued > 25 ? (
+        <Alert tone="warning">
+          <strong className="font-medium">Email backlog warning.</strong> {counts.queued} emails are queued.
+          Check that the worker schedule and provider quota are healthy.
+        </Alert>
+      ) : null}
+      {dailySent >= Math.ceil(dailyLimit * 0.8) ? (
+        <Alert tone="warning">
+          <strong className="font-medium">Transactional email budget near its daily guardrail.</strong>{" "}
+          {dailySent} of {dailyLimit} outbox sends used today (UTC). Sends pause at the limit so provider
+          quota remains available for account verification and password resets.
+        </Alert>
+      ) : null}
+
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {STATUS_ORDER.map((status) => (
           <div key={status} className="min-w-0 rounded-md border border-border-subtle bg-card p-4">
-            <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">{status}</dt>
+            <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">
+              {status === "sent" ? "provider accepted" : status}
+            </dt>
             <dd className="mt-2 font-display text-3xl leading-none text-foreground">{counts[status]}</dd>
           </div>
         ))}
+        <div className="min-w-0 rounded-md border border-border-subtle bg-card p-4">
+          <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Outbox sent today</dt>
+          <dd className="mt-2 font-display text-3xl leading-none text-foreground">
+            {dailySent}<span className="text-base text-muted">/{dailyLimit}</span>
+          </dd>
+        </div>
       </dl>
+      <p className="text-xs leading-relaxed text-muted">
+        <strong className="font-medium text-secondary">Delivery semantics:</strong> &ldquo;provider accepted&rdquo;
+        means Resend accepted the message and returned an id. It does not confirm inbox delivery because no
+        provider delivery webhook is configured. Provider rate limits/quota exhaustion defer a queued email
+        without consuming a retry attempt.
+      </p>
 
       {rows.length === 0 ? (
         <EmptyState

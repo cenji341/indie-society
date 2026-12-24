@@ -38,7 +38,11 @@ export default async function scheduledEmailWorker() {
         claimed: typeof summary.claimed === "number" ? summary.claimed : null,
         sent: typeof summary.sent === "number" ? summary.sent : null,
         retried: typeof summary.retried === "number" ? summary.retried : null,
+        deferred: typeof summary.deferred === "number" ? summary.deferred : null,
         failed: typeof summary.failed === "number" ? summary.failed : null,
+        dailySent: typeof summary.dailySent === "number" ? summary.dailySent : null,
+        dailyLimit: typeof summary.dailyLimit === "number" ? summary.dailyLimit : null,
+        quotaBlocked: typeof summary.quotaBlocked === "boolean" ? summary.quotaBlocked : null,
       }),
     );
   } catch (error) {

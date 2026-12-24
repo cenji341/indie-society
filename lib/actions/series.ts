@@ -13,6 +13,7 @@ import {
   type SeasonInput,
 } from "@/lib/validation/series";
 import { isOwnedMediaPath } from "@/lib/utils/storage";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { ActionResult } from "@/types/domain";
 
 export interface SeriesSaveResult {
@@ -50,6 +51,7 @@ function normalizeError(error: { message?: string; code?: string }, fallback: st
 }
 
 function revalidateSeries(seriesId?: string, slug?: string | null) {
+  revalidatePublicContent();
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/films");
   revalidatePath("/dashboard/series");
@@ -362,6 +364,13 @@ export async function submitSeriesForReviewAction(seriesId: string): Promise<Act
   const id = z.uuid().safeParse(seriesId);
   if (!id.success) return { ok: false, message: "Invalid series." };
   const supabase = await createClient();
+  const { data: seriesRow } = await supabase
+    .from("series")
+    .select("id, owner_id, moderation_status")
+    .eq("id", id.data)
+    .maybeSingle();
+  if (!seriesRow || seriesRow.owner_id !== ctx.user.id) return { ok: false, message: "Series not found." };
+  if (seriesRow.moderation_status === "pending_review") return { ok: true };
   const { error } = await supabase.rpc("submit_series_for_review", {
     p_series_id: id.data,
     p_guidelines_confirmed: true,
@@ -379,6 +388,20 @@ export async function submitEpisodeForReviewAction(episodeId: string): Promise<A
   const id = z.uuid().safeParse(episodeId);
   if (!id.success) return { ok: false, message: "Invalid episode." };
   const supabase = await createClient();
+  const { data: episodeRow } = await supabase
+    .from("series_episodes")
+    .select("id, moderation_status, series:series!inner(owner_id)")
+    .eq("id", id.data)
+    .maybeSingle();
+  type EpisodeJoin = {
+    id: string;
+    moderation_status: string;
+    series: { owner_id: string } | Array<{ owner_id: string }> | null;
+  };
+  const episode = episodeRow as unknown as EpisodeJoin | null;
+  const ownerId = Array.isArray(episode?.series) ? episode?.series[0]?.owner_id : episode?.series?.owner_id;
+  if (!episode || ownerId !== ctx.user.id) return { ok: false, message: "Episode not found." };
+  if (episode.moderation_status === "pending_review") return { ok: true };
   const { error } = await supabase.rpc("submit_episode_for_review", {
     p_episode_id: id.data,
     p_guidelines_confirmed: true,

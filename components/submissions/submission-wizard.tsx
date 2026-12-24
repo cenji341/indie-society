@@ -407,6 +407,10 @@ export function SubmissionWizard({
   const stillInputRef = useRef<HTMLInputElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const filesToRevoke = useRef<string[]>([]);
+  // Synchronous locks prevent double-click/rapid-tap races before React
+  // re-renders the disabled button state.
+  const submitLockRef = useRef(false);
+  const saveLockRef = useRef(false);
 
   const isRevision = mode === "revision";
   const requiresYoutubeAuthorization = !isRevision && !hasCurrentAuthorization;
@@ -495,6 +499,8 @@ export function SubmissionWizard({
       return null;
     }
 
+    if (saveLockRef.current) return null;
+    saveLockRef.current = true;
     setSaving(true);
     setGlobalError(null);
     try {
@@ -519,6 +525,7 @@ export function SubmissionWizard({
       setGlobalError("We couldn't save your draft right now. Check your connection and try again.");
       return null;
     } finally {
+      saveLockRef.current = false;
       setSaving(false);
     }
   };
@@ -681,6 +688,8 @@ export function SubmissionWizard({
       return;
     }
 
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setErrors([]);
     setGlobalError(null);
     setSubmitting(true);
@@ -762,6 +771,7 @@ export function SubmissionWizard({
     } catch {
       setGlobalError("We couldn't submit your film right now. Check your connection and try again.");
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };

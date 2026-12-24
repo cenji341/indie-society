@@ -1,5 +1,8 @@
 import "server-only";
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { YOUTUBE_AGREEMENT_VERSION } from "@/lib/policy/youtube-distribution";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import type {
@@ -31,171 +34,237 @@ export interface SeriesListResult {
   pageCount: number;
 }
 
-export async function listPublishedSeries(params: SeriesListParams = {}): Promise<SeriesListResult> {
-  const supabase = await createClient();
-  const page = Math.max(1, params.page ?? 1);
-  const perPage = Math.min(48, Math.max(1, params.perPage ?? 24));
-  const from = (page - 1) * perPage;
-  const to = from + perPage - 1;
-  let query = supabase.from("published_series").select("*", { count: "exact" });
-  if (params.q?.trim()) query = query.ilike("search_text", `%${params.q.trim()}%`);
-  if (params.genre) query = query.contains("genre_slugs", [params.genre]);
-  if (params.sort === "title_asc") query = query.order("title", { ascending: true });
-  else if (params.sort === "year_desc") query = query.order("release_year", { ascending: false, nullsFirst: false });
-  else query = query.order("published_at", { ascending: false }).order("created_at", { ascending: false });
-  const { data, count, error } = await query.order("id", { ascending: true }).range(from, to);
-  if (error) throw new Error("Unable to load the series catalogue right now.");
-  const total = count ?? 0;
-  return {
-    series: (data ?? []) as unknown as PublishedSeries[],
-    total,
-    page,
-    pageCount: Math.max(1, Math.ceil(total / perPage)),
-  };
+async function fetchPublishedSeries(params: SeriesListParams): Promise<SeriesListResult> {
+    const supabase = createPublicClient();
+    const page = Math.max(1, params.page ?? 1);
+    const perPage = Math.min(48, Math.max(1, params.perPage ?? 24));
+    const from = (page - 1) * perPage;
+    const to = from + perPage - 1;
+    let query = supabase.from("published_series").select("*", { count: "exact" });
+    if (params.q?.trim()) query = query.ilike("search_text", `%${params.q.trim()}%`);
+    if (params.genre) query = query.contains("genre_slugs", [params.genre]);
+    if (params.sort === "title_asc") query = query.order("title", { ascending: true });
+    else if (params.sort === "year_desc") query = query.order("release_year", { ascending: false, nullsFirst: false });
+    else query = query.order("published_at", { ascending: false }).order("created_at", { ascending: false });
+    const { data, count, error } = await query.order("id", { ascending: true }).range(from, to);
+    if (error) throw new Error("Unable to load the series catalogue right now.");
+    const total = count ?? 0;
+    return {
+      series: (data ?? []) as unknown as PublishedSeries[],
+      total,
+      page,
+      pageCount: Math.max(1, Math.ceil(total / perPage)),
+    };
 }
+
+const listPublishedSeriesCached = unstable_cache(
+  fetchPublishedSeries,
+  ["public-series-list"],
+  { revalidate: 60, tags: ["public-series"] },
+);
+
+export async function listPublishedSeries(params: SeriesListParams = {}): Promise<SeriesListResult> {
+  if (params.q?.trim()) return fetchPublishedSeries(params);
+  return listPublishedSeriesCached(params);
+}
+
+const listFeaturedSeriesCached = unstable_cache(
+  async (limit: number): Promise<PublishedSeries[]> => {
+    const supabase = createPublicClient();
+    const { data } = await supabase
+      .from("published_series")
+      .select("*")
+      .eq("is_featured", true)
+      .order("featured_order", { ascending: true, nullsFirst: false })
+      .order("published_at", { ascending: false })
+      .limit(limit);
+    return (data ?? []) as unknown as PublishedSeries[];
+  },
+  ["public-featured-series"],
+  { revalidate: 60, tags: ["public-series"] },
+);
 
 export async function listFeaturedSeries(limit = 8): Promise<PublishedSeries[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("published_series")
-    .select("*")
-    .eq("is_featured", true)
-    .order("featured_order", { ascending: true, nullsFirst: false })
-    .order("published_at", { ascending: false })
-    .limit(limit);
-  return (data ?? []) as unknown as PublishedSeries[];
+  return listFeaturedSeriesCached(limit);
 }
+
+const listRecentSeriesCached = unstable_cache(
+  async (limit: number): Promise<PublishedSeries[]> => {
+    const supabase = createPublicClient();
+    const { data } = await supabase
+      .from("published_series")
+      .select("*")
+      .order("published_at", { ascending: false })
+      .limit(limit);
+    return (data ?? []) as unknown as PublishedSeries[];
+  },
+  ["public-recent-series"],
+  { revalidate: 60, tags: ["public-series"] },
+);
 
 export async function listRecentSeries(limit = 8): Promise<PublishedSeries[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("published_series")
-    .select("*")
-    .order("published_at", { ascending: false })
-    .limit(limit);
-  return (data ?? []) as unknown as PublishedSeries[];
+  return listRecentSeriesCached(limit);
 }
+
+const listNewEpisodesCached = unstable_cache(
+  async (limit: number): Promise<PublishedEpisode[]> => {
+    const supabase = createPublicClient();
+    const { data } = await supabase
+      .from("published_episodes")
+      .select("*")
+      .order("published_at", { ascending: false })
+      .limit(limit);
+    return (data ?? []) as unknown as PublishedEpisode[];
+  },
+  ["public-new-episodes"],
+  { revalidate: 60, tags: ["public-series"] },
+);
 
 export async function listNewEpisodes(limit = 10): Promise<PublishedEpisode[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("published_episodes")
-    .select("*")
-    .order("published_at", { ascending: false })
-    .limit(limit);
-  return (data ?? []) as unknown as PublishedEpisode[];
+  return listNewEpisodesCached(limit);
 }
 
-export async function getPublishedSeriesBySlug(slug: string): Promise<{
+type PublishedSeriesDetail = {
   series: PublishedSeries;
   seasons: Array<SeriesSeasonRow & { episodes: PublishedEpisode[] }>;
   credits: FilmCredit[];
   youtubeUploadIds: string[];
-} | null> {
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return null;
-  const supabase = await createClient();
-  const { data: seriesRow } = await supabase.from("published_series").select("*").eq("slug", slug).maybeSingle();
-  if (!seriesRow) return null;
-  const series = seriesRow as unknown as PublishedSeries;
-  const [seasonsRes, episodesRes, creditsRes] = await Promise.all([
-    supabase.from("series_seasons").select("*").eq("series_id", series.id).order("season_number", { ascending: true }),
-    supabase.from("published_episodes").select("*").eq("series_id", series.id).order("season_number", { ascending: true }).order("episode_number", { ascending: true }),
-    supabase.from("series_credits").select("id, series_id, profile_id, person_name, credit_type, display_order, created_at").eq("series_id", series.id).order("display_order", { ascending: true }),
-  ]);
-  const episodes = (episodesRes.data ?? []) as unknown as PublishedEpisode[];
-  if (episodes.length === 0) return null;
-  const seasons = ((seasonsRes.data ?? []) as unknown as SeriesSeasonRow[])
-    .map((season) => ({
-      ...season,
-      episodes: episodes.filter((episode) => episode.season_id === season.id),
-    }))
-    .filter((season) => season.episodes.length > 0);
-  // Fill any season referenced by an episode but missing metadata defensively.
-  for (const episode of episodes) {
-    if (!seasons.some((season) => season.id === episode.season_id)) {
-      seasons.push({
-        id: episode.season_id,
-        series_id: series.id,
-        season_number: episode.season_number,
-        title: episode.season_title,
-        description: episode.season_description,
-        artwork_path: null,
-        created_at: episode.created_at,
-        updated_at: episode.created_at,
-        episodes: [episode],
-      });
-    }
-  }
-  seasons.sort((a, b) => a.season_number - b.season_number);
-  const credits = ((creditsRes.data ?? []) as unknown as Array<FilmCredit & { series_id: string }>).map((credit) => ({
-    ...credit,
-    film_id: series.id,
-  }));
-  return { series, seasons, credits, youtubeUploadIds: episodes.map((episode) => episode.id) };
-}
+};
 
-export async function getPublishedEpisode(
-  seriesSlug: string,
-  seasonNumber: number,
-  episodeNumber: number,
-): Promise<{
-  series: PublishedSeries;
-  episode: PublishedEpisode;
-  season: SeriesSeasonRow | null;
-  credits: FilmCredit[];
-  seasons: Array<SeriesSeasonRow & { episodes: PublishedEpisode[] }>;
-  prev: PublishedEpisode | null;
-  next: PublishedEpisode | null;
-  youtubeVideoId: string | null;
-} | null> {
-  const detail = await getPublishedSeriesBySlug(seriesSlug);
-  if (!detail) return null;
-  const allEpisodes = detail.seasons.flatMap((season) => season.episodes);
-  const episode = allEpisodes.find(
-    (item) => item.season_number === seasonNumber && item.episode_number === episodeNumber,
-  );
-  if (!episode) return null;
-  const supabase = await createClient();
-  const [creditsRes, uploadRes] = await Promise.all([
-    supabase
-      .from("episode_credits")
-      .select("id, episode_id, profile_id, person_name, credit_type, display_order, created_at")
-      .eq("episode_id", episode.id)
-      .order("display_order", { ascending: true }),
-    supabase
+const getPublishedSeriesBySlugCached = unstable_cache(
+  async (slug: string): Promise<PublishedSeriesDetail | null> => {
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return null;
+    const supabase = createPublicClient();
+    const { data: seriesRow } = await supabase.from("published_series").select("*").eq("slug", slug).maybeSingle();
+    if (!seriesRow) return null;
+    const series = seriesRow as unknown as PublishedSeries;
+    const [seasonsRes, episodesRes, creditsRes] = await Promise.all([
+      supabase.from("series_seasons").select("*").eq("series_id", series.id).order("season_number", { ascending: true }),
+      supabase.from("published_episodes").select("*").eq("series_id", series.id).order("season_number", { ascending: true }).order("episode_number", { ascending: true }),
+      supabase.from("series_credits").select("id, series_id, profile_id, person_name, credit_type, display_order, created_at").eq("series_id", series.id).order("display_order", { ascending: true }),
+    ]);
+    const episodes = (episodesRes.data ?? []) as unknown as PublishedEpisode[];
+    if (episodes.length === 0) return null;
+    const seasons = ((seasonsRes.data ?? []) as unknown as SeriesSeasonRow[])
+      .map((season) => ({
+        ...season,
+        episodes: episodes.filter((episode) => episode.season_id === season.id),
+      }))
+      .filter((season) => season.episodes.length > 0);
+    for (const episode of episodes) {
+      if (!seasons.some((season) => season.id === episode.season_id)) {
+        seasons.push({
+          id: episode.season_id,
+          series_id: series.id,
+          season_number: episode.season_number,
+          title: episode.season_title,
+          description: episode.season_description,
+          artwork_path: null,
+          created_at: episode.created_at,
+          updated_at: episode.created_at,
+          episodes: [episode],
+        });
+      }
+    }
+    seasons.sort((a, b) => a.season_number - b.season_number);
+    const credits = ((creditsRes.data ?? []) as unknown as Array<FilmCredit & { series_id: string }>).map((credit) => ({
+      ...credit,
+      film_id: series.id,
+    }));
+    return { series, seasons, credits, youtubeUploadIds: episodes.map((episode) => episode.id) };
+  },
+  ["public-series-by-slug"],
+  { revalidate: 60, tags: ["public-series"] },
+);
+
+export const getPublishedSeriesBySlug = cache(
+  async (slug: string): Promise<PublishedSeriesDetail | null> => getPublishedSeriesBySlugCached(slug),
+);
+
+const getPublishedEpisodeCached = unstable_cache(
+  async (
+    seriesSlug: string,
+    seasonNumber: number,
+    episodeNumber: number,
+  ): Promise<{
+    series: PublishedSeries;
+    episode: PublishedEpisode;
+    season: SeriesSeasonRow | null;
+    credits: FilmCredit[];
+    seasons: Array<SeriesSeasonRow & { episodes: PublishedEpisode[] }>;
+    prev: PublishedEpisode | null;
+    next: PublishedEpisode | null;
+    youtubeVideoId: string | null;
+  } | null> => {
+    const detail = await getPublishedSeriesBySlugCached(seriesSlug);
+    if (!detail) return null;
+    const allEpisodes = detail.seasons.flatMap((season) => season.episodes);
+    const episode = allEpisodes.find(
+      (item) => item.season_number === seasonNumber && item.episode_number === episodeNumber,
+    );
+    if (!episode) return null;
+    const supabase = createPublicClient();
+    const [creditsRes, uploadRes] = await Promise.all([
+      supabase
+        .from("episode_credits")
+        .select("id, episode_id, profile_id, person_name, credit_type, display_order, created_at")
+        .eq("episode_id", episode.id)
+        .order("display_order", { ascending: true }),
+      supabase
+        .from("published_youtube_uploads")
+        .select("video_id")
+        .eq("work_type", "episode")
+        .eq("episode_id", episode.id)
+        .maybeSingle(),
+    ]);
+    const credits = ((creditsRes.data ?? []) as unknown as Array<FilmCredit & { episode_id: string }>).map((credit) => ({
+      ...credit,
+      film_id: episode.id,
+    }));
+    const index = allEpisodes.findIndex((item) => item.id === episode.id);
+    const season = detail.seasons.find((item) => item.id === episode.season_id) ?? null;
+    return {
+      series: detail.series,
+      episode,
+      season,
+      credits,
+      seasons: detail.seasons,
+      prev: index > 0 ? allEpisodes[index - 1] : null,
+      next: index >= 0 && index < allEpisodes.length - 1 ? allEpisodes[index + 1] : null,
+      youtubeVideoId: ((uploadRes.data as { video_id?: string } | null)?.video_id) ?? null,
+    };
+  },
+  ["public-episode-by-number"],
+  { revalidate: 60, tags: ["public-series"] },
+);
+
+export const getPublishedEpisode = cache(
+  async (
+    seriesSlug: string,
+    seasonNumber: number,
+    episodeNumber: number,
+  ): ReturnType<typeof getPublishedEpisodeCached> => {
+    return getPublishedEpisodeCached(seriesSlug, seasonNumber, episodeNumber);
+  },
+);
+
+const getPublishedYoutubeVideoForFilmCached = unstable_cache(
+  async (filmId: string): Promise<string | null> => {
+    const supabase = createPublicClient();
+    const { data } = await supabase
       .from("published_youtube_uploads")
       .select("video_id")
-      .eq("work_type", "episode")
-      .eq("episode_id", episode.id)
-      .maybeSingle(),
-  ]);
-  const credits = ((creditsRes.data ?? []) as unknown as Array<FilmCredit & { episode_id: string }>).map((credit) => ({
-    ...credit,
-    film_id: episode.id,
-  }));
-  const index = allEpisodes.findIndex((item) => item.id === episode.id);
-  const season = detail.seasons.find((item) => item.id === episode.season_id) ?? null;
-  return {
-    series: detail.series,
-    episode,
-    season,
-    credits,
-    seasons: detail.seasons,
-    prev: index > 0 ? allEpisodes[index - 1] : null,
-    next: index >= 0 && index < allEpisodes.length - 1 ? allEpisodes[index + 1] : null,
-    youtubeVideoId: ((uploadRes.data as { video_id?: string } | null)?.video_id) ?? null,
-  };
-}
+      .eq("work_type", "film")
+      .eq("film_id", filmId)
+      .maybeSingle();
+    return ((data as { video_id?: string } | null)?.video_id) ?? null;
+  },
+  ["public-film-youtube-video"],
+  { revalidate: 120, tags: ["public-films"] },
+);
 
 export async function getPublishedYoutubeVideoForFilm(filmId: string): Promise<string | null> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("published_youtube_uploads")
-    .select("video_id")
-    .eq("work_type", "film")
-    .eq("film_id", filmId)
-    .maybeSingle();
-  return ((data as { video_id?: string } | null)?.video_id) ?? null;
+  return getPublishedYoutubeVideoForFilmCached(filmId);
 }
 
 export async function getSeriesFavoriteIds(userId: string): Promise<Set<string>> {
@@ -263,10 +332,18 @@ export async function listContinueWatchingEpisodes(userId: string, limit = 8): P
   return items;
 }
 
+const listSeriesGenresCached = unstable_cache(
+  async (): Promise<Genre[]> => {
+    const supabase = createPublicClient();
+    const { data } = await supabase.from("genres").select("id, name, slug, display_order").order("display_order", { ascending: true });
+    return (data ?? []) as unknown as Genre[];
+  },
+  ["public-series-genres"],
+  { revalidate: 3600, tags: ["public-series", "public-films"] },
+);
+
 export async function listSeriesGenres(): Promise<Genre[]> {
-  const supabase = await createClient();
-  const { data } = await supabase.from("genres").select("id, name, slug, display_order").order("display_order", { ascending: true });
-  return (data ?? []) as unknown as Genre[];
+  return listSeriesGenresCached();
 }
 
 export interface OwnerSeriesListItem extends SeriesRow {

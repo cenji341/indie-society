@@ -25,8 +25,8 @@ describe("transactional email outbox and delivery state machine", () => {
   beforeAll(async () => {
     admin = createAdminClient();
     anon = createAnonClient();
-    member = await createTestUser(admin, "emailmember", "member");
-    optedOut = await createTestUser(admin, "emailoptout", "member");
+    member = await createTestUser(admin, "emailmember", "member", { emailDomain: "indiesociety-mail.org" });
+    optedOut = await createTestUser(admin, "emailoptout", "member", { emailDomain: "indiesociety-mail.org" });
     moderator = await createTestUser(admin, "emailmoderator", "moderator");
     adminUser = await createTestUser(admin, "emailadmin", "admin");
     createdUserIds.push(member.id, optedOut.id, moderator.id, adminUser.id);
@@ -77,6 +77,7 @@ describe("transactional email outbox and delivery state machine", () => {
       status: "queued",
       attempts: 0,
       max_attempts: 4,
+      priority: 40,
     });
     // Unique per notification: direct duplicate snapshots are rejected by DB constraint.
     const { error: duplicateError } = await admin.from("email_outbox").insert({
@@ -89,6 +90,16 @@ describe("transactional email outbox and delivery state machine", () => {
       link_path: "/dashboard/films",
     });
     expect(duplicateError?.code).toBe("23505");
+  });
+
+  it("never queues outbox email for reserved test/example recipient domains", async () => {
+    await admin.from("profiles").update({ email_notifications_enabled: true }).eq("id", moderator.id);
+    const notificationId = await insertNotification(moderator.id, "Reserved domain test");
+    const { data: notificationRows } = await admin.from("notifications").select("id").eq("id", notificationId);
+    expect(notificationRows).toHaveLength(1);
+    const { data: outboxRows } = await admin.from("email_outbox").select("id").eq("notification_id", notificationId);
+    expect(outboxRows ?? []).toHaveLength(0);
+    await admin.from("profiles").update({ email_notifications_enabled: false }).eq("id", moderator.id);
   });
 
   it("respects the member email notification preference and can re-enable it", async () => {
@@ -166,7 +177,53 @@ describe("transactional email outbox and delivery state machine", () => {
         p_retry_delay_seconds: 60,
       });
       expect(failError).not.toBeNull();
+      const { error: deferError } = await client.rpc("defer_email_outbox", {
+        p_id: crypto.randomUUID(),
+        p_reason: "nope",
+        p_delay_seconds: 900,
+      });
+      expect(deferError).not.toBeNull();
     }
+    const { error: statsError } = await anon.rpc("get_email_outbox_stats");
+    expect(statsError).not.toBeNull();
+  });
+
+  it("defers a claimed row for quota exhaustion without consuming a retry attempt", async () => {
+    const notificationId = await insertNotification(member.id, "Quota deferral");
+    const { data: queuedRow } = await admin
+      .from("email_outbox")
+      .select("id")
+      .eq("notification_id", notificationId)
+      .single();
+    const outboxId = queuedRow!.id as string;
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq("id", outboxId);
+    const { data: claimed, error: claimError } = await admin.rpc("claim_email_outbox", { p_limit: 100 });
+    expect(claimError).toBeNull();
+    const mine = (claimed as Array<{ id: string; attempts: number }>).find((row) => row.id === outboxId);
+    expect(mine?.attempts).toBe(1);
+
+    const { error: deferError } = await admin.rpc("defer_email_outbox", {
+      p_id: outboxId,
+      p_reason: "provider_429: daily quota exceeded",
+      p_delay_seconds: 900,
+    });
+    expect(deferError).toBeNull();
+    const { data: deferred } = await admin.from("email_outbox").select("*").eq("id", outboxId).single();
+    expect(deferred).toMatchObject({
+      status: "queued",
+      attempts: 0,
+      locked_at: null,
+      last_error: "provider_429: daily quota exceeded",
+    });
+    expect(new Date(deferred!.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 600_000);
+    // Keep it out of the live scheduler's path until cleanup.
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() + 3_600_000).toISOString() })
+      .eq("id", outboxId);
   });
 
   it("claims, retries with backoff, fails permanently, sends once and rejects invalid transitions", async () => {
@@ -294,5 +351,16 @@ describe("transactional email outbox and delivery state machine", () => {
     // Requeue on a queued (not failed) row is rejected.
     const { error: requeueQueued } = await adminUser.client.rpc("admin_requeue_email", { p_id: permanentId });
     expect(requeueQueued).not.toBeNull();
+
+    const { data: stats, error: statsError } = await admin.rpc("get_email_outbox_stats");
+    expect(statsError).toBeNull();
+    expect(stats).toMatchObject({
+      sent_today: expect.any(Number),
+      sent_month: expect.any(Number),
+      queued: expect.any(Number),
+      sending: expect.any(Number),
+      stale_sending: expect.any(Number),
+      failed: expect.any(Number),
+    });
   });
 });

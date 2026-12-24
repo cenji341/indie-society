@@ -41,6 +41,11 @@ export async function checkRateLimit(
   }
 }
 
+/** Hashed client IP key for route handlers (no raw IP stored). */
+export function rateLimitKeyForRequest(headerList: Headers): string {
+  return hashRateLimitKey(extractClientIp(headerList), rateLimitSalt());
+}
+
 /** Convenience helper for route handlers with a Request object. */
 export async function rateLimitRequest(
   supabase: Parameters<typeof checkRateLimit>[0],
@@ -49,7 +54,7 @@ export async function rateLimitRequest(
   limit: number,
   windowSeconds: number,
 ): Promise<boolean> {
-  const key = hashRateLimitKey(extractClientIp(headerList), rateLimitSalt());
+  const key = rateLimitKeyForRequest(headerList);
   return checkRateLimit(supabase, bucket, key, limit, windowSeconds);
 }
 

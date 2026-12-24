@@ -1,8 +1,10 @@
 import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { hasSupabaseAuthCookie } from "@/lib/supabase/auth-cookie";
 import type { Profile } from "@/types/domain";
 import { canAdminister, canModerate, isRole } from "@/lib/permissions/roles";
 
@@ -37,6 +39,10 @@ function normalizeProfile(raw: Record<string, unknown>): Profile {
  * trusting the cookie contents. Cached per request.
  */
 export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
+  const cookieStore = await cookies();
+  // Avoid a network round-trip to Supabase Auth for anonymous visitors.
+  if (!hasSupabaseAuthCookie(cookieStore.getAll())) return null;
+
   const supabase = await createClient();
   const {
     data: { user },

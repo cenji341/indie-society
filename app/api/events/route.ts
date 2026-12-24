@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { analyticsBatchSchema } from "@/lib/validation/engagement";
-import { rateLimitRequest } from "@/lib/security/rate-limit";
+import { rateLimitKeyForRequest } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -23,26 +23,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
 
-  const supabase = await createClient();
-  const allowed = await rateLimitRequest(supabase, request.headers, "events", 60, 300);
-  if (!allowed) {
-    // Silently drop over-limit analytics without affecting the visitor.
-    return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  // Anonymous cookie-less client: analytics never needs sessions/cookies.
+  // One combined RPC enforces the IP-hash rate limit and records the batch,
+  // avoiding per-event auth/PostgREST round-trips.
+  try {
+    const supabase = createPublicClient();
+    const rpc = supabase.rpc.bind(supabase) as unknown as (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => PromiseLike<{ error: unknown }>;
+    await rpc("record_platform_events_limited", {
+      p_events: parsed.data.events.map((event) => ({
+        event_type: event.type,
+        film_id: event.filmId ?? null,
+        path: event.path ?? null,
+        metadata: event.metadata ?? {},
+      })),
+      p_rate_bucket: "events",
+      p_rate_key_hash: rateLimitKeyForRequest(request.headers),
+      p_rate_limit: 60,
+      p_rate_window_seconds: 300,
+    });
+  } catch {
+    // Best-effort: analytics must never interfere with watching or browsing.
   }
-
-  // Best-effort: analytics must never interfere with watching or browsing.
-  await Promise.all(
-    parsed.data.events.map((event) =>
-      supabase
-        .rpc("record_platform_event", {
-          p_event_type: event.type,
-          p_film_id: event.filmId ?? null,
-          p_path: event.path ?? null,
-          p_metadata: event.metadata ?? {},
-        })
-        .then(() => undefined),
-    ),
-  ).catch(() => undefined);
 
   return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }

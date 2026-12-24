@@ -3,8 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { buildNotificationEmail, escapeHtml } from "@/lib/email/templates";
-import { readEmailDeliveryConfig, sendEmailWithResend } from "@/lib/email/provider";
-import { processEmailOutbox, type EmailOutboxRow } from "@/lib/email/worker";
+import {
+  isReservedRecipientDomain,
+  readEmailDeliveryConfig,
+  sendEmailWithResend,
+} from "@/lib/email/provider";
+import {
+  processEmailOutbox,
+  readOutboxDailyLimit,
+  type EmailOutboxRow,
+} from "@/lib/email/worker";
 import type { OutgoingEmail, SendEmailOutcome } from "@/lib/email/provider";
 
 const CONFIG = {
@@ -14,12 +22,14 @@ const CONFIG = {
   replyTo: null,
 };
 
+const DELIVERABLE_EMAIL = "member@indiesociety-mail.org";
+
 function row(overrides: Partial<EmailOutboxRow> = {}): EmailOutboxRow {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     user_id: "22222222-2222-4222-8222-222222222222",
     notification_id: "33333333-3333-4333-8333-333333333333",
-    recipient_email: "filmmaker@example.com",
+    recipient_email: DELIVERABLE_EMAIL,
     type: "submission_received",
     title: "Submission received",
     body: "Your film is now queued for moderator review.",
@@ -38,16 +48,21 @@ function row(overrides: Partial<EmailOutboxRow> = {}): EmailOutboxRow {
   };
 }
 
-function fakeAdmin(rows: EmailOutboxRow[]) {
+function fakeAdmin(
+  rows: EmailOutboxRow[],
+  stats: Record<string, number> = { sent_today: 0, queued: rows.length, failed: 0 },
+) {
   const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   return {
     calls,
     admin: {
       async rpc(fn: string, args: Record<string, unknown>) {
         calls.push({ fn, args });
+        if (fn === "get_email_outbox_stats") return { data: stats, error: null };
         if (fn === "claim_email_outbox") return { data: rows, error: null };
         if (fn === "mark_email_outbox_sent") return { data: null, error: null };
         if (fn === "mark_email_outbox_failed") return { data: null, error: null };
+        if (fn === "defer_email_outbox") return { data: null, error: null };
         return { data: null, error: { message: `unexpected rpc ${fn}` } };
       },
     },
@@ -127,12 +142,45 @@ describe("Resend provider adapter", () => {
     ).toBeNull();
   });
 
+  it("blocks reserved test/example/disposable recipient domains before any provider request", () => {
+    for (const email of [
+      "qa@indiesociety.test",
+      "qa@example.com",
+      "qa@example.org",
+      "qa@example.net",
+      "qa@sub.example",
+      "qa@host.invalid",
+      "qa@guerrillamailblock.com",
+      "qa@mailinator.com",
+    ]) {
+      expect(isReservedRecipientDomain(email), email).toBe(true);
+    }
+    expect(isReservedRecipientDomain(DELIVERABLE_EMAIL)).toBe(false);
+  });
+
+  it("refuses reserved recipients without calling fetch", async () => {
+    const fetchMock = vi.fn();
+    const outcome = await sendEmailWithResend(
+      CONFIG,
+      {
+        to: "qa@indiesociety.test",
+        subject: "Hello",
+        html: "<p>Hi</p>",
+        text: "Hi",
+        idempotencyKey: "key",
+      },
+      fetchMock as unknown as typeof fetch,
+    );
+    expect(outcome).toEqual({ ok: false, retryable: false, error: "reserved_test_recipient" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("posts the email with an idempotency key and maps success", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "re_msg_123" }), { status: 200 }));
     const outcome = await sendEmailWithResend(
       { ...CONFIG, replyTo: "reply@indiesociety.example" },
       {
-        to: "member@example.com",
+        to: DELIVERABLE_EMAIL,
         subject: "Hello",
         html: "<p>Hi</p>",
         text: "Hi",
@@ -151,7 +199,7 @@ describe("Resend provider adapter", () => {
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({
       from: CONFIG.from,
-      to: ["member@example.com"],
+      to: [DELIVERABLE_EMAIL],
       subject: "Hello",
       html: "<p>Hi</p>",
       text: "Hi",
@@ -159,9 +207,9 @@ describe("Resend provider adapter", () => {
     });
   });
 
-  it("classifies provider and network failures into retryable and permanent outcomes", async () => {
+  it("classifies provider/network failures and honours 429 retry/quota guidance", async () => {
     const email: OutgoingEmail = {
-      to: "member@example.com",
+      to: DELIVERABLE_EMAIL,
       subject: "Hello",
       html: "<p>Hi</p>",
       text: "Hi",
@@ -172,7 +220,33 @@ describe("Resend provider adapter", () => {
       email,
       vi.fn(async () => new Response(JSON.stringify({ message: "Too many requests" }), { status: 429 })) as unknown as typeof fetch,
     );
-    expect(rateLimited).toEqual({ ok: false, retryable: true, error: "provider_429: Too many requests" });
+    expect(rateLimited).toEqual({
+      ok: false,
+      retryable: true,
+      error: "provider_429: Too many requests",
+      rateLimited: true,
+      retryAfterSeconds: 900,
+    });
+
+    const retryAfter = await sendEmailWithResend(
+      CONFIG,
+      email,
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ message: "Slow down" }), {
+            status: 429,
+            headers: { "Retry-After": "120" },
+          }),
+      ) as unknown as typeof fetch,
+    );
+    expect(retryAfter).toMatchObject({ ok: false, rateLimited: true, retryAfterSeconds: 120 });
+
+    const dailyQuota = await sendEmailWithResend(
+      CONFIG,
+      email,
+      vi.fn(async () => new Response(JSON.stringify({ message: "Daily quota exceeded" }), { status: 429 })) as unknown as typeof fetch,
+    );
+    expect(dailyQuota).toMatchObject({ ok: false, rateLimited: true, retryAfterSeconds: 21600 });
 
     const badRequest = await sendEmailWithResend(
       CONFIG,
@@ -190,14 +264,14 @@ describe("Resend provider adapter", () => {
     );
     expect(network).toEqual({ ok: false, retryable: true, error: "network_error_contacting_provider" });
 
-    const notRetried = await sendEmailWithResend(
+    const badGateway = await sendEmailWithResend(
       CONFIG,
       email,
       vi.fn(async () => new Response("<html>bad gateway</html>", { status: 502 })) as unknown as typeof fetch,
     );
-    expect(notRetried.ok).toBe(false);
-    if (!notRetried.ok) expect(notRetried.retryable).toBe(true);
-    expect(notRetried).not.toHaveProperty("error", expect.stringContaining("re_test_key_value"));
+    expect(badGateway.ok).toBe(false);
+    if (!badGateway.ok) expect(badGateway.retryable).toBe(true);
+    expect(badGateway).not.toHaveProperty("error", expect.stringContaining("re_test_key_value"));
   });
 });
 
@@ -205,8 +279,27 @@ describe("email outbox worker", () => {
   it("returns not-configured without touching the database when no provider or sender exists", async () => {
     const { admin, calls } = fakeAdmin([row()]);
     const summary = await processEmailOutbox({ admin, config: null });
-    expect(summary).toEqual({ providerConfigured: false, claimed: 0, sent: 0, retried: 0, failed: 0, errors: 0 });
+    expect(summary).toEqual({
+      providerConfigured: false,
+      claimed: 0,
+      sent: 0,
+      retried: 0,
+      failed: 0,
+      errors: 0,
+      deferred: 0,
+      dailySent: 0,
+      dailyLimit: 75,
+      quotaBlocked: false,
+    });
     expect(calls).toHaveLength(0);
+  });
+
+  it("clamps the daily outbox budget to reserve Resend headroom for auth email", () => {
+    expect(readOutboxDailyLimit(undefined)).toBe(75);
+    expect(readOutboxDailyLimit("bad")).toBe(75);
+    expect(readOutboxDailyLimit("50")).toBe(50);
+    expect(readOutboxDailyLimit("100")).toBe(90);
+    expect(readOutboxDailyLimit("0")).toBe(75);
   });
 
   it("claims due rows, renders them with the site URL and marks sent with an idempotency key", async () => {
@@ -221,12 +314,108 @@ describe("email outbox worker", () => {
       siteUrl: "https://indiesociety.example",
       logger: () => {},
     });
-    expect(summary).toEqual({ providerConfigured: true, claimed: 1, sent: 1, retried: 0, failed: 0, errors: 0 });
+    expect(summary).toEqual({
+      providerConfigured: true,
+      claimed: 1,
+      sent: 1,
+      retried: 0,
+      failed: 0,
+      errors: 0,
+      deferred: 0,
+      dailySent: 1,
+      dailyLimit: 75,
+      quotaBlocked: false,
+    });
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ to: "filmmaker@example.com", idempotencyKey: `indie-society-email-${row().id}` });
+    expect(sent[0]).toMatchObject({ to: DELIVERABLE_EMAIL, idempotencyKey: `indie-society-email-${row().id}` });
     expect(sent[0].html).toContain("https://indiesociety.example/dashboard/films");
-    expect(calls.map((call) => call.fn)).toEqual(["claim_email_outbox", "mark_email_outbox_sent"]);
-    expect(calls[1].args).toMatchObject({ p_id: row().id, p_provider_message_id: "re_msg_1" });
+    expect(calls.map((call) => call.fn)).toEqual([
+      "get_email_outbox_stats",
+      "claim_email_outbox",
+      "mark_email_outbox_sent",
+    ]);
+    expect(calls[2].args).toMatchObject({ p_id: row().id, p_provider_message_id: "re_msg_1" });
+  });
+
+  it("does not claim rows once the daily transactional budget is reached", async () => {
+    const { admin, calls } = fakeAdmin([row()], { sent_today: 75, queued: 4, failed: 0 });
+    const summary = await processEmailOutbox({
+      admin,
+      dailyLimit: 75,
+      send: async () => ({ ok: true, providerMessageId: "unexpected" }),
+      logger: () => {},
+    });
+    expect(summary).toMatchObject({
+      providerConfigured: true,
+      claimed: 0,
+      sent: 0,
+      deferred: 0,
+      dailySent: 75,
+      dailyLimit: 75,
+      quotaBlocked: true,
+    });
+    expect(calls.map((call) => call.fn)).toEqual(["get_email_outbox_stats"]);
+  });
+
+  it("defers mid-batch rows released by the daily cap without consuming retry attempts", async () => {
+    const { admin, calls } = fakeAdmin(
+      [row({ id: "row-1" }), row({ id: "row-2" })],
+      { sent_today: 0, queued: 2, failed: 0 },
+    );
+    let sentCount = 0;
+    const summary = await processEmailOutbox({
+      admin,
+      dailyLimit: 1,
+      send: async () => {
+        sentCount += 1;
+        return { ok: true, providerMessageId: "re_msg_1" };
+      },
+      logger: () => {},
+    });
+    expect(sentCount).toBe(1);
+    expect(summary).toMatchObject({ sent: 1, deferred: 1, quotaBlocked: true });
+    expect(calls.some((call) => call.fn === "mark_email_outbox_failed")).toBe(false);
+    const deferred = calls.find((call) => call.fn === "defer_email_outbox");
+    expect(deferred?.args).toMatchObject({
+      p_id: "row-2",
+      p_reason: "daily_outbox_budget_reached",
+      p_delay_seconds: 900,
+    });
+  });
+
+  it("defers provider 429 responses without burning an attempt", async () => {
+    const { admin, calls } = fakeAdmin([row({ attempts: 1 })]);
+    const summary = await processEmailOutbox({
+      admin,
+      send: async () => ({
+        ok: false,
+        retryable: true,
+        rateLimited: true,
+        retryAfterSeconds: 600,
+        error: "provider_429: Too many requests",
+      }),
+      logger: () => {},
+    });
+    expect(summary).toMatchObject({ sent: 0, deferred: 1, retried: 0, failed: 0, errors: 0 });
+    expect(calls.map((call) => call.fn)).toEqual([
+      "get_email_outbox_stats",
+      "claim_email_outbox",
+      "defer_email_outbox",
+    ]);
+    expect(calls[2].args).toMatchObject({ p_delay_seconds: 600 });
+  });
+
+  it("never calls the provider for reserved test recipients", async () => {
+    const testRow = row({ recipient_email: "qa@indiesociety.test" });
+    const { admin, calls } = fakeAdmin([testRow]);
+    const send = vi.fn(async () => ({ ok: true, providerMessageId: "unexpected" }) as SendEmailOutcome);
+    const summary = await processEmailOutbox({ admin, send, logger: () => {} });
+    expect(send).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ sent: 0, failed: 1, errors: 0 });
+    expect(calls[2]).toMatchObject({
+      fn: "mark_email_outbox_failed",
+      args: { p_id: testRow.id, p_error: "reserved_test_recipient", p_retryable: false },
+    });
   });
 
   it("requeues retryable failures with exponential backoff and caps at max attempts", async () => {
@@ -237,10 +426,12 @@ describe("email outbox worker", () => {
       send: async () => ({ ok: false, retryable: true, error: "provider_500: oops" }),
       logger: () => {},
     });
-    expect(summary).toEqual({ providerConfigured: true, claimed: 1, sent: 0, retried: 1, failed: 0, errors: 0 });
-    expect(calls[1]).toMatchObject({
-      fn: "mark_email_outbox_failed",
-      args: { p_id: retryableRow.id, p_retryable: true, p_retry_delay_seconds: 60 },
+    expect(summary).toMatchObject({ sent: 0, retried: 1, failed: 0, errors: 0 });
+    const marked = calls.find((call) => call.fn === "mark_email_outbox_failed");
+    expect(marked?.args).toMatchObject({
+      p_id: retryableRow.id,
+      p_retryable: true,
+      p_retry_delay_seconds: 60,
     });
 
     const lastRow = row({ attempts: 4, max_attempts: 4 });
@@ -250,8 +441,11 @@ describe("email outbox worker", () => {
       send: async () => ({ ok: false, retryable: true, error: "provider_500: still down" }),
       logger: () => {},
     });
-    expect(finalSummary).toEqual({ providerConfigured: true, claimed: 1, sent: 0, retried: 0, failed: 1, errors: 0 });
-    expect(second.calls[1].args).toMatchObject({ p_retryable: true, p_retry_delay_seconds: 480 });
+    expect(finalSummary).toMatchObject({ sent: 0, retried: 0, failed: 1, errors: 0 });
+    expect(second.calls.find((call) => call.fn === "mark_email_outbox_failed")?.args).toMatchObject({
+      p_retryable: true,
+      p_retry_delay_seconds: 480,
+    });
   });
 
   it("marks permanent provider failures as failed", async () => {
@@ -262,8 +456,10 @@ describe("email outbox worker", () => {
       send: async () => ({ ok: false, retryable: false, error: "provider_422: invalid recipient" }),
       logger: () => {},
     });
-    expect(summary).toEqual({ providerConfigured: true, claimed: 1, sent: 0, retried: 0, failed: 1, errors: 0 });
-    expect(calls[1].args).toMatchObject({ p_retryable: false });
+    expect(summary).toMatchObject({ sent: 0, retried: 0, failed: 1, errors: 0 });
+    expect(calls.find((call) => call.fn === "mark_email_outbox_failed")?.args).toMatchObject({
+      p_retryable: false,
+    });
   });
 
   it("releases the row for retry if processing throws unexpectedly", async () => {
@@ -278,16 +474,53 @@ describe("email outbox worker", () => {
       logger: () => {},
     });
     expect(summary.errors).toBe(1);
-    expect(calls.map((call) => call.fn)).toEqual(["claim_email_outbox", "mark_email_outbox_failed"]);
-    expect(calls[1].args).toMatchObject({ p_error: "processing_error", p_retryable: true, p_retry_delay_seconds: 120 });
+    expect(calls.map((call) => call.fn)).toEqual([
+      "get_email_outbox_stats",
+      "claim_email_outbox",
+      "mark_email_outbox_failed",
+    ]);
+    expect(calls[2].args).toMatchObject({
+      p_error: "processing_error",
+      p_retryable: true,
+      p_retry_delay_seconds: 120,
+    });
+  });
+
+  it("fails closed when the daily budget stats RPC is unavailable", async () => {
+    const calls: string[] = [];
+    const admin = {
+      rpc: async (fn: string) => {
+        calls.push(fn);
+        return { data: null, error: { message: "stats unavailable" } };
+      },
+    };
+    await expect(
+      processEmailOutbox({
+        admin,
+        config: CONFIG,
+        send: async () => ({ ok: true, providerMessageId: null }),
+        logger: () => {},
+      }),
+    ).rejects.toThrow("Unable to read email outbox stats.");
+    expect(calls).toEqual(["get_email_outbox_stats"]);
   });
 
   it("throws when the claim RPC fails so the route returns an error", async () => {
     const admin = {
-      rpc: async () => ({ data: null, error: { message: "permission denied" } }),
+      rpc: async (fn: string) => {
+        if (fn === "get_email_outbox_stats") {
+          return { data: { sent_today: 0, queued: 0, failed: 0 }, error: null };
+        }
+        return { data: null, error: { message: "permission denied" } };
+      },
     };
-    await expect(processEmailOutbox({ admin, config: CONFIG, send: async () => ({ ok: true, providerMessageId: null }), logger: () => {} })).rejects.toThrow(
-      "Unable to claim email outbox rows.",
-    );
+    await expect(
+      processEmailOutbox({
+        admin,
+        config: CONFIG,
+        send: async () => ({ ok: true, providerMessageId: null }),
+        logger: () => {},
+      }),
+    ).rejects.toThrow("Unable to claim email outbox rows.");
   });
 });

@@ -7,35 +7,12 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 import { FilmGrid } from "@/components/films/film-card";
 import { SocialLinks } from "@/components/shared/social-links";
-import { createClient } from "@/lib/supabase/server";
+import { getPublicMember } from "@/lib/queries/members";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate, getInitials, truncate } from "@/lib/utils/format";
 import { ROLE_LABELS, isRole } from "@/lib/permissions/roles";
-import type { Profile, PublishedFilm } from "@/types/domain";
 
 type PageProps = { params: Promise<{ username: string }> };
-
-async function getPublicMember(username: string) {
-  if (!/^[a-z0-9_]{3,30}$/.test(username)) return null;
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("profiles")
-    .select("id, username, display_name, bio, avatar_path, location, website_url, social_links, role, created_at, updated_at")
-    .eq("username", username)
-    .maybeSingle();
-  if (!data) return null;
-  const profile = data as unknown as Profile;
-  let films: PublishedFilm[] = [];
-  if (profile.role === "filmmaker") {
-    const { data: filmRows } = await supabase
-      .from("published_films")
-      .select("*")
-      .eq("filmmaker_username", profile.username)
-      .order("published_at", { ascending: false });
-    films = (filmRows ?? []) as unknown as PublishedFilm[];
-  }
-  return { profile, films };
-}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { username } = await params;

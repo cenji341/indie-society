@@ -82,9 +82,14 @@ export async function createTestUser(
   admin: SupabaseClient,
   label: string,
   role: "member" | "filmmaker" | "moderator" | "admin" = "member",
+  options: { emailDomain?: string } = {},
 ): Promise<TestUser> {
   const stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e5).toString(36)}`;
-  const email = `test_${label}_${stamp}@indiesociety.test`;
+  // Default `.test` addresses are blocked from outbox enqueueing by the DB
+  // trigger. Outbox-specific DB tests opt into a non-reserved synthetic domain
+  // so they can verify queueing without letting production send to test users.
+  const emailDomain = options.emailDomain ?? "indiesociety.test";
+  const email = `test_${label}_${stamp}@${emailDomain}`;
   const password = "Test-passw0rd!";
   const { data, error } = await admin.auth.admin.createUser({
     email,

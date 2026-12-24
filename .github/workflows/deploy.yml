@@ -3,6 +3,11 @@ name: Production checks and deploy
 on:
   push:
     branches: [main]
+    # Documentation-only changes do not need a 15-credit production deploy on
+    # Netlify Free. Use workflow_dispatch when a docs change must be shipped.
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
   workflow_dispatch:
 
 concurrency:

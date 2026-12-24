@@ -16,6 +16,7 @@ import {
   playbackProgressSchema,
 } from "@/lib/validation/engagement";
 import { emptyToNull } from "@/lib/validation/urls";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
   const flat = z.flattenError(error) as { fieldErrors: Record<string, string[] | undefined> };
@@ -246,6 +247,7 @@ export async function resolveAccountDeletionAction(
     return { error: normalizeError(error, "We couldn't update that deletion request.") };
   }
 
+  revalidatePublicContent();
   revalidatePath("/admin/users");
   revalidatePath("/admin/audit");
   return { ok: true, success: "Deletion request updated." };

@@ -14,6 +14,7 @@ import {
 import { extensionOf } from "@/lib/utils/storage";
 import { detectImageMime, expectedImageMimeForPath } from "@/lib/utils/image";
 import { MAX_IMAGE_BYTES } from "@/lib/utils/storage";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 
 export interface CuratedFormState {
   ok?: boolean;
@@ -286,6 +287,7 @@ export async function saveCuratedFilmAction(
     await supabase.storage.from("submission-media").remove(Array.from(new Set(removedAfterSuccess)));
   }
 
+  revalidatePublicContent();
   revalidatePath("/admin/curated");
   revalidatePath(`/admin/curated/${savedId}`);
   revalidatePath("/admin/submissions");

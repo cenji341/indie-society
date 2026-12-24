@@ -10,6 +10,7 @@ import { reportSchema } from "@/lib/validation/community";
 import { emptyToNull } from "@/lib/validation/urls";
 import { safeRedirectPath } from "@/lib/utils/format";
 import { isAllowedImageExtension } from "@/lib/utils/storage";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { ActionResult } from "@/types/domain";
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
@@ -261,6 +262,7 @@ export async function updateProfileAction(
   }
 
   const newUsername = parsed.data.username;
+  revalidatePublicContent();
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard");
   revalidatePath(`/members/${oldUsername}`);
@@ -299,6 +301,7 @@ export async function updateAvatarAction(_prev: SettingsFormState, formData: For
     await supabase.storage.from("avatars").remove([previous]);
   }
 
+  revalidatePublicContent();
   revalidatePath("/dashboard/settings");
   revalidatePath("/", "layout");
   return { success: "Profile photo updated." };
@@ -314,6 +317,7 @@ export async function removeAvatarAction(): Promise<SettingsFormState> {
   if (previous && previous.startsWith(`${ctx.user.id}/`)) {
     await supabase.storage.from("avatars").remove([previous]);
   }
+  revalidatePublicContent();
   revalidatePath("/dashboard/settings");
   revalidatePath("/", "layout");
   return { success: "Profile photo removed." };
@@ -364,6 +368,7 @@ export async function saveFilmmakerProfileAction(
     return { error: "We couldn't save your filmmaker profile right now. Please try again." };
   }
 
+  revalidatePublicContent();
   revalidatePath("/dashboard/filmmaker");
   revalidatePath("/dashboard");
   revalidatePath("/filmmakers");
@@ -393,6 +398,7 @@ export async function deactivateFilmmakerProfileAction(): Promise<SettingsFormSt
   const { error } = await supabase.from("filmmaker_profiles").delete().eq("user_id", ctx.user.id);
   if (error) return { error: "We couldn't deactivate your filmmaker profile right now. Please try again." };
 
+  revalidatePublicContent();
   revalidatePath("/dashboard/filmmaker");
   revalidatePath("/dashboard");
   revalidatePath("/filmmakers");

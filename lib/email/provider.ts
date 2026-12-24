@@ -15,9 +15,41 @@ export interface OutgoingEmail {
 
 export type SendEmailOutcome =
   | { ok: true; providerMessageId: string | null }
-  | { ok: false; retryable: boolean; error: string };
+  | {
+      ok: false;
+      retryable: boolean;
+      error: string;
+      rateLimited?: boolean;
+      retryAfterSeconds?: number;
+    };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Reserved/automated-test recipient domains must never consume provider quota.
+ * `.test`, `.invalid`, `.example`, `example.com/org/net`, localhost and the
+ * disposable domain used by repository QA scripts are non-production inboxes.
+ */
+export function isReservedRecipientDomain(email: string): boolean {
+  const domain = email.trim().toLowerCase().split("@").pop() ?? "";
+  if (!domain) return true;
+  return (
+    domain.endsWith(".test") ||
+    domain.endsWith(".invalid") ||
+    domain.endsWith(".example") ||
+    domain.endsWith(".localhost") ||
+    domain === "example.com" ||
+    domain === "example.org" ||
+    domain === "example.net" ||
+    domain === "localhost" ||
+    domain === "guerrillamailblock.com" ||
+    domain === "guerrillamail.com" ||
+    domain === "sharklasers.com" ||
+    domain === "grr.la" ||
+    domain === "mailinator.com" ||
+    domain === "yopmail.com"
+  );
+}
 
 export function readEmailDeliveryConfig(
   env: Record<string, string | undefined> = process.env,
@@ -34,10 +66,28 @@ export function readEmailDeliveryConfig(
   return { provider: "resend", apiKey, from, replyTo };
 }
 
+function retryAfterSeconds(response: Response, providerMessage: string): number {
+  const header = response.headers.get("retry-after");
+  if (header) {
+    const seconds = Number(header);
+    if (Number.isFinite(seconds) && seconds > 0) return Math.min(86400, Math.max(60, Math.ceil(seconds)));
+    const date = Date.parse(header);
+    if (Number.isFinite(date)) {
+      const delta = Math.ceil((date - Date.now()) / 1000);
+      if (delta > 0) return Math.min(86400, Math.max(60, delta));
+    }
+  }
+  // Resend daily quota exhaustion should wait hours, not seconds. Generic rate
+  // limits defer for 15 minutes so the scheduled worker does not hammer it.
+  return /daily|quota/i.test(providerMessage) ? 21600 : 900;
+}
+
 /**
  * Sends one email through Resend's HTTPS API. No SDK dependency and no secret
- * is ever logged. Returns a typed retryable/permanent outcome so the worker can
- * decide whether to retry with backoff or mark the delivery failed.
+ * is ever logged. Returns a typed retryable/permanent/rate-limited outcome so
+ * the worker can retry with backoff, defer during quota exhaustion, or mark the
+ * delivery failed. Provider acceptance is tracked as `sent`/accepted only; it
+ * is not represented as inbox delivery without a webhook.
  */
 export async function sendEmailWithResend(
   config: EmailDeliveryConfig,
@@ -46,6 +96,9 @@ export async function sendEmailWithResend(
 ): Promise<SendEmailOutcome> {
   if (!EMAIL_PATTERN.test(email.to)) {
     return { ok: false, retryable: false, error: "invalid_recipient" };
+  }
+  if (isReservedRecipientDomain(email.to)) {
+    return { ok: false, retryable: false, error: "reserved_test_recipient" };
   }
 
   const payload: Record<string, unknown> = {
@@ -92,10 +145,16 @@ export async function sendEmailWithResend(
     (typeof parsed?.error === "string" && parsed.error) ||
     "provider_rejected_request";
   const status = response.status;
+  const rateLimited = status === 429;
   const retryable = status === 408 || status === 425 || status === 429 || status >= 500;
-  return {
+  const outcome: SendEmailOutcome = {
     ok: false,
     retryable,
     error: `provider_${status}: ${providerMessage.replace(/\s+/g, " ").slice(0, 220)}`,
   };
+  if (rateLimited) {
+    (outcome as Extract<SendEmailOutcome, { ok: false }>).rateLimited = true;
+    (outcome as Extract<SendEmailOutcome, { ok: false }>).retryAfterSeconds = retryAfterSeconds(response, providerMessage);
+  }
+  return outcome;
 }

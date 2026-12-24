@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Plus, Save, Trash2, Upload } from "lucide-react";
@@ -214,6 +214,9 @@ export function SeriesSubmissionWizard({
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
+  // Synchronous lock prevents duplicate draft saves/submissions before the
+  // disabled button state renders.
+  const actionLockRef = useRef(false);
 
   useUnsavedChangesWarning(dirty && !busy);
 
@@ -305,13 +308,19 @@ export function SeriesSubmissionWizard({
 
   const saveAll = async (
     silent = false,
+    options?: { withinSubmit?: boolean },
   ): Promise<{ seriesId: string; episodes: SeriesWizardEpisode[] } | null> => {
     if (!details.title.trim()) {
       setStep(1);
       setErrors(["Add a series title before saving a draft."]);
       return null;
     }
-    setBusy(true);
+    const ownsLock = !options?.withinSubmit;
+    if (ownsLock) {
+      if (actionLockRef.current) return null;
+      actionLockRef.current = true;
+      setBusy(true);
+    }
     setGlobalError(null);
     try {
       const savedSeries = await saveSeriesDraftAction(seriesDraftPayload(seriesId));
@@ -367,7 +376,10 @@ export function SeriesSubmissionWizard({
       setGlobalError("We couldn't save your series right now. Check your connection and try again.");
       return null;
     } finally {
-      setBusy(false);
+      if (ownsLock) {
+        actionLockRef.current = false;
+        setBusy(false);
+      }
     }
   };
 
@@ -409,11 +421,13 @@ export function SeriesSubmissionWizard({
       setErrors(allErrors);
       return;
     }
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
     setErrors([]);
     setGlobalError(null);
     setBusy(true);
     try {
-      const saved = await saveAll(true);
+      const saved = await saveAll(true, { withinSubmit: true });
       if (!saved) return;
       const id = saved.seriesId;
       for (const episode of saved.episodes) {
@@ -443,6 +457,7 @@ export function SeriesSubmissionWizard({
     } catch {
       setGlobalError("We couldn't submit your series right now. Check your connection and try again.");
     } finally {
+      actionLockRef.current = false;
       setBusy(false);
     }
   };

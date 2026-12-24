@@ -1,8 +1,10 @@
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/supabase/env";
-import { createPublicClient } from "@/lib/supabase/public";
+import { getSitemapData } from "@/lib/queries/sitemap";
 
-// Sitemap is generated per request so newly published films appear immediately.
+// Cached public catalogue data is invalidated immediately on publication/
+// moderation/profile changes, so the sitemap stays fresh without querying on
+// every request.
 export const dynamic = "force-dynamic";
 
 const STATIC_ROUTES: Array<{ path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }> = [
@@ -30,29 +32,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   try {
-    const supabase = createPublicClient();
     // published_films only contains approved + published films (enforced by view + RLS).
-    const [filmsRes, filmmakersRes] = await Promise.all([
-      supabase
-        .from("published_films")
-        .select("slug, published_at, created_at")
-        .order("published_at", { ascending: false })
-        .limit(2000),
-      supabase
-        .from("filmmaker_directory")
-        .select("username, created_at")
-        .order("created_at", { ascending: false })
-        .limit(2000),
-    ]);
+    const { films, filmmakers } = await getSitemapData();
 
-    const publishedUsernames = new Set<string>();
-    const filmRows = (filmsRes.data ?? []) as Array<{ slug: string; published_at: string | null; created_at: string }>;
-    const { data: owners } = await supabase.from("published_films").select("filmmaker_username").limit(2000);
-    for (const row of (owners ?? []) as Array<{ filmmaker_username: string }>) {
-      publishedUsernames.add(row.filmmaker_username);
-    }
-
-    for (const film of filmRows) {
+    for (const film of films) {
       entries.push({
         url: `${site}/films/${film.slug}`,
         lastModified: new Date(film.published_at ?? film.created_at),
@@ -62,8 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
 
     // Only filmmakers with published work are included in the sitemap.
-    for (const filmmaker of (filmmakersRes.data ?? []) as Array<{ username: string; created_at: string }>) {
-      if (!publishedUsernames.has(filmmaker.username)) continue;
+    for (const filmmaker of filmmakers) {
       entries.push({
         url: `${site}/filmmakers/${filmmaker.username}`,
         lastModified: new Date(filmmaker.created_at),

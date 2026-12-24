@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth/session";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 import {
   normalizeRatingSlug,
   normalizeRatingSummary,
@@ -55,6 +56,7 @@ function targetColumn(targetType: "film" | "series"): "film_id" | "series_id" {
 function revalidateRatings(targetType: "film" | "series", slug: string | null) {
   // Root layout revalidation invalidates public catalogue pages, search,
   // homepage rows, filmmaker profiles and watchlists consistently.
+  revalidatePublicContent();
   revalidatePath("/", "layout");
   if (slug) revalidatePath(targetType === "film" ? `/films/${slug}` : `/series/${slug}`);
 }

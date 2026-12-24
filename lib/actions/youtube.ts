@@ -23,6 +23,7 @@ import {
 } from "@/lib/youtube/client";
 import { automaticYoutubeUploadsEnabled, getYoutubeConfig } from "@/lib/youtube/config";
 import { parseYoutubeVideoUrl } from "@/lib/youtube/url";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { YoutubeUploadRow } from "@/types/domain";
 
 export interface YoutubeActionState {
@@ -51,6 +52,7 @@ function friendlyError(error: { message?: string; code?: string }, fallback: str
 }
 
 function refreshYoutubeAdmin() {
+  revalidatePublicContent();
   revalidatePath("/admin/youtube");
   revalidatePath("/admin/audit");
   revalidatePath("/admin/authorizations");

@@ -20,21 +20,24 @@ If provider config is ever removed, notifications still work in-app and email ro
 
 ## 2. Architecture
 
-1. An existing notification is inserted into `public.notifications` by a server action/RPC (submission received, changes requested, approved/rejected, published/unpublished, revision decisions, report updates, role change).
-2. The `notifications_enqueue_email` trigger copies **only** the notification snapshot (`title`, `body`, `link_path`, `type`) into `public.email_outbox` for the user's auth email, unless `profiles.email_notifications_enabled = false`.
-3. `public.email_outbox` is unique per `notification_id` (idempotent enqueue). Clients have no write access and only administrators can read rows under RLS.
+1. An existing notification is inserted into `public.notifications` by a server action/RPC (submission received, changes requested, approved/rejected, published/unpublished, revision decisions, report updates, role change). Routine `staff_new_submission` alerts stay in the staff dashboard and are never emailed.
+2. The `notifications_enqueue_email` trigger copies **only** the notification snapshot (`title`, `body`, `link_path`, `type`) into `public.email_outbox` for the user's auth email, unless `profiles.email_notifications_enabled = false` or the recipient is a reserved/test/example/disposable domain (`.test`, `.invalid`, `.example`, `example.com/org/net`, `localhost`, `guerrillamailblock.com`, etc.). Reserved domains are also blocked in the worker/provider before any Resend call. Outbox rows carry a priority (`role_changed` 10, moderation/publication 20, other transactional 40).
+3. `public.email_outbox` is unique per `notification_id` (idempotent enqueue). Clients have no write access and only administrators can read rows under RLS. Notification submission events are deduplicated by a logical `event_key` per work/submission timestamp.
 4. The authenticated worker (`/api/cron/email`) uses a server-only Supabase secret/service key to call service-role RPCs:
-   - `claim_email_outbox(p_limit)` — locks due `queued` rows (`SKIP LOCKED`), sets `sending`, increments attempts, recovers stale locks after 15 minutes;
+   - `get_email_outbox_stats()` — checks today's sent count against `EMAIL_OUTBOX_DAILY_LIMIT` (default **75**, hard ceiling **90**, reserving at least 10 of Resend Free's 100/day for Supabase Auth verification/reset emails) before claiming;
+   - `claim_email_outbox(p_limit)` — locks due `queued` rows ordered by priority/age (`SKIP LOCKED`), sets `sending`, increments attempts, recovers stale locks after 15 minutes;
    - `mark_email_outbox_sent(p_id, p_provider_message_id)`;
+   - `defer_email_outbox(p_id, p_reason, p_delay_seconds)` — releases a claimed row after HTTP 429/quota exhaustion or mid-batch daily budget release and **restores the attempt count** (quota deferral never burns retries);
    - `mark_email_outbox_failed(p_id, p_error, p_retryable, p_retry_delay_seconds)` — retries retryable failures with exponential backoff (60s, 120s, 240s / capped by 4 attempts) and marks permanent failures `failed`.
 5. The worker renders a branded HTML + plain-text email using only the notification snapshot (never private moderation notes, credentials or internal fields) and sends it through Resend's HTTPS API with an idempotency key tied to the outbox row.
-6. Administrators can review masked records on `/admin/emails` and requeue a `failed` row via `admin_requeue_email` (audited as `email_requeued`). Requeue resets attempts and status to `queued`.
+6. Administrators can review masked records on `/admin/emails` and requeue a `failed` row via `admin_requeue_email` (audited as `email_requeued`). Requeue resets attempts and status to `queued`. The page displays daily budget/alerts and the distinction between provider acceptance and confirmed delivery.
+7. `GET /api/health` reports coarse `checks.email_delivery` status (`ok`/`backlogged`/`degraded`/`unknown`) via `get_email_delivery_health()` for uptime monitoring. See `docs/RESOURCE_RELIABILITY.md`.
 
 Retry/backoff and state transitions are covered by `tests/db/email-outbox.test.ts` and `tests/unit/email.test.ts`.
 
 ## 3. Required server-only environment variables
 
-Add these in Vercel (Production and Preview as appropriate) and locally in `.env.local`:
+Add these in Netlify production environment variables and locally in `.env.local`:
 
 | Variable | Purpose |
 | --- | --- |
@@ -42,10 +45,11 @@ Add these in Vercel (Production and Preview as appropriate) and locally in `.env
 | `EMAIL_FROM` | Verified sender, e.g. `Indie Society <notifications@your-domain.com>` |
 | `EMAIL_REPLY_TO` | Optional monitored reply address |
 | `CRON_SECRET` | Long random secret shared with the scheduler. Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `EMAIL_OUTBOX_DAILY_LIMIT` | Optional daily outbox send cap (default 75, hard ceiling 90). Keep headroom for Supabase Auth verification/reset emails under Resend Free's 100/day quota. |
 | `SUPABASE_SECRET_KEY` **or** `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase key used by the worker for service-role outbox RPCs. Prefer the newer `sb_secret_...` key. Never expose to the browser. |
 | `NEXT_PUBLIC_SITE_URL` | Canonical `https://` production origin used to build links inside emails |
 
-Do **not** put `SUPABASE_ACCESS_TOKEN` or `SUPABASE_PROJECT_REF` in Vercel; those are local tooling only.
+Do **not** put `SUPABASE_ACCESS_TOKEN` or `SUPABASE_PROJECT_REF` in Netlify runtime; those are local tooling only.
 
 ## 4. Resend setup (transactional email worker)
 
@@ -56,7 +60,7 @@ Do **not** put `SUPABASE_ACCESS_TOKEN` or `SUPABASE_PROJECT_REF` in Vercel; thos
    - a DMARC record if you do not already have one (for example `v=DMARC1; p=none; rua=mailto:dmarc@your-domain.com` — adjust with your DNS/email advisor; these values come from your provider/DNS host, not from this repository).
 3. Wait until Resend shows the domain as **Verified**.
 4. Create an API key restricted to sending (Sending access) for this domain.
-5. Set `RESEND_API_KEY`, `EMAIL_FROM` (must be on the verified domain), and optionally `EMAIL_REPLY_TO` in Vercel/local env.
+5. Set `RESEND_API_KEY`, `EMAIL_FROM` (must be on the verified domain), and optionally `EMAIL_REPLY_TO` in Netlify production env/local env.
 6. Schedule the worker:
    - `vercel.json` includes a cron for `GET /api/cron/email` every 5 minutes (`*/5 * * * *`). Vercel Cron sends `Authorization: Bearer $CRON_SECRET` automatically when `CRON_SECRET` is set and the plan supports the schedule. **Check your Vercel plan limits before deploying**; on plans that restrict cron frequency, change the schedule or call the endpoint from an external scheduler.
    - External scheduler/curl:
@@ -100,10 +104,11 @@ The built-in Supabase SMTP sender is rate-limited (about 2 messages/hour) and un
 
 ## 7. Testing without sending real email
 
-- `pnpm test` — unit tests for HTML escaping, safe links, brand template, Resend request shape, retry/permanent/network error classification, worker claim/send/retry/failure paths and redaction.
-- `pnpm test:db` — real database tests for the notification trigger, preference opt-out, RLS/grants, service-role claim/retry/sent state machine and admin requeue/audit.
-- `pnpm test:e2e` — browser test for `/admin/emails` (warning when unconfigured, masked recipient, requeue) and cron endpoint auth behavior (401 unauthenticated; 503 provider not configured with local secret).
-- None of the automated tests send real outbound email.
+- `pnpm test` — unit tests for HTML escaping, safe links, brand template, Resend request shape, reserved-domain blocking, retry/permanent/network/429 classification, daily budget, quota deferral without attempt loss, worker claim/send/retry/failure paths and redaction.
+- `pnpm test:db` — real database tests for the notification trigger, reserved-domain skip, preference opt-out, RLS/grants, service-role claim/retry/defer/sent state machine, notification dedupe, combined analytics RPC and admin requeue/audit. Test fixtures are cleaned up; outbox-specific fixtures use a synthetic non-reserved domain and are scheduled out of the live worker's path.
+- `pnpm test:e2e` — browser test for `/admin/emails` (warning when unconfigured, masked recipient, requeue) and cron endpoint auth behavior (401 unauthenticated; 503 provider not configured with local secret). E2E accounts are `.test` addresses provisioned via the Supabase Admin API; the real signup endpoint is never invoked for them.
+- Automated tests do not send real outbound email or call Supabase Auth SMTP for test addresses. Local E2E/dev must not be pointed at production credentials for mutation/email flows; use an isolated project when available.
+- For production verification, use a monitored non-test inbox and one genuine account action (see Section 8). Never run synthetic submission scripts against production just to test email.
 
 ## 8. Exact owner go-live verification (required before claiming email works)
 

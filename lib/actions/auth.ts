@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { isReservedRecipientDomain } from "@/lib/email/provider";
 import { getSiteUrl } from "@/lib/supabase/env";
 import {
   emailSchema,
@@ -55,6 +56,9 @@ export async function signUpAction(input: SignupInput): Promise<AuthResult> {
   if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
 
   const { displayName, email, password } = parsed.data;
+  if (isReservedRecipientDomain(email)) {
+    return { fieldErrors: { email: "Enter a real email address." } };
+  }
   const suffix = Math.floor(Math.random() * 0xffff)
     .toString(16)
     .padStart(4, "0");
@@ -117,6 +121,13 @@ export async function loginAction(input: LoginInput & { next?: string }): Promis
 export async function requestPasswordResetAction(input: ForgotPasswordInput): Promise<AuthResult> {
   const parsed = forgotPasswordSchema.safeParse({ email: input.email });
   if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
+  if (isReservedRecipientDomain(parsed.data.email)) {
+    // Do not spend Supabase Auth/Resend quota on automated-test addresses.
+    return {
+      success:
+        "If an account exists for that email address, a password reset link is on its way. Check your inbox and spam folder.",
+    };
+  }
 
   const origin = canonicalOrigin();
   const supabase = await createClient();
@@ -162,6 +173,9 @@ export async function updatePasswordAction(input: ResetPasswordInput): Promise<A
 export async function resendVerificationAction(input: { email: string }): Promise<AuthResult> {
   const parsed = z.object({ email: emailSchema }).safeParse({ email: input.email });
   if (!parsed.success) return { fieldErrors: firstFieldErrors(parsed.error) };
+  if (isReservedRecipientDomain(parsed.data.email)) {
+    return { success: "If that address needs verification, a new confirmation link has been sent." };
+  }
 
   const origin = canonicalOrigin();
   const supabase = await createClient();

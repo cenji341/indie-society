@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { hasSupabaseAuthCookie } from "@/lib/supabase/auth-cookie";
 import { buildCsp, SECURITY_HEADERS } from "@/lib/security/csp";
 
 function applySecurityHeaders(response: NextResponse, csp: string, isHttps: boolean): NextResponse {
@@ -13,10 +14,10 @@ function applySecurityHeaders(response: NextResponse, csp: string, isHttps: bool
 }
 
 /**
- * Refreshes Supabase auth cookies on every request, adds CSP + security
- * headers, and performs optimistic redirects for protected areas.
- * Authoritative authorization always happens server-side in layouts, pages,
- * actions and the database (RLS + RPCs).
+ * Adds a fresh CSP nonce + security headers, refreshes Supabase auth cookies
+ * only when an auth cookie is actually present, and performs optimistic
+ * redirects for protected areas. Authoritative authorization always happens
+ * server-side in layouts, pages, actions and the database (RLS + RPCs).
  */
 export async function proxy(request: NextRequest) {
   const isDev = process.env.NODE_ENV === "development";
@@ -36,7 +37,20 @@ export async function proxy(request: NextRequest) {
 
   const finish = (res: NextResponse) => applySecurityHeaders(res, csp, isHttps);
 
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+  const { pathname, search } = request.nextUrl;
+  const isProtected =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/submit") ||
+    pathname.startsWith("/admin");
+
+  const hasAuthCookie = hasSupabaseAuthCookie(request.cookies.getAll());
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !hasAuthCookie) {
+    if (isProtected) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = `?next=${encodeURIComponent(pathname + search)}`;
+      return finish(NextResponse.redirect(url));
+    }
     return finish(response);
   }
 
@@ -53,7 +67,7 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Validate the session with Supabase Auth (do not trust the raw cookie).
+  // Validate the session with Supabase Auth only for signed-in requests.
   let user = null;
   try {
     const { data } = await supabase.auth.getUser();
@@ -61,12 +75,6 @@ export async function proxy(request: NextRequest) {
   } catch {
     user = null;
   }
-
-  const { pathname, search } = request.nextUrl;
-  const isProtected =
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/submit") ||
-    pathname.startsWith("/admin");
 
   if (isProtected && !user) {
     const url = request.nextUrl.clone();
@@ -87,6 +95,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|woff2?)$).*)",
+    "/((?!_next/static|_next/image|api/cron|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|woff2?)$).*)",
   ],
 };

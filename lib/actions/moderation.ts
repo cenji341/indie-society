@@ -15,6 +15,7 @@ import {
 import { reportUpdateSchema } from "@/lib/validation/community";
 import { revisionProposedDataSchema } from "@/lib/validation/film";
 import { extensionOf } from "@/lib/utils/storage";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { FilmRow, FilmRevisionRow } from "@/types/domain";
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
@@ -50,6 +51,7 @@ function friendlyError(error: { message?: string; code?: string }, fallback: str
 }
 
 function refreshPublicCatalogue(slug?: string | null) {
+  revalidatePublicContent();
   revalidatePath("/", "layout");
   revalidatePath("/films");
   revalidatePath("/filmmakers");
@@ -290,6 +292,7 @@ export async function setSpotlightAction(
   });
   if (error) return { error: friendlyError(error, "We couldn't update the homepage spotlight right now.") };
 
+  revalidatePublicContent();
   revalidatePath("/");
   revalidatePath("/admin/users");
   return {
@@ -322,6 +325,7 @@ export async function changeUserRoleAction(
   });
   if (error) return { error: friendlyError(error, "We couldn't update that role right now.") };
 
+  revalidatePublicContent();
   revalidatePath("/admin/users");
   revalidatePath("/admin/audit");
   revalidatePath("/", "layout");
