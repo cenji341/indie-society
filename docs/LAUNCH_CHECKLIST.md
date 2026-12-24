@@ -1,106 +1,102 @@
-# Indie Society — Phase 1.5 Launch Checklist
+# Indie Society — Launch Readiness Checklist (Phases 1.6–1.9 / Public Beta)
 
-Date: 23 December 2026
-Repository: `C:\Users\bellc\indie-society` · branch `main` · no remote configured · **not deployed**
+Last updated: 24 December 2026 (UTC)
+Production: **https://indiesociety.online** (Netlify Free; DNS at Porkbun; Supabase `npxhpftsogmnwakgfrkz`).
 
-Legend: **PASS** (implemented and verified locally) · **BLOCKED** (requires owner action/credentials/decision) · **NOT VERIFIED** (cannot be claimed until external verification).
+Legend: **DONE** (implemented and verified) · **BLOCKED** (needs owner credentials/decision/payment) · **NOT VERIFIED** (not yet tested). No item is marked DONE without evidence.
 
-## 1. Launch gate summary
+## 1. Overall verdict
 
-**Verdict: NOT READY FOR PUBLIC LAUNCH YET.** The application, design, security hardening and automated verification are in place and passing locally, but the external launch blockers below are real and must be completed by the owner before inviting the public.
+**READY FOR LIMITED PUBLIC BETA (with documented owner blockers).** The production site is deployed, HTTPS/canonical redirects work, published films play and are protected appropriately, filmmaker onboarding/submission/moderation works, and security/RLS/upload checks pass. It is **not ready for unrestricted commercial launch** until real authentication email (custom SMTP), backups/restore drill, legal/operator contact review, and transactional email scheduling are completed.
 
-| Area | Status | Notes |
+## 2. Infrastructure
+
+| Item | Status | Evidence / notes |
 | --- | --- | --- |
-| Application build/typecheck/lint | PASS | TypeScript 0 errors, ESLint 0 errors, production build succeeds |
-| Unit/component tests | PASS | 101 tests / 7 files |
-| Database security/outbox/curated tests | PASS | 29 tests / 3 files against linked hosted Supabase |
-| End-to-end browser tests | PASS | 13 serial Playwright tests against production build |
-| Responsive/browser visual verification | PASS | 19 routes × 8 widths (320, 375, 390, 430, 768, 1024, 1440, 1920) + mobile nav; 153 screenshots; in-app browser inspection |
-| Classic Darkroom palette & streaming-style redesign | PASS | Exact palette tokens; full-bleed film hero with selectable previews, dense poster rows, poster-first Discover, 64px rail with Discord icon, right discovery column when real data exists, compact empty-catalogue hero; no fake films/ratings/reviews |
-| Human-Created Film Policy (v2026-12-23.2) | PASS | Replaced strict No AI declaration with AI visual-use disclosure (No / minor supporting / substantial); minor AI allowed and human-reviewed; enforced in schema/actions/DB/RPC/revision/moderation; no automated AI-detection rejection; copyright checks unchanged |
-| Secret cleanup & key rotation | PASS | Local history cleaned; exposed Supabase secret key rotated/revoked and verified |
-| CSP/security headers/redirect/RLS hardening | PASS | Verified via unit, DB and browser tests |
-| Email outbox/worker/templates/admin UI/preferences | PASS | Implemented and tested against DB/worker mocks and authenticated route |
-| Real transactional email delivery | **BLOCKED / NOT VERIFIED** | No Resend key/verified sending domain; no real inbox test; no outbound email sent |
-| Supabase Auth custom SMTP | **BLOCKED** | Built-in SMTP is rate-limited; verification/reset delivery not verified in a real inbox |
-| Backups/PITR | **BLOCKED** | Provider reports WAL enabled but `pitr_enabled=false`, `backups=[]`; schedule endpoint requires Enterprise; manual backup routine not established |
-| Production hosting/domain (Vercel/GitHub) | **BLOCKED** | No remote, Vercel project, custom domain or production DNS created; owner approval required |
-| Production canonical URL/redirect URLs | **BLOCKED** | Only localhost configured; production `NEXT_PUBLIC_SITE_URL`, Supabase Site URL/Redirect URLs must be set after domain exists |
-| Legal/Privacy/Terms review | **BLOCKED** | Drafts explicitly flagged for owner/legal review; operator legal entity/address/contact still to be inserted |
-| Operator contact email | **BLOCKED** | `/contact` honestly states details are not published; no forwarding inbox configured |
-| First real administrator | **PASS (owner action done)** | Owner's verified account `cenji` was bootstrapped via `pnpm admin:grant` and is the sole administrator; no fake/test admin accounts remain |
-| Real published films | **PASS** | Five verified open-licensed films (Sintel, Tears of Steel, Big Buck Bunny, Spring, Elephants Dream) are approved and published in the hosted catalogue with official embeds, real artwork, licenses, attribution, No-AI evidence and verified playback/end credits. The film-first homepage, catalogue, sitemap and detail pages render real films (`docs/CURATED_OPEN_FILMS.md`). None is admin-featured yet |
-| Curated import workflow & public licensing page | PASS | Admin `/admin/curated` editor/list/preview, RPC/RLS/audit tests, private draft 404 isolation, five public curated film licensing pages return 200 with full `Film credits & licensing` sections; layout verified at 1440/390 (no overflow, no fake filmmaker link). Three Commons CC BY 3.0 drafts are prepared privately under the Human-Created Film Policy: Travelling Light (2017) and The Day I Helped Save the World (2012) passed available license/attribution/visual-authorship checks pending human staff review; Hands (2009) remains blocked/unpublished with unanswered AI disclosure and unresolved soundtrack/third-party rights and visual-creation evidence (`docs/WIKIMEDIA_FILMS.md`) |
-| Community Discord invite | PASS | Verified invite `https://discord.gg/qPZKWvzjXE` rendered as a Discord icon in the left rail above the profile/account icon, in the mobile drawer and in the footer; URL allow-list enforced. The out-of-place "New on Indie Society" sidebar widget was removed |
+| Domain resolves to production | DONE | Porkbun DNS `A @ 75.2.60.5`; Google DoH verified |
+| www redirects to canonical apex | DONE | `https://www.indiesociety.online/foo?x=1` → 301 `https://indiesociety.online/foo?x=1` |
+| HTTPS / TLS valid | DONE | Let's Encrypt cert via Netlify; HTTPS 200; HTTP→HTTPS 301 (`force_ssl=true`); HSTS present |
+| Hosting | DONE | Netlify project `indie-society` (site id `3fad2a3e-a991-4bae-851d-cee4324fbf90`), Free plan, public visitor access enabled |
+| CI/CD | DONE | GitHub `cenji341/indie-society` `main`; Actions run 51469569631 verified typecheck/lint/unit/build/deploy; secrets configured |
+| Vercel (preferred host) | BLOCKED | Account created but email identity verification (code to `crazzycarter341@gmail.com`) blocks CLI/token/GitHub app/deploy; no Vercel deployment exists |
+| Environment variables | DONE | Production public + server-only secrets configured in Netlify/GitHub; no secrets committed; `.env.example` documents all vars |
+| Database migrations applied | DONE | 16 migrations incl. 3 new (`130000`, `130100`, `130200`) applied via `pnpm db:push`; existing data preserved |
+| Database backups/PITR | **BLOCKED** | Provider reports PITR off, backups empty; schedule requires Enterprise; manual encrypted dump + restore drill not set up |
+| Storage buckets/policies | DONE | `submission-media` private; public buckets staff-write only; upload magic-byte verification + RLS verified by DB tests |
+| Authentication config | DONE (partial) | Supabase Site URL `https://indiesociety.online`; path-scoped redirect allow list; `mailer_autoconfirm=false`; sign-in/sign-out/session verified |
+| Real auth emails (SMTP) | **BLOCKED / NOT VERIFIED** | Built-in Supabase SMTP rate-limited; custom SMTP not configured; real-inbox verification/password reset not tested |
+| Transactional notification email | **BLOCKED / NOT VERIFIED** | No Resend key/verified sender; `/api/cron/email` returns 503 when unconfigured; Netlify has no Vercel cron — needs external scheduler/Netlify scheduled function |
+| Netlify Free limits | MONITOR | 300 credits/month (deploy 15), ~100 GB bandwidth; over-limit pauses sites; no paid plan purchased; free HUD script blocked by CSP |
 
-## 2. Design & public experience checklist
+## 3. Streaming and catalogue
 
-- [x] Official palette only: `#0E0E0D` background, `#181816` cards/surfaces, `#F2EFE9` primary text, `#8F8C84` muted text, `#D4AF37` primary gold, `#C9A44C` secondary gold; dark text on gold buttons.
-- [x] Fraunces/Inter preserved; original Indie Society wordmark and gold cue dot preserved.
-- [x] Desktop (≥1024px) left navigation rail: brand, Home, Discover, Films A–Z, Filmmakers, Watchlist, Submit Film, account/dashboard; Lucide icons, aria-labels, hover/focus tooltips, subtle gold active indicator; route protection unchanged via proxy/RLS.
-- [x] Compact 56px global top bar with search on desktop/tablet; mobile search icon/drawer; submits to existing catalogue `?q=` filtering/sorting.
-- [x] Full-bleed film-first hero below the top bar: real backdrop (film still) or real poster fallback, left-aligned title/metadata/synopsis, Watch Film, More info, Watchlist; selectable thumbnail stack on the right + dots when multiple real films exist; no autoplay video/audio; at 1920×1080 hero is 600px (row begins at ~681px) and the first poster row is visible without scrolling.
-- [x] Dense horizontal poster carousels only from real published records: Featured Films (admin-featured only), Recently Added, Short Films (under 20 min), Documentaries/genre collections; 2:3 posters, 10px gaps, scroll arrows, See All links, touch scroll, keyboard focus, disabled states when no overflow.
-- [x] Right discovery column (xl+ desktop, shown only when real content exists): Staff Picks from admin-featured films and Featured Filmmakers from real profiles with published films; no fabricated rankings, Top 10, ratings, reviews, viewing counts or upcoming releases. The redundant "New on Indie Society" widget was removed (new arrivals live in Recently Added and `/films`). Discord moved to a left-rail icon above the account icon.
-- [x] Film detail: large real backdrop hero with poster, actions row, in-page player directly below the hero (YouTube nocookie/Vimeo click-to-play, HTML5 MP4/WebM/OGV or external fallback), trailer/website links, synopsis, credits/cast/crew, stills, `Film credits & licensing`, details sidebar, watchlist, related films, real-media-only structured data.
-- [x] Empty catalogue fallback (only when zero films are published): compact audience-first original CSS/typography hero (`A screening room for stories outside the mainstream.`), Explore the catalogue + Meet the filmmakers CTAs, quiet filmmaker policy link, real genre chips, no nonfunctional Watch Film button, no fake films/artwork/ratings, no submission-process panel or CTA band. Covered by a component unit test; the hosted catalogue currently has five published films.
-- [x] Filmmaker actions secondary: Submit a Film remains in header/rail and dedicated pages; submission steps/human review/Human-Created Film Policy explanations live on `/submission-guidelines`, `/about`, `/submit`; Digital Darkroom copy preserved on `/about`.
-- [x] Dashboard/admin/wizard/auth/settings/legals use the same Classic Darkroom tokens and remain responsive.
-- [x] Reduced-motion preference respected globally; visible focus rings; semantic labels for carousels/nav/badges.
-- [x] Truthful badges: Official Selection only for featured published films; Human-Created Film on published films under the policy; no rating stars.
+| Item | Status | Notes |
+| --- | --- | --- |
+| 3 approved curated Wikimedia films accessible | DONE | `/films/travelling-light`, `/films/the-day-i-helped-save-the-world`, `/films/breakfast-at-the-bodega` → 200 with licensing/attribution |
+| 5 published Blender films accessible | DONE | `/films/sintel`, `/films/tears-of-steel`, `/films/big-buck-bunny`, `/films/spring`, `/films/elephants-dream` → 200 |
+| Playback works on production | DONE | Travelling Light WebM played (duration 388 s, seek to 30 s, readyState 4); other Commons players present; Sintel loads YouTube nocookie iframe only after click |
+| Posters/stills real and load | DONE | Production 22/22 home images, 8/8 film-detail images loaded; no AI-generated artwork |
+| Licensing/attribution visible | DONE | "Film credits & licensing" on all curated pages; required attribution/copyright/license links shown |
+| Hands remains private | DONE | `/films/hands` → 404; absent from homepage/search/sitemap/APIs; held as unpublished blocked draft |
+| Search works + excludes unpublished | DONE | Director/cast/synopsis/country/language search; country/language/genre/year/runtime/sort filters; view filters approved+published only |
+| Homepage cinematic and non-repetitive | DONE | Hero + Recently Added + 3 distinct genre rows; duplicate Short Films row omitted for all-short catalogue; Continue Watching for signed-in users; no fake films/ratings |
+| Responsive cards/nav/hero/player/forms | DONE | No horizontal overflow at 320/390/768/1024/1440/1920 on production; local E2E responsive screenshots across routes |
+| Watchlist | DONE | Authenticated add/remove/view with RLS ownership; unpublished filtered; E2E verified |
+| Playback progress / Continue Watching | DONE | Signed-in direct HTML5 progress saved/resumed/completed; `/api/progress` + `user_film_progress` RLS; production smoke verified; embeds not progress-tracked (documented) |
 
-## 3. Security & policy checklist
+## 4. Filmmakers
 
-- [x] Tracked secret-named files removed from all local Git history; rewritten baseline hashes documented; no current secret values in Git objects.
-- [x] Exposed Supabase secret key rotated via Management API (`indie_society_server`); old key 401, new key 200; `.env.local` updated without printing values.
-- [x] `.gitignore` protects `.env*` (except `.env.example`), `.local`, test/screenshot artifacts; no secrets tracked.
-- [x] CSP nonce per request (`strict-dynamic`, no production `unsafe-eval`, allow-listed Supabase/YouTube nocookie/Vimeo), security headers, HSTS on HTTPS, no X-Powered-By.
-- [x] Open-redirect protection (`safeRedirectPath`, canonical origin for auth email redirects); URL validation blocks non-HTTPS/private hosts; embedded video allow-list preserved.
-- [x] RLS, column grants, role protections, private storage separation, audit immutability, upload extension/MIME restrictions verified by DB tests.
-- [x] Report-only server actions have DB throttling/duplicate protection; no arbitrary-email endpoint.
-- [x] Human-Created Film Policy version `2026-12-23.2`: AI visual-use question (No. / Yes, minor supporting elements / Yes, substantial visual content), never preselected, optional minor explanation, substantial warning, server + DB enforcement, human-only moderation (minor AI does not auto-block; actual contribution judged), violation category and revision gate verified by unit/DB/E2E tests. Copyright/licensing verification remains strict.
-- [x] Structured server logging redacts credentials/keys/tokens/emails/private notes; health route exposes no secrets.
-- [ ] **Owner:** configure production backups/PITR or manual encrypted `pg_dump` + restore drill.
-- [ ] **Owner:** review CSP `style-src 'unsafe-inline'` residual allowance after any future style refactor.
-- [ ] **Owner:** set WAF/edge rate limits if traffic/abuse requires beyond Supabase Auth + DB report throttles.
+| Item | Status | Notes |
+| --- | --- | --- |
+| Register / verify / sign in / sign out | DONE (verification email delivery BLOCKED) | UI/actions/E2E/production sign-in verified; real verification email needs SMTP |
+| Filmmaker onboarding | DONE | Activate profile, bio/location/website/social/IMDb; production UI smoke verified with temp user (cleaned up) |
+| Public portfolio pages | DONE | `/filmmakers/[username]` design/metadata/JSON-LD/IMDb link; directory honest empty state until real filmmaker joins |
+| Profile edit ownership/validation | DONE | RLS owner-only + Zod URL/length rules + DB constraints; unauthorized edits blocked (DB tests) |
+| Film submission + uploads | DONE | 5-step wizard, drafts/resume/revisions, private uploads, magic-byte verification, Human-Created Film Policy AI disclosure; E2E verified |
+| Status tracking | DONE | Draft/Submitted/Under Review/Changes Requested/Approved/Rejected/Published + feedback view; E2E verified |
+| Staff moderation | DONE | Queue/review/rights/AI disclosure/request changes/approve/reject/publish/unpublish/audit; staff-only server + RLS/RPC; E2E & DB tests verified |
+| Curated vs filmmaker distinction | DONE | `source_type`, `owner_id NULL` constraint, no fake accounts/profiles, curated attribution preserved |
+| Reporting/takedown | DONE | Public `/feedback` (anonymous allowed, optional email, honeypot/throttle) + signed-in Report dialog; staff triage `/admin/feedback` and `/admin/reports`; no auto-removal; audit preserved |
+| Real filmmaker/film in production | NOT YET | No real filmmaker account or submission yet (curated films only); first real onboarding is owner/beta activity |
 
-## 4. Email checklist
+## 5. Security
 
-- [x] Migration `20261223100000_email_outbox.sql` applied: outbox table, profile preference, trigger, service-role RPCs, admin requeue audited, RLS/grants.
-- [x] Branded HTML + plain-text templates, escaped fields, safe relative links, no private moderation notes.
-- [x] Resend HTTP adapter with idempotency key, timeout, retryable/permanent classification.
-- [x] Worker claims due rows, tracks attempts/backoff, marks sent/failed, recovers stale locks; manual script `pnpm email:worker`.
-- [x] `/api/cron/email` GET/POST Bearer `CRON_SECRET` auth; no unauthenticated send; 503 when unconfigured.
-- [x] Admin `/admin/emails` counts, masked recipients, failure view, requeue button; admin-only route; nav link.
-- [x] Member email notification checkbox in settings wired to DB and trigger.
-- [x] `vercel.json` cron config added (`*/5 * * * *`), docs note plan limits and external scheduler fallback.
-- [ ] **BLOCKED:** Resend account/API key + verified sending domain (SPF/DKIM/DMARC).
-- [ ] **BLOCKED:** Supabase Auth custom SMTP configured.
-- [ ] **BLOCKED:** Vercel/server env values set: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `CRON_SECRET`, `SUPABASE_SECRET_KEY` (or service role), `NEXT_PUBLIC_SITE_URL`.
-- [ ] **NOT VERIFIED:** real inbox delivery test from a real notification; `/admin/emails` transitions to `sent` with provider message id; opt-out re-test; requeue drill. See `docs/EMAIL_SETUP.md` §8.
+| Item | Status | Notes |
+| --- | --- | --- |
+| RLS enforced + least privilege | DONE | DB tests 36 passed incl. new progress/feedback/deletion/analytics/IMDb policies |
+| Privileged actions server-authorized | DONE | `is_admin`/`is_moderator` RPC checks; service key server-only; feedback direct inserts revoked |
+| Secrets private | DONE | No secrets committed; env split public/private; logger/error reports redact; no secret values in docs/chat |
+| Upload validation | DONE | Magic-byte (JPEG/PNG/WebP) + size + extension + owner-folder RLS; SVG/executables rejected; curated uploads sniff bytes |
+| Unpublished content protected | DONE | `published_films` view + 404s + sitemap/search/analytics filters; production Hands 404 verified |
+| CSP/security headers | DONE | Per-request nonce strict-dynamic CSP, HSTS, frame deny, nosniff, etc. verified on production; Netlify free HUD blocked by CSP (host noise) |
+| Rate limiting | PARTIAL | Auth provider limits + DB report/feedback triggers; no CAPTCHA/WAF/app-layer limiter on analytics/client-error endpoints (residual documented) |
+| Malware scanning uploads | NOT AVAILABLE | No AV service; compensating controls documented |
+| Account deletion | DONE (request workflow) | Settings request → admin verification/manual removal → audited resolution; not instant self-delete (documented) |
+| Backups/recovery | **BLOCKED** | See Infrastructure; recovery outline documented in `docs/PRODUCTION_OPERATIONS.md` |
+| Security audit fixes | DONE | Feedback direct-write revocation, upload sniffing, strict analytics schema, view hardening, proxy portability, legal copy alignment |
 
-## 5. Deployment & operations checklist
+## 6. User experience & accessibility
 
-- [x] Migrations applied to hosted project; hosted DB at handoff: 1 real admin (`cenji`), 5 published curated films, 0 test users/outbox/notifications/reports; test-generated audit rows cleaned via owner SQL maintenance (trigger re-enabled).
-- [x] Production build succeeds; production server runs locally; health endpoint ok; sitemap/robots/canonical/JSON-LD verified zero-film and with real published film.
-- [x] Deployment/env/cron/health/email docs and `.env.example` current.
-- [x] Backup/recovery and incident response documented (`docs/SECURITY_CHECKLIST.md`).
-- [ ] **BLOCKED:** owner creates remote repository and authorizes push.
-- [ ] **BLOCKED:** owner imports/deploys on Vercel with production env and Node 22 LTS.
-- [ ] **BLOCKED:** owner connects custom domain/DNS, sets `NEXT_PUBLIC_SITE_URL=https://…` and Supabase Site URL/Redirect URLs; updates Resend domain/DNS if new.
-- [ ] **NOT VERIFIED:** production smoke test (home/films/detail/auth callback/admin/health/cron; HTTPS headers; real email).
-- [ ] **BLOCKED:** update/replace legal drafts with reviewed operator details; publish contact email.
-- [x] **DONE:** first real administrator bootstrap after verified signup (`cenji`) and publication of the five curated films through the admin workflow.
-- [ ] **OPEN (owner/admin):** review and (if approved) publish Travelling Light and The Day I Helped Save the World via `/admin/curated` → staff review; both remain private/unpublished until then. Hands remains an unpublished blocked draft until soundtrack/third-party rights and visual-creation evidence are supplied and reviewed.
-- [ ] **OPEN (owner):** actually submit/onboard a real filmmaker account (none yet; curated films are not filmmaker submissions), and optionally set Featured placement on curated films to populate Staff Picks/Featured Films.
-- [ ] **NOT VERIFIED:** re-check official YouTube/Blender embeds and licensing pages remain available/unchanged at launch; if an official upload disappears or embedding changes, leave that film unpublished or replace with another verified official source. Self-hosting large video files would require storage/egress cost approval and was intentionally not done.
+| Item | Status | Notes |
+| --- | --- | --- |
+| Desktop / tablet / mobile layouts | DONE | Chromium checks 320–1920 production + local; rail ≥1024, mobile drawer with search/feedback/Discord; no overflow |
+| Accessibility basics | DONE | 1 h1 on home, 0 unnamed controls, alt text on all images, labels/aria on new controls, focus rings, reduced motion, loading/error announcements |
+| Search empty/loading states | DONE | Catalogue empty state, loading skeleton, error boundary; search result counts |
+| Firefox / Safari | NOT VERIFIED | Only Chromium/Playwright was run; no claim for other engines |
+| Legal/policy pages current | DONE (drafts need legal review) | Privacy/Terms/Community/Submission/About/Contact/Feedback updated to implementation; **legal review + operator entity/contact BLOCKED** |
+| Contact channel | DONE (feedback form) | `/feedback` monitored; `NEXT_PUBLIC_CONTACT_EMAIL` unset (not invented) |
+| Public beta messaging | DONE | Subtle footer beta label + About public beta section; honest growing catalogue language |
 
-## 6. Launch order recommended
+## 7. Public launch operations
 
-1. Owner/legal review and publish About/Privacy/Terms/Guidelines operator details + contact email.
-2. Create remote/deploy to Vercel (approval) and domain/DNS; set canonical HTTPS URL and Supabase Auth URLs.
-3. Configure custom SMTP + Resend outbox env and run the real-inbox verification in `docs/EMAIL_SETUP.md` §8.
-4. Establish backup strategy and run a restore drill.
-5. (Done) Real admin `cenji` was bootstrapped and published the five curated films; optionally feature selected films to populate Staff Picks/Featured Films. Review/publish Travelling Light and The Day I Helped Save the World when ready; keep Hands unpublished until its missing soundtrack/third-party rights and visual-creation evidence is resolved.
-6. Onboard the first real filmmaker and publish the first real film submission; verify its public page and the `Official Selection`/featured behavior.
-7. Re-run production smoke/screenshot pass and update this checklist from **NOT READY** only when every BLOCKED/NOT VERIFIED item above is closed.
+| Item | Status | Notes |
+| --- | --- | --- |
+| SEO metadata/canonical/OG | DONE | Production canonicals verified `https://indiesociety.online/...`; film/filmmaker JSON-LD; home WebSite+SearchAction |
+| Sitemap | DONE | 8 published films + static routes incl `/feedback`; Hands absent |
+| Robots | DONE | Private routes disallowed; sitemap/host set; 404/noindex private |
+| Feedback collection | DONE | `/feedback` + `/admin/feedback`; production submit persisted; throttled |
+| Analytics | DONE | First-party cookieless `platform_events` + `/admin/analytics`; no IP/user id/cookies/raw query; private areas excluded |
+| Error monitoring | DONE | Redacted structured server logs via instrumentation + sanitised client error route/boundaries; hosted runtime logs; no paid SaaS |
+| Real browser smoke on production | DONE | Chromium desktop/tablet/mobile, HTTP/auth/feedback/playback/progress/admin-denial verified; screenshots in `.local/screenshots/prod-*` |
+| Automated test suites | DONE | TypeScript 0 errors; ESLint 0; unit 115/8 files; DB 36/4 files; E2E 14 (see final report); production build passes |
+| Launch recommendation | **LIMITED PUBLIC BETA** | Ready for limited beta with owner monitoring; close SMTP/backups/legal/email scheduling before broader commercial launch |

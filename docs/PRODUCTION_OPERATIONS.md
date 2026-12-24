@@ -1,0 +1,152 @@
+# Indie Society — Production Operations Guide
+
+Last updated: 24 December 2026
+
+## 1. Production topology
+
+| Component | Value |
+| --- | --- |
+| Canonical URL | `https://indiesociety.online` |
+| www redirect | `https://www.indiesociety.online` → 301 → canonical (path/query preserved) |
+| Hosting | Netlify project `indie-society` (site id `3fad2a3e-a991-4bae-851d-cee4324fbf90`), Free plan |
+| Default Netlify URL | `https://indie-society.netlify.app` |
+| Source repo | `https://github.com/cenji341/indie-society` (`main`, public) |
+| CI/CD | GitHub Actions `.github/workflows/deploy.yml` (typecheck, lint, unit tests, Netlify build+prod deploy on push to `main`) |
+| DNS | Porkbun DNS: `A @ 75.2.60.5`, `CNAME www indie-society.netlify.app` (TTL 600) |
+| TLS | Netlify-managed Let's Encrypt certificate; `force_ssl=true`; HTTPS redirect verified |
+| Database/Auth/Storage | Supabase project `npxhpftsogmnwakgfrkz` (`indie-society`, us-west-2, PostgreSQL 17.12) |
+| Domain registrar | Porkbun (`indiesociety.online`, expires 2027-12-23) |
+| Vercel | Account/team exists ("Indie Society", Hobby) but **no deployment** — blocked on email identity verification; do not create duplicate deployments without owner decision |
+
+### Netlify Free plan constraints (cost control)
+
+- Free plan, no payment method, no recurring charges; **commercial use allowed**.
+- 300 credits/month: production deploy = 15 credits, bandwidth = 20 credits/GB, web requests = 2 credits/10k; also listed limits ~100 GB bandwidth, 125k function invocations, 1M edge invocations, 10 GB storage.
+- Exceeding credits **pauses all sites on the account until the next billing cycle** (not just overage billing). Monitor Netlify Usage & billing; avoid unnecessary deploys (each push to `main` triggers a production deploy consuming 15 credits).
+- New projects are private by default (`sso_login`/`account_sso_login`); this site was explicitly made public and verified with anonymous requests. If site settings are ever reset, re-check visitor access.
+- Free plan injects `/.netlify/scripts/hud?variant=public` (badge/HUD). Our CSP blocks it; this causes console CSP messages for Netlify's injected script only. Removing the Netlify badge requires a paid plan (not purchased).
+
+## 2. Environment variables
+
+Set in Netlify → Project configuration → Environment variables (production context) and, for build-time public values / deploy token, GitHub Actions secrets.
+
+### Required production
+
+- `NEXT_PUBLIC_SUPABASE_URL` — public Supabase project URL.
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — public publishable key (`sb_publishable_…`).
+- `NEXT_PUBLIC_SITE_URL` — `https://indiesociety.online` (canonical metadata/auth/email links).
+- `NEXT_PUBLIC_DISCORD_INVITE_URL` — verified Discord invite.
+- `SUPABASE_SECRET_KEY` — **server-only secret** (`sb_secret_…`); used by feedback intake and email worker. Never expose or prefix `NEXT_PUBLIC_`.
+- `CRON_SECRET` — **server-only secret** for `/api/cron/email` Bearer auth.
+- `FEEDBACK_RATE_LIMIT_SALT` — **server-only secret** 32+ byte hex salt for feedback IP hashing.
+
+### Optional / not yet configured
+
+- `NEXT_PUBLIC_CONTACT_EMAIL` — real monitored operator inbox (currently unset; contact page explains feedback form is monitored channel).
+- `NEXT_PUBLIC_SOCIAL_INSTAGRAM`, `NEXT_PUBLIC_SOCIAL_YOUTUBE`, `NEXT_PUBLIC_SOCIAL_VIMEO`.
+- `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` — transactional email (worker returns 503 when unset).
+- Email/SMTP credentials for Supabase Auth are configured in Supabase Dashboard, not app env.
+
+Do **not** put in Netlify/production runtime: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_SERVICE_ROLE_KEY` (local tooling/tests), `E2E_*`.
+
+### GitHub Actions secrets
+
+`NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Workflow sets `NEXT_PUBLIC_SITE_URL` and Discord invite inline. Rotate Netlify token via Netlify user settings if compromised and update the GitHub secret.
+
+## 3. Deployment procedure
+
+### Normal (CI)
+
+1. Make changes, run locally: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` (and `pnpm test:db`/`pnpm test:e2e` when schema/UI changes).
+2. Apply any new migration to hosted Supabase: `pnpm db:push` (additive; skips applied versions).
+3. Commit to `main` and `git push origin main`.
+4. GitHub Actions runs verification and `netlify deploy --build --prod`. Watch: `gh run watch $(gh run list --limit 1 --json databaseId -q '.[0].databaseId')`.
+5. Verify anonymous: `curl -sS https://indiesociety.online/api/health` and homepage/headers.
+6. Note: pushing docs-only commits also triggers a deploy (15 credits). For docs-only changes consider batching or changing workflow trigger if credit budget matters.
+
+### Manual (only if CI unavailable)
+
+Local Windows Netlify CLI build fails at plugin symlink copy (`EPERM`) without Developer Mode/admin symlink privileges; use GitHub Actions (Linux) instead. If run on Linux/macOS/WSL: `NETLIFY_SITE_ID=… NETLIFY_AUTH_TOKEN=… NEXT_PUBLIC_SITE_URL=https://indiesociety.online pnpm dlx --package=netlify-cli netlify deploy --build --prod`.
+
+### Database migrations
+
+- Files: `supabase/migrations/*.sql`, applied in filename order via `pnpm db:push`.
+- Uses `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_REF` from `.env.local` / `.local/supabase_pat.txt`.
+- Applied migrations are recorded in `supabase_migrations.schema_migrations`.
+- Migrations are additive; never run `supabase db reset` against production. Back up first once backup procedure exists.
+- Latest applied set (16): baseline 13 + `20261223130000_engagement_and_beta.sql`, `20261223130100_filmmaker_imdb_view.sql`, `20261223130200_harden_feedback_inserts.sql`.
+
+## 4. DNS / TLS operations
+
+- Porkbun DNS records: `A @ → 75.2.60.5`, `CNAME www → indie-society.netlify.app`. Do not delete; preserve any future MX/TXT email records if added.
+- Netlify custom domain settings: `custom_domain=indiesociety.online`, `domain_aliases=["www.indiesociety.online"]`, `force_ssl=true`, `ssl=true`.
+- If certificate ever shows provisioning error: Netlify → Project configuration → Domain management → "Verify DNS configuration" to re-trigger Let's Encrypt; or API `POST /api/v1/sites/{site_id}/ssl`.
+- Verify DNS via DoH or `Resolve-DnsName`; verify redirects with `curl -I https://www.indiesociety.online/foo?x=1` (expect 301 to apex preserving path/query).
+
+## 5. Supabase Auth URLs and email
+
+- Supabase Dashboard → Authentication → URL Configuration: Site URL `https://indiesociety.online`; redirect allow list path-scoped entries for apex/www `/auth/callback**`, `/reset-password`, `/verify-email` plus localhost dev entries (managed via Management API on 24 Dec 2026).
+- `mailer_autoconfirm=false`; minimum password length 8.
+- **Custom SMTP is required for real verification/reset delivery** (Supabase built-in SMTP is rate-limited to a few messages/hour and not verified). Configure Resend SMTP (`smtp.resend.com`, port 465/587, username `resend`, API key as password, verified sender domain) or another SMTP provider, test signup verification + password reset to a real inbox, and update templates/branding as needed.
+- Transactional app notifications: outbox + worker code exist; configure `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` and a scheduler for `/api/cron/email` (`Authorization: Bearer <CRON_SECRET>`). `vercel.json` cron does **not** run on Netlify; use an external scheduler (e.g., cron-job.org/GitHub Action schedule) every 5–15 minutes or a Netlify scheduled function. Do not claim email delivery until a real inbox test passes.
+
+## 6. Monitoring, analytics and error logs
+
+- Health: `GET /api/health` returns coarse status only (app, database ok, site URL configured_https, email provider/worker auth configured).
+- Server errors: `instrumentation.ts` `onRequestError` logs redacted structured JSON (`server_request_error`) to Netlify function/runtime logs. Client error boundaries POST sanitised fields to `/api/client-errors` → `client_error` log lines. No third-party monitoring SaaS; view logs in Netlify → Project → Logs (functions/runtime). Logs redact keys/tokens/emails/private notes and omit stacks/cookies.
+- Analytics: first-party cookieless events in `platform_events`, admin view `/admin/analytics`. No IP/user ids/raw search text/cookies. To shorten retention, periodically delete old rows (e.g., `delete from public.platform_events where created_at < now() - interval '13 months';`) via Supabase SQL/service role.
+- Feedback/takedown queue: `/admin/feedback` (staff); member reports `/admin/reports`; deletion requests `/admin/users`.
+
+## 7. Backups and recovery
+
+**Current provider status (unchanged from Phase 1.5):** Supabase reports WAL enabled, **PITR off, backups empty**; scheduled backups endpoint requires Enterprise plan (HTTP 402). Do not claim automated backups exist.
+
+Recommended owner action (no purchase made):
+
+1. Create a scheduled encrypted `pg_dump` from the Supabase direct database connection string stored outside the repo, upload to encrypted off-site storage with retention, and export Storage buckets (`avatars`, `film-posters`, `film-stills`, plus `submission-media` if uploads become irreplaceable).
+2. Or upgrade Supabase plan for provider backups/PITR (cost approval required).
+3. Run a restore drill into a separate project before public launch; document schedule and owner.
+
+Recovery outline:
+
+- **App**: revert the bad commit or re-run the last known-good GitHub Actions deployment; Netlify Deploys page can also promote a previous deploy. Env changes require redeploy.
+- **Database**: restore latest verified backup/dump into current or fresh Supabase project; apply migrations; restore Storage; update env keys; verify RLS/health.
+- **Email**: outbox rows durable; failed rows visible/requeueable at `/admin/emails`; pause scheduler if provider/DNS broken.
+- **Secrets**: rotate at provider, update Netlify env + GitHub secrets + local `.env.local`, redeploy, revoke old keys, review audit logs (`/admin/audit`).
+- **Domain/host**: DNS/TLS values above; Netlify project id; if Netlify account compromised, rotate Netlify token, disable deploy hook, review deploy history/audit.
+
+## 8. Incident response quick checklist
+
+1. Contain: rotate compromised keys/tokens (Supabase secret, Resend, Netlify/GitHub), pause cron/scheduler if abused, unpublish disputed content via admin.
+2. Preserve evidence: do not delete audit/report/feedback records; export logs.
+3. Assess: admin audit log, reports/feedback, profiles/roles, published films, storage objects.
+4. Recover from backups/previous deploy; invalidate sessions if auth compromised.
+5. Notify affected users/authorities per applicable law (owner/legal).
+6. Post-incident: document cause, rotate other shared secrets, add regression tests.
+
+## 9. Known production limits / owner actions
+
+1. Complete Vercel email identity verification only if deciding to migrate; current production is Netlify Free. Do not run two public deployments simultaneously.
+2. Configure custom SMTP for Supabase Auth and test real verification/reset emails.
+3. Optionally configure Resend + scheduler for `/api/cron/email` and test real inbox notification.
+4. Establish backups/PITR + restore drill.
+5. Legal review of policies and operator contact/legal entity details; set `NEXT_PUBLIC_CONTACT_EMAIL`.
+6. Monitor Netlify Free credits (300/month; deploy=15) and bandwidth; upgrade/host migration requires owner approval/cost.
+7. Firefox/Safari browser QA not performed (Chromium/Playwright only).
+8. No paid malware scanning/CAPTCHA/WAF; monitor feedback/logs.
+
+## 10. Useful commands
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm test:db        # hosted Supabase integration tests; cleans up test data (audit rows may need owner maintenance purge)
+pnpm build
+pnpm test:e2e       # requires production server on :3000
+pnpm db:push
+pnpm admin:grant --email <owner-email>
+pnpm email:worker
+```
+
+Production smoke scripts used during release (gitignored): `.local/prod-smoke-http.mjs`, `.local/prod-browser-smoke.mjs`.

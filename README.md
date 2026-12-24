@@ -1,10 +1,10 @@
-# Indie Society — Phase 1.5
+# Indie Society — Public Beta (Phases 1.6–1.9)
 
 **Independent cinema deserves to be seen — and watched.**
 
-Indie Society is a community-driven platform where audiences discover and watch independent films while filmmakers present their work through a human-reviewed submission and moderation workflow. Built with **Next.js 16 (App Router)**, **React 19**, **TypeScript (strict)**, **Tailwind CSS 4**, **Supabase (Postgres, Auth, Storage, RLS)** and Radix/Lucide primitives. The visual system is **Classic Darkroom — Warm Charcoal & Champagne Gold**.
+Indie Society is a production-deployed platform for discovering and watching independent films, with filmmaker portfolios, human-reviewed submissions and moderation. Built with **Next.js 16.5.3 (App Router)**, **React 19.3.1**, **TypeScript strict**, **Tailwind CSS 4**, **Supabase (Postgres, Auth, Storage, RLS)** and Radix/Lucide primitives. Visual system: **Classic Darkroom — Warm Charcoal & Champagne Gold**.
 
-> **Launch status:** Phase 1.5 code, streaming-style public redesign, security hardening, transactional email infrastructure, five published curated films, tests and docs are complete locally. **Not deployed and not yet ready for public launch** — provider email delivery/real-inbox verification, production hosting/domain, legal review/contact details and backup strategy remain owner actions. The owner's real account `cenji` is the first administrator. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) and [docs/PHASE_1_5_FINAL_REPORT.md](docs/PHASE_1_5_FINAL_REPORT.md).
+> **Production:** https://indiesociety.online (www redirects 301 to canonical). Hosted on **Netlify Free** with GitHub Actions CI/CD (`cenji341/indie-society`, `main`); DNS at Porkbun; Supabase project `npxhpftsogmnwakgfrkz`. **Public beta status:** available for limited public testing. Remaining owner blockers: custom SMTP/real auth email verification, Resend/scheduler for transactional email, database backups/PITR + restore drill, legal/operator-contact review, and Vercel identity verification if migrating hosts. See [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) and [docs/PRODUCTION_OPERATIONS.md](docs/PRODUCTION_OPERATIONS.md).
 
 ## Official palette (Classic Darkroom)
 
@@ -17,45 +17,61 @@ Indie Society is a community-driven platform where audiences discover and watch 
 | Primary gold | `#D4AF37` | Primary CTAs, active indicator, official selection |
 | Secondary gold | `#C9A44C` | Hover/emphasis accents |
 
-Gold is reserved for meaningful emphasis, CTAs, selection and stars; text on gold buttons is dark (`#0E0E0D`). Fonts remain **Fraunces** (display) and **Inter** (UI) with the original Indie Society film-frame wordmark/cue dot.
+Gold is used sparingly; text on gold buttons is dark `#0E0E0D`. Fraunces (display) + Inter (UI), real artwork only — no AI-generated posters, stills or portraits.
 
-> **Official policy — Human-Created Films (version `2026-12-23.2`, updated 23 December 2026).** AI may be used as a minor supporting tool, but films must remain predominantly human-created; we do not accept films where AI-generated visuals make up a substantial part of the creative work. Traditional filmmaking and animation, human-created digital art/VFX, AI-assisted editing/restoration/cleanup, audio cleanup, minor AI VFX, small incidental AI-generated background imagery and AI-assisted production tools are allowed. Primarily/substantially AI-generated visuals and misrepresented AI use are not accepted. The submission form asks **"Was generative AI used to create any visual elements in this film?"** with three never-preselected options (No. / Yes, for minor supporting elements. / Yes, for substantial visual content.); minor AI use includes an optional explanation and does not automatically prevent approval. Human review only — no AI-detection scoring or arbitrary percentage threshold. Enforcement is in Zod schemas, server actions, DB constraints/triggers, submission/publication/revision RPCs and moderation. See [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md) and `/submission-guidelines#human-created-films`. No AI-generated imagery is used anywhere on the site; empty artwork uses original CSS/SVG/typographic placeholders.
+## Catalogue
 
-## What is implemented
+**8 published curated open-licensed films** (`source_type = curated_open_license`, no fake filmmaker accounts):
 
-### Film-first public experience
-- **Homepage (`/`)** — streaming-style browsing: full-bleed cinematic hero using a real film still/backdrop (or real poster fallback) with title, metadata, synopsis, **Watch Film / More info / Watchlist**, dots and selectable thumbnail stack on the right when multiple real films exist. Below: dense horizontal poster rows (Featured Films when admin-featured, Recently Added, Short Films, Documentaries and real genre rows) and a right discovery column (`Staff Picks` from admin-featured films + `Featured Filmmakers` from real profiles) that appears only when real data exists. The redundant "New on Indie Society" widget was removed — new arrivals live in the Recently Added row and `/films`. The verified Discord invite (`https://discord.gg/qPZKWvzjXE`) is an icon in the left rail above the profile/account icon, in the mobile drawer and in the footer (override via `NEXT_PUBLIC_DISCORD_INVITE_URL`). No autoplay, no fake films, ratings, reviews or viewing stats.
-- **Empty catalogue (`/` with zero films)** — audience-first original typographic/CSS/SVG hero (`A screening room for stories outside the mainstream.`), primary **Explore the catalogue** and **Meet the filmmakers** actions, a quiet secondary filmmaker policy link, honest programme panel and real genre links. No nonfunctional Watch buttons, fake artwork or submission-process panel.
-- **Desktop navigation rail (≥1024px)** — compact fixed 64px left sidebar with Indie Society mark, Home, Discover, Films A–Z, Filmmakers, Watchlist, Submit Film, Discord invite icon and account/dashboard entry; Lucide icons, aria labels, hover/focus tooltips, subtle gold active indicator. Mobile/tablet keep the uncluttered top bar + search + drawer. Route protection unchanged.
-- **Film discovery (`/films`)** — poster-first catalogue: compact heading, genre chips, auto-submitting URL-persisted filters (search, genre, year, runtime, sort), active-filter chips, dense responsive 2:3 poster grid (2→3→4→5→6 columns, visible in the first desktop viewport), pagination, loading skeleton and error boundary; refined global search in the top bar feeds the same catalogue query.
-- **Film pages (`/films/[slug]`)** — cinematic large-backdrop hero with real poster at the right, actions immediately below the title, in-page embedded player directly beneath the hero, then synopsis, cast/crew credits, stills gallery, **Film credits & licensing** section, details/watchlist/report sidebar and related films. Truthful **Official Selection** (featured only) and **Human-Created Film** badges preserved; JSON-LD uses real media only. Playback is preserved: YouTube nocookie / Vimeo click-to-play embeds, direct HTML5 MP4/WebM/OGV, or honest external fallback. JSON-LD uses real media only; unpublished/rejected/unknown slugs return HTTP 404.
-- **Filmmakers directory & profiles** (`/filmmakers`, `/filmmakers/[username]`), member profiles (`/members/[username]`), About, guidelines, submission guidelines, legal drafts and contact notice.
-- **Community** — verified Discord invite icon in the left rail above the profile/account icon, in the mobile navigation drawer and in the footer.
+- Blender open movies (CC BY): Sintel (2010), Tears of Steel (2012), Big Buck Bunny (2008), Spring (2019), Elephants Dream (2006) — official Blender/Blender Studio YouTube nocookie embeds.
+- Wikimedia Commons (CC BY 3.0): Travelling Light (2017), The Day I Helped Save the World (2012), Breakfast at the Bodega (2022) — direct Wikimedia WebM playback.
+- **Hands (2009)** remains an unpublished blocked draft (public `/films/hands` returns 404; absent from search/sitemap/homepage) pending soundtrack/third-party rights and visual-creation evidence.
 
-### Filmmaker workflow, moderation and admin
-- Authentication (signup, email verification, login, password reset, sign out), profile settings (including **email notification preference**), filmmaker profile activation, 5-step submission wizard with private uploads, drafts and revisions.
-- Human moderation: queue, film review, decisions, feedback, private notes (staff-only), primarily/substantially AI-generated visuals violation category, Human-Created Film Policy disclosure review (minor AI allowed; actual contribution judged by a human), revision review, publish/unpublish, featured placement, filmmaker spotlight, reports triage, user roles and append-only audit log.
-- Public trust/policy pages and admin-only `/admin/emails` delivery dashboard (masked recipients, queue/sent/failed counts, requeue failed emails with audit).
+Human-Created Film Policy (v2026-12-23.2) applies to all submissions: films primarily/substantially composed of AI-generated visuals are not eligible; minor AI use is disclosed and human-reviewed; conventional CGI/VFX/animation is not automatically generative AI. See [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md).
 
-### Curated open-licensed films (Phase 1.5)
-- **Curated Open-Licensed Film** records live in the same reviewed/published film catalogue without fake filmmaker accounts or fake submissions. `films.source_type` plus `curated_film_metadata` record creator/studio, exact license/version/URL, required attribution, copyright, exceptions, original source, verified video source, evidence, exact runtime seconds, artwork source/usage notes, visual-authorship/AI disclosure notes and verification date.
-- Administrator-only `/admin/curated` workflow: private drafts → **Submit for review** → staff moderation approval/rejection on `/admin/submissions/[id]` → existing publication action copies poster/stills to public storage → optional featured placement. Every step is audited; publishing is never bypassed.
-- Public curated film pages show a **Curated Open-Licensed Film** badge, creator/studio (no filmmaker profile link), original source/license links, a **Film credits & licensing** section, and structured data with license/credit text. The existing player embeds the official full upload with original credits.
-- **Five verified Blender films are approved and published: Sintel, Tears of Steel, Big Buck Bunny, Spring, Elephants Dream.** The owner's verified account `cenji` was bootstrapped as the first administrator and published all five through the existing admin workflow; public pages include the **Film credits & licensing** section. **Four Wikimedia Commons films have been imported:** Travelling Light (2017), The Day I Helped Save the World (2012) and Breakfast at the Bodega (2022) passed license/attribution/credits/visual-authorship checks and are approved and published (Breakfast at the Bodega is CC BY 3.0 with a human Commons license review); **Hands (2009) remains an unpublished blocked draft with an unanswered AI disclosure** because soundtrack/third-party rights and visual-creation evidence are unresolved; no redistribution right is claimed resolved for Hands. Full verification: [docs/WIKIMEDIA_FILMS.md](docs/WIKIMEDIA_FILMS.md). Sources/licenses/attribution/artwork/visual-authorship notes, Human-Created Film Policy review and real browser playback + end-credit verification are recorded in [docs/CURATED_OPEN_FILMS.md](docs/CURATED_OPEN_FILMS.md). No fake filmmaker/staff account or approval was created. Large video files were not self-hosted or uploaded; official Blender/Blender Studio YouTube embeds and Wikimedia Commons WebM files are used.
+## What is implemented (Phases 1.6–1.9)
 
-### Transactional email (Phase 1.5)
-- Database outbox (`email_outbox`) fed idempotently by an `AFTER INSERT` trigger on `notifications`; per-profile `email_notifications_enabled` opt-out; private moderation notes never copied.
-- Branded HTML + plain-text templates, escaping, relative-link validation, Resend HTTPS adapter with idempotency key and retryable/permanent classification, retry/backoff state machine, stale-lock recovery.
-- Authenticated worker route `GET/POST /api/cron/email` (requires `Authorization: Bearer $CRON_SECRET`; 503 when unconfigured; no unauthenticated send). `pnpm email:worker [limit]` helper and `vercel.json` cron (`*/5 * * * *`; check Vercel plan limits).
-- **No real email has been sent/verified yet** — provider keys, verified domain, custom Supabase Auth SMTP and a real-inbox test remain owner actions. See [docs/EMAIL_SETUP.md](docs/EMAIL_SETUP.md).
+### Production deployment (Phase 1.6)
+- Live at `https://indiesociety.online`; Netlify Free (site `indie-society`, public visitor access enabled, Let's Encrypt TLS, `force_ssl`), Porkbun DNS `A @ 75.2.60.5` + `CNAME www indie-society.netlify.app`.
+- GitHub repo `cenji341/indie-society`; `.github/workflows/deploy.yml` runs typecheck/lint/unit tests and Netlify production deploy on push to `main`.
+- Supabase Auth production Site URL/path-scoped redirect allow list configured; env vars split public/server-only in Netlify/GitHub secrets.
+- Vercel account created but deployment blocked on email identity verification; no duplicate Vercel deployment.
+- Health endpoint `/api/health` reports coarse status only; production smoke verified HTTP, auth, playback, feedback, 404 protection and redirects.
 
-### Security, SEO and observability (Phase 1.5)
-- Per-request nonce CSP (`strict-dynamic`, no production `unsafe-eval`, allow-listed Supabase/YouTube nocookie/Vimeo), HSTS on HTTPS, frame/referrer/permissions/COOP/nosniff headers, no `X-Powered-By`.
-- Secret incident remediated: secret-named tracked files removed from local Git history and exposed Supabase default secret key rotated (old key 401, replacement works). No secrets in the repository.
-- Hardened auth redirect origin, open-redirect guards, strict URL validation (HTTPS-only, private-host blocklist), private/public storage separation and verified RLS/column grants/RPC permissions.
-- Public `/api/health` coarse status probe; structured server logger with redaction of keys, tokens, emails and private content.
-- SEO: canonical URLs, metadata, real-media-only film JSON-LD, zero-film safe sitemap/robots, private route noindex, 404 for unpublished films.
-- **Backups are not guaranteed** — hosted project reports WAL on, PITR off, no backups; backup schedule requires Enterprise. Owner must configure provider backups or a manual encrypted dump/restore drill.
+### Cinematic streaming & discovery (Phase 1.7)
+- Homepage: real-film hero (no autoplay), Recently Added, Featured Films when admin-featured, Short Films when catalogue has non-short films, up to 3 distinct genre rows (duplicate/dominant rows omitted for the small catalogue), Continue Watching for signed-in viewers, discovery sidebar only from real data, subtle Public Beta footer label.
+- Film pages: real backdrop/poster, truthful badges, in-page player, synopsis, credits, stills, full Film credits & licensing, details sidebar, report/copyright links, related films, real-media JSON-LD.
+- Player: direct HTML5 video with loading/error/retry overlays, duration, playback speed, keyboard shortcuts, resume/start-over for signed-in viewers, progress saving/completion; YouTube/Vimeo privacy-enhanced click-to-load embeds (no third-party load before click); honest external fallback.
+- Search/filters: search across title, tagline, synopsis, creator/filmmaker, cast/credits, country, language, production company; filters for genre, country, language, year, runtime, sort; pagination, loading/error/empty states.
+- Watchlist (existing RLS system) + new `user_film_progress` RLS table and `/api/progress`; Continue Watching on homepage/dashboard; completed/unpublished excluded.
+- Mobile drawer adds search field, Feedback & reporting link, Discord; no horizontal overflow 320–1920.
+
+### Filmmaker accounts, portfolios & submissions (Phase 1.8)
+- Existing auth/role model reused: register, verify, sign in, member → filmmaker activation (no admin approval), public `/filmmakers/[username]` portfolio with bio/location/website/social links + new optional IMDb link, filmography and additional credits.
+- 5-step submission wizard with private uploads, drafts, revisions, rights declarations, Human-Created Film Policy AI disclosure (never preselected), status tracking and feedback.
+- Upload security: server-side magic-byte validation (JPEG/PNG/WebP) for avatars/posters/stills and curated admin uploads; size/MIME/extension/path ownership checks.
+- Staff moderation preserved and extended: submission review/approval/rejection/publish/unpublish/feature/audit; public `/feedback` for bugs, playback, mobile, metadata, copyright/takedown, attribution, unauthorized uploads, misleading claims, policy and security reports (anonymous allowed, optional reply email, honeypot + DB throttle), staff triage at `/admin/feedback`; account deletion request workflow in settings + `/admin/users` with audited admin resolution RPC.
+
+### Public beta readiness (Phase 1.9)
+- Security: feedback direct client inserts revoked (server-only key path), strict analytics schema/whitelist, RLS least privilege for new tables, upload content verification, proxy runtime portability, CSP/headers verified on production, no secrets committed.
+- SEO: canonical `https://indiesociety.online` metadata/OG/Twitter, Movie/Person/WebSite+SearchAction JSON-LD from verified data, dynamic sitemap (8 published films + static routes, Hands absent), robots disallowing private areas.
+- Policies: Privacy, Terms, Community Guidelines, Submission Guidelines, About, Contact and `/feedback` aligned with actual implementation (viewing progress, feedback salted IP hash, account deletion request, cookieless aggregate analytics, error logging); legal drafts still require owner/legal review.
+- Monitoring/analytics: `instrumentation.ts` server error logging + client error boundary reports with redaction; first-party cookieless `platform_events` + `/admin/analytics` (page views, film views, playback starts/errors/completions, searches, submission starts/completions; no IP/cookies/user ids/raw query).
+- Account controls: profile edit, avatar, password reset flow, sign out, account deletion request/status; documented actual retention/deletion behavior.
+
+## Verification commands
+
+| Command | What it checks |
+| --- | --- |
+| `pnpm typecheck` | Strict TypeScript — 0 errors |
+| `pnpm lint` | ESLint — 0 errors/warnings |
+| `pnpm test` | Unit/component tests — **115 tests / 8 files** |
+| `pnpm test:db` | Hosted Supabase RLS/storage/policy/engagement tests — **36 tests / 4 files** |
+| `pnpm test:e2e` | Playwright Chromium against local production server — **14 serial tests** (run after `pnpm build` + `pnpm start --port 3000`) |
+| `pnpm build` | Production build (also run in GitHub Actions on Linux) |
+| `pnpm db:push` | Applies pending migrations via Supabase Management API |
+
+Production smoke evidence (HTTP + real Chromium at 320–1920 px, playback/seek, feedback, auth/onboarding) is summarised in [docs/PHASE_1_6_DEPLOYMENT.md](docs/PHASE_1_6_DEPLOYMENT.md) and screenshots are in gitignored `.local/screenshots/prod-*`.
 
 ## Quick start (local)
 
@@ -63,43 +79,26 @@ Gold is reserved for meaningful emphasis, CTAs, selection and stars; text on gol
 pnpm install
 # copy .env.example to .env.local and fill public Supabase keys + server-only values
 pnpm db:push        # apply migrations to linked hosted project (local tooling token)
-pnpm db:seed        # 10 genres + empty settings (safe/reference only)
+pnpm db:seed        # genres + empty settings (safe/reference only)
 pnpm dev            # http://localhost:3000
 ```
 
-Required `.env.local` groups are documented in [.env.example](.env.example): public Supabase URL/publishable key/site URL; optional public contact/social/Discord; server-only email (`RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET`, Supabase secret key); local tooling (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, legacy service role for scripts/tests). Never commit `.env.local`.
-
-## Verification commands
-
-| Command | What it checks |
-| --- | --- |
-| `pnpm typecheck` | Strict TypeScript (0 errors) |
-| `pnpm lint` | ESLint (0 errors/warnings) |
-| `pnpm test` | Unit/component tests — 101 tests / 7 files |
-| `pnpm test:db` | RLS, storage, Human-Created Film Policy, email outbox and curated-film workflow against hosted Supabase — 29 tests / 3 files |
-| `pnpm test:e2e` | Playwright against production server — 13 serial tests incl. streaming layout, published curated licensing, responsive 320–1920 + screenshots |
-| `pnpm build` | Production build |
-| `pnpm email:worker` | Manual authenticated call to `/api/cron/email` (requires `CRON_SECRET`) |
-
-Test-generated accounts/films/outbox rows are cleaned up by test teardown; audit rows generated by tests are purged via owner SQL maintenance with the immutability trigger re-enabled during final cleanup (not an application feature).
+Required env groups are documented in [.env.example](.env.example): public Supabase URL/publishable key/site URL/Discord; server-only `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `FEEDBACK_RATE_LIMIT_SALT`, optional Resend email values; local tooling `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_SERVICE_ROLE_KEY`. Never commit `.env.local`.
 
 ## Documentation index
 
-- [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) — PASS/BLOCKED/NOT VERIFIED launch gate
-- [docs/PHASE_1_5_FINAL_REPORT.md](docs/PHASE_1_5_FINAL_REPORT.md) — full Phase 1.5 report
-- [docs/PHASE_1_5_AUDIT.md](docs/PHASE_1_5_AUDIT.md) — baseline audit and remediation record
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Vercel + Supabase + env + cron deployment guide
-- [docs/EMAIL_SETUP.md](docs/EMAIL_SETUP.md) — Resend, DNS, Supabase SMTP, worker verification
-- [docs/CURATED_OPEN_FILMS.md](docs/CURATED_OPEN_FILMS.md) — curated open-licensed films (five published + three Commons drafts): sources, licenses, attribution, artwork, visual authorship/AI notes, playback verification and publication status
-- [docs/WIKIMEDIA_FILMS.md](docs/WIKIMEDIA_FILMS.md) — detailed Wikimedia Commons verification record for Hands, Travelling Light and The Day I Helped Save the World
-- [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md) — security controls, incident, backup/recovery
-- [docs/ADMIN_SETUP.md](docs/ADMIN_SETUP.md) — first admin bootstrap, moderation and email admin
-- [docs/DEVELOPMENT_HANDOFF.md](docs/DEVELOPMENT_HANDOFF.md) — developer handoff and current state
-- [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md) — policy details and permitted/prohibited examples
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) / [docs/PHASE_2_ROADMAP.md](docs/PHASE_2_ROADMAP.md) — technical architecture and roadmap
+- [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) — current DONE/BLOCKED/NOT VERIFIED beta launch gate
+- [docs/PHASE_1_6_DEPLOYMENT.md](docs/PHASE_1_6_DEPLOYMENT.md) — production hosting/domain/DNS/TLS/Supabase/env/smoke
+- [docs/PHASE_1_7_STREAMING.md](docs/PHASE_1_7_STREAMING.md) — homepage/player/search/progress/responsive
+- [docs/PHASE_1_8_FILMMAKERS.md](docs/PHASE_1_8_FILMMAKERS.md) — onboarding/portfolios/submission/moderation/reporting/deletion
+- [docs/PHASE_1_9_BETA_READINESS.md](docs/PHASE_1_9_BETA_READINESS.md) — security/a11y/perf/SEO/policies/monitoring/analytics
+- [docs/PRODUCTION_OPERATIONS.md](docs/PRODUCTION_OPERATIONS.md) — topology, env, deploy, DNS/TLS, monitoring, backups, recovery, costs
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — deployment reference (updated for Netlify production + Vercel blocker)
+- [docs/SECURITY_CHECKLIST.md](docs/SECURITY_CHECKLIST.md) — security controls, residuals, incident notes
+- [docs/DEVELOPMENT_HANDOFF.md](docs/DEVELOPMENT_HANDOFF.md) — current developer handoff
+- [docs/CURATED_OPEN_FILMS.md](docs/CURATED_OPEN_FILMS.md) / [docs/WIKIMEDIA_FILMS.md](docs/WIKIMEDIA_FILMS.md) — film source/license/attribution/verification records
+- [docs/AI_VISUALS_POLICY.md](docs/AI_VISUALS_POLICY.md), [docs/ADMIN_SETUP.md](docs/ADMIN_SETUP.md), [docs/EMAIL_SETUP.md](docs/EMAIL_SETUP.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PHASE_2_ROADMAP.md](docs/PHASE_2_ROADMAP.md), [docs/PHASE_1_5_FINAL_REPORT.md](docs/PHASE_1_5_FINAL_REPORT.md)
 
 ## Ownership & legal notes
 
-Filmmakers retain ownership of their work; they grant Indie Society only the permission needed to present it. No rating/review system or fabricated metadata exists. Privacy Policy, Terms of Use and other legal pages are **drafts requiring owner/legal review**; operator legal entity/address/contact details are not yet published (`/contact` states this honestly). Hosting, custom domain, backups and production email are not configured yet.
-
-Repository is local-only (`main`, no remote) — no push/deploy without owner approval.
+Filmmakers retain ownership of their work; they grant Indie Society only the permission needed to present it. Curated films retain original creator attribution and license evidence; no ownership or platform membership is implied. Privacy Policy, Terms of Use and other legal pages remain **drafts requiring owner/legal review**; no legal entity, physical address or attorney approval is invented (`NEXT_PUBLIC_CONTACT_EMAIL` remains unset until a real monitored inbox is chosen; `/feedback` is the monitored contact channel). Backups and production email delivery remain owner actions.

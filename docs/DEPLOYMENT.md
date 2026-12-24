@@ -1,6 +1,12 @@
-# Indie Society — Deployment Guide (Vercel + Supabase)
+# Indie Society — Deployment Guide (Netlify production + Vercel reference)
 
-**Current status (23 December 2026):** the app is production-buildable and verified locally against the hosted Supabase project, but **no Git remote, Vercel project, custom domain or production deployment exists yet**. Deploying or pushing requires explicit owner authorization. This guide is the owner checklist for doing so safely.
+> **Current production status (24 December 2026):** **deployed and live at https://indiesociety.online** on **Netlify Free** (project `indie-society`, site id `3fad2a3e-a991-4bae-851d-cee4324fbf90`), with GitHub Actions CI/CD from `https://github.com/cenji341/indie-society` (`main`), Porkbun DNS `A @ 75.2.60.5` + `CNAME www indie-society.netlify.app`, Let's Encrypt TLS + forced HTTPS, canonical www→apex 301, and Supabase Auth Site URL/redirect allow list updated. The authoritative runbook is [PRODUCTION_OPERATIONS.md](PRODUCTION_OPERATIONS.md) and current verification status is [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
+>
+> **Vercel status:** a Vercel account/team ("Indie Society", Hobby) exists, but publishing (CLI login/token creation, GitHub App import, folder deploy) is blocked by Vercel email identity verification sent to `crazzycarter341@gmail.com`. No Vercel deployment exists; do not create a duplicate deployment without owner decision. The Vercel reference steps below remain for a future migration only.
+>
+> **Supabase production status:** project `npxhpftsogmnwakgfrkz`; 16 migrations applied (3 new: `20261223130000_engagement_and_beta.sql`, `20261223130100_filmmaker_imdb_view.sql`, `20261223130200_harden_feedback_inserts.sql`); 8 curated films published, Hands private draft, admin `cenji`. Remaining owner blockers: custom SMTP/real auth email verification, Resend + scheduler for `/api/cron/email` (Vercel cron does not run on Netlify), backups/PITR + restore drill, legal/operator contact details.
+
+## Legacy Vercel reference checklist (not the active deployment)
 
 ## 1. Supabase production project
 
