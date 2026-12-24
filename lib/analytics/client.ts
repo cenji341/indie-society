@@ -21,6 +21,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let listenersInstalled = false;
 
 function isTrackableHost(): boolean {
+  if (process.env.NEXT_PUBLIC_ANALYTICS_DISABLED === "true") return false;
   if (typeof window === "undefined") return false;
   return !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 }

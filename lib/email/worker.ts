@@ -11,6 +11,7 @@ import {
   type OutgoingEmail,
   type SendEmailOutcome,
 } from "./provider";
+import { readLocalEmailSinkConfig, sendEmailToLocalSink } from "./local-sink";
 
 export interface EmailOutboxRow {
   id: string;
@@ -103,9 +104,14 @@ export async function processEmailOutbox(
   const log = options.logger ?? logServerEvent;
   const config =
     options.config === undefined ? readEmailDeliveryConfig() : options.config;
+  const localSink = options.config === undefined && !options.send ? readLocalEmailSinkConfig() : null;
   const sendFn =
     options.send ??
-    (config ? (email: OutgoingEmail) => sendEmailWithResend(config, email) : null);
+    (config
+      ? (email: OutgoingEmail) => sendEmailWithResend(config, email)
+      : localSink
+        ? (email: OutgoingEmail) => sendEmailToLocalSink(localSink, email)
+        : null);
 
   const dailyLimit = options.dailyLimit ?? readOutboxDailyLimit();
   if (!sendFn) {
@@ -335,5 +341,5 @@ export async function processEmailOutbox(
 }
 
 export function isEmailWorkerConfigured(): boolean {
-  return readEmailDeliveryConfig() !== null;
+  return readEmailDeliveryConfig() !== null || readLocalEmailSinkConfig() !== null;
 }

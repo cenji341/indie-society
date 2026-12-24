@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSiteUrl, hasProductionSiteUrl, hasSupabaseEnv } from "@/lib/supabase/env";
+import { getAppEnvironment } from "@/lib/config/environment";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createAdminClient, getServiceRoleKey } from "@/lib/supabase/admin";
 import { readEmailDeliveryConfig } from "@/lib/email/provider";
@@ -62,6 +63,7 @@ export async function GET() {
     {
       status: healthy ? "ok" : "degraded",
       service: "indie-society",
+      environment: getAppEnvironment(),
       timestamp,
       checks: {
         app: "ok",

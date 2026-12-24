@@ -5,6 +5,16 @@
 [build.environment]
   NODE_VERSION = "22"
 
+[context.deploy-preview.environment]
+  # If Netlify deploy previews are ever enabled, they run as staging and must
+  # use isolated staging credentials; the app guard rejects production creds.
+  APP_ENV = "staging"
+  NEXT_PUBLIC_ANALYTICS_DISABLED = "true"
+
+[context.branch-deploy.environment]
+  APP_ENV = "staging"
+  NEXT_PUBLIC_ANALYTICS_DISABLED = "true"
+
 [functions]
   directory = "netlify/functions"
 

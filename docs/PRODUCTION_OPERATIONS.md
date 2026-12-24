@@ -58,14 +58,30 @@ Do **not** put in Netlify/production runtime: `SUPABASE_ACCESS_TOKEN`, `SUPABASE
 
 ## 3. Deployment procedure
 
-### Normal (CI)
+> **Updated 24 Dec 2026 (branch/PR + manual approval release workflow):** see
+> `docs/DEVELOPMENT_WORKFLOW.md` for the authoritative current procedure.
+> Pushing/merging to `main` runs CI only. Production deployment is the manual
+> GitHub Actions workflow **“Production release (manual approval)”** from
+> `main` with input `RELEASE` and approval on the protected GitHub
+> `production` environment. The workflow deploys with `APP_ENV=production` and
+> runs `scripts/prod-smoke.mjs` afterwards. **This change takes effect only
+> after the owner reviews and merges the prepared PR**; until then the old
+> push-to-main workflow remains on `main` and must not be used casually.
 
-1. Make changes, run locally: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` (and `pnpm test:db`/`pnpm test:e2e` when schema/UI changes).
-2. Apply any new migration to hosted Supabase: `pnpm db:push` (additive; skips applied versions).
-3. Commit to `main` and `git push origin main`.
-4. GitHub Actions runs verification and `netlify deploy --build --prod`. Watch: `gh run watch $(gh run list --limit 1 --json databaseId -q '.[0].databaseId')`.
-5. Verify anonymous: `curl -sS https://indiesociety.online/api/health` and homepage/headers.
-6. Note: pushing docs-only commits also triggers a deploy (15 credits). For docs-only changes consider batching or changing workflow trigger if credit budget matters.
+### Normal (CI — legacy description until the PR is merged)
+
+1. Make changes, run locally with the isolated dev project: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:db`, `pnpm build:local`.
+2. Apply any new migration to isolated dev only: `pnpm db:push:dev` (additive; skips applied versions). Production migrations are separate, require a verified fresh backup + `PRODUCTION_MIGRATION_APPROVED=YES` + `--confirm-production` (see development workflow).
+3. Commit to a `feature/*` branch, open a PR, let CI verify, review, merge to `main`.
+4. Owner approves production release: Actions → “Production release (manual approval)” → Run workflow on `main` with `RELEASE`; approve the `production` environment gate. It runs verification + `netlify deploy --build --prod` with `APP_ENV=production`, then health/smoke verification.
+5. Verify anonymous: `pnpm smoke:prod` (also run automatically post-deploy) and `/api/health` (`environment: production`).
+6. Never enable Netlify Git auto-builds/deploy hooks alongside this path — GitHub Actions is the single production path.
+
+### Rollback
+
+- Netlify deploys are atomic. A failed build does not replace the live deploy.
+- To restore the previous successful release: Netlify → project `indie-society` → Deploys → select the last known-good production deploy → **Publish deploy** (manual rollback). Then verify `pnpm smoke:prod`.
+- Rollback is manual and does **not** revert Supabase migrations; therefore migrations must remain backward-compatible (expand-and-contract) until the app rollback window has passed. A failed health check fails the release workflow and must be investigated/rolled back manually — automatic rollback is not claimed.
 
 ### Manual (only if CI unavailable)
 
@@ -137,7 +153,7 @@ Recovery outline:
 7. Monitor Supabase Free Disk IO: 24 Dec peaks coincided with automated/QA auth and API traffic; anonymous public auth calls and uncached catalog reads have been removed and analytics batched. Avoid load tests with signup/auth mutations against production; use isolated projects for mutation load.
 8. Firefox/Safari browser QA not performed (Chromium/Playwright only where installed).
 9. No paid malware scanning/CAPTCHA/WAF; monitor feedback/logs.
-10. No staging Supabase project exists: local E2E/dev still reads the production project when `.env.local` points there. Reserved-domain guards, disabled test email preferences and admin-provisioned test accounts prevent outbound email/provider quota use, but an isolated staging project (owner decision) is recommended before mutation-heavy testing or schema experiments.
+10. **Resolved in the local isolation PR (pending owner approval/merge):** isolated dev Supabase project `uyjtemlieyigayejfjkh` exists; dev/test/E2E/staging use it with hard production-ref guards, local file email catcher, separated gitignored env files, branch protection/CI workflow and manual approval production release; remote Netlify previews remain disabled pending owner credit/hosting approval. See `docs/DEVELOPMENT_WORKFLOW.md`.
 
 ## 10. Useful commands
 

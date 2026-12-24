@@ -18,25 +18,9 @@
  * SUPABASE_SERVICE_ROLE_KEY (falling back to SUPABASE_SECRET_KEY). Never commit
  * .env.local and never expose those values in client-side code.
  */
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { PRODUCTION_SUPABASE_PROJECT_REF, loadEnvironment } from "./lib/env.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-function readEnvFile(file) {
-  if (!fs.existsSync(file)) return {};
-  const out = {};
-  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-    if (!line || line.startsWith("#") || !line.includes("=")) continue;
-    const idx = line.indexOf("=");
-    out[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
-  }
-  return out;
-}
-
-const env = { ...readEnvFile(path.join(root, ".env.local")), ...process.env };
 const args = process.argv.slice(2);
 const flag = (name) => {
   const idx = args.indexOf(name);
@@ -61,10 +45,20 @@ async function main() {
   }
   if (email === "" || userId === "") fail("Provide a value after --email or --user-id.");
 
+  let loaded;
+  try {
+    loaded = loadEnvironment("production");
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
+  const env = loaded.env;
+  if ((env.SUPABASE_PROJECT_REF || loaded.projectRef) !== PRODUCTION_SUPABASE_PROJECT_REF) {
+    fail("Refusing to grant administrator access outside the production project.");
+  }
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY;
-  if (!url) fail("NEXT_PUBLIC_SUPABASE_URL is missing from .env.local.");
-  if (!serviceKey) fail("SUPABASE_SERVICE_ROLE_KEY is missing from .env.local (server-only secret).");
+  if (!url) fail("NEXT_PUBLIC_SUPABASE_URL is missing from the production ops env.");
+  if (!serviceKey) fail("SUPABASE_SERVICE_ROLE_KEY is missing from the production ops env (server-only secret).");
 
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

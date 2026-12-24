@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { assertEnvironmentSafety } from "@/lib/config/environment";
 import { SUPABASE_URL } from "./env";
 
 /**
@@ -13,6 +14,7 @@ export function getServiceRoleKey(): string | null {
 }
 
 export function createAdminClient(): SupabaseClient {
+  assertEnvironmentSafety();
   const key = getServiceRoleKey();
   if (!SUPABASE_URL || !key) {
     throw new Error("Server-side Supabase service credentials are not configured.");

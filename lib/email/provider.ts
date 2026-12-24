@@ -1,3 +1,5 @@
+import { resolveAppEnvironment } from "@/lib/config/environment";
+
 export interface EmailDeliveryConfig {
   provider: "resend";
   apiKey: string;
@@ -54,6 +56,16 @@ export function isReservedRecipientDomain(email: string): boolean {
 export function readEmailDeliveryConfig(
   env: Record<string, string | undefined> = process.env,
 ): EmailDeliveryConfig | null {
+  // Real Resend delivery is production-only. Development, test and staging
+  // environments never fall back to production Resend credentials even if a
+  // stray key is present in the process environment.
+  let environment;
+  try {
+    environment = resolveAppEnvironment(env);
+  } catch {
+    return null;
+  }
+  if (environment !== "production") return null;
   const apiKey = (env.RESEND_API_KEY ?? "").trim();
   const from = (env.EMAIL_FROM ?? "").trim();
   if (!apiKey || !from) return null;
