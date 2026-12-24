@@ -85,7 +85,7 @@ export default async function AdminYoutubePage({
       <Alert tone="warning">
         <strong className="font-medium">Google verification and YouTube API restrictions.</strong> The Google OAuth
         application is configured for External audience and In production status in the Indie Society Google Cloud
-        project, with the redirect URI <code>https://indiesociety.online/admin/youtube/oauth/callback</code>. The
+        project, with the redirect URI <code className="break-all">https://indiesociety.online/admin/youtube/oauth/callback</code>. The
         scopes <code>https://www.googleapis.com/auth/youtube</code> and{" "}
         <code>https://www.googleapis.com/auth/youtube.upload</code> are classified as sensitive by Google and require
         OAuth verification (branding verification + data access verification with a demonstration video). Verification
