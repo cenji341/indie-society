@@ -6,6 +6,7 @@ import {
   CopyTextButton,
   DisconnectYoutubeButton,
   ManualYoutubeLinkForm,
+  ManualYoutubeRightsForm,
   ManualYoutubeWorkflowButtons,
   QueueYoutubeUploadForm,
   RemovalResolveForm,
@@ -101,8 +102,48 @@ export default async function AdminYoutubePage({
             {summary.connected ? (
               <>
                 <p className="mt-2 text-sm text-foreground">{summary.channelTitle}</p>
+                {summary.channelHandle ? (
+                  <p className="mt-1 text-xs text-secondary">
+                    Handle:{" "}
+                    <a href={summary.channelUrl ?? `https://www.youtube.com/${summary.channelHandle}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                      {summary.channelHandle}
+                    </a>
+                  </p>
+                ) : null}
+                {summary.channelUrl ? (
+                  <p className="mt-1 break-all text-xs text-secondary">
+                    Channel URL:{" "}
+                    <a href={summary.channelUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                      {summary.channelUrl}
+                    </a>
+                  </p>
+                ) : null}
                 <p className="mt-1 text-xs text-muted">Channel ID: {summary.channelId} · Connected {summary.connectedAt ? formatDateTime(summary.connectedAt) : "—"}</p>
                 <p className="mt-1 text-[11px] text-muted">Scopes: {summary.scopes.join(", ") || "—"}</p>
+              </>
+            ) : summary.officialChannelConfigured ? (
+              <>
+                <p className="mt-2 text-sm text-foreground">{summary.channelTitle ?? "Indie Society"}</p>
+                {summary.channelHandle ? (
+                  <p className="mt-1 text-xs text-secondary">
+                    Handle:{" "}
+                    <a href={summary.channelUrl ?? `https://www.youtube.com/${summary.channelHandle}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                      {summary.channelHandle}
+                    </a>
+                  </p>
+                ) : null}
+                {summary.channelUrl ? (
+                  <p className="mt-1 break-all text-xs text-secondary">
+                    Channel URL:{" "}
+                    <a href={summary.channelUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                      {summary.channelUrl}
+                    </a>
+                  </p>
+                ) : null}
+                <p className="mt-1 text-xs text-muted">Channel ID: {summary.channelId}</p>
+                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-secondary">
+                  Official channel configured for the manual-first workflow. Staff can prepare uploads, copy title/description/credits and access the authorized source without OAuth. Connecting the official channel with Google OAuth is still required before live YouTube URL ownership verification and linking can run.
+                </p>
               </>
             ) : (
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-secondary">
@@ -133,8 +174,28 @@ export default async function AdminYoutubePage({
             <dd className="mt-1 text-foreground">{summary.connected ? "Connected (active)" : summary.status === "revoked" ? "Reconnect required (revoked/invalid)" : "Not connected"}</dd>
           </div>
           <div>
-            <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Connected channel name</dt>
+            <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Official channel name</dt>
             <dd className="mt-1 text-foreground">{summary.channelTitle ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Channel handle</dt>
+            <dd className="mt-1 text-foreground">
+              {summary.channelHandle && summary.channelUrl ? (
+                <a href={summary.channelUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-accent-hover">
+                  {summary.channelHandle}
+                </a>
+              ) : summary.channelHandle ?? "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Channel URL</dt>
+            <dd className="mt-1 break-all text-xs text-secondary">
+              {summary.channelUrl ? (
+                <a href={summary.channelUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                  {summary.channelUrl}
+                </a>
+              ) : "—"}
+            </dd>
           </div>
           <div>
             <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Channel ID</dt>
@@ -214,7 +275,9 @@ export default async function AdminYoutubePage({
         {uploads.length === 0 ? (
           <EmptyState title="No YouTube uploads queued" description="Queue an approved work with active YouTube distribution authorization to create the first upload record." />
         ) : (
-          uploads.map((upload) => (
+          uploads.map((upload) => {
+            const rightsApproved = Boolean(upload.rights_approved_by && upload.rights_approved_at);
+            return (
             <Card key={upload.id} className="p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -232,6 +295,11 @@ export default async function AdminYoutubePage({
                     {upload.upload_method === "manual" ? (
                       <span className={`rounded-xs border px-2 py-0.5 ${upload.channel_verified ? "border-success/40 bg-success/10 text-success" : "border-warning/40 bg-warning/10 text-warning"}`}>
                         Official channel: {upload.channel_verified ? "verified" : "not verified"}
+                      </span>
+                    ) : null}
+                    {upload.upload_method === "manual" ? (
+                      <span className={`rounded-xs border px-2 py-0.5 ${rightsApproved ? "border-success/40 bg-success/10 text-success" : "border-warning/40 bg-warning/10 text-warning"}`}>
+                        Rights review: {rightsApproved ? "confirmed" : "pending"}
                       </span>
                     ) : null}
                     {upload.youtube_privacy_status ? (
@@ -266,6 +334,32 @@ export default async function AdminYoutubePage({
                       <span className="text-[11px] text-muted">No authorized source URL on record</span>
                     )}
                   </div>
+                  {upload.approved_thumbnail_url ? (
+                    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-sm border border-border-subtle bg-surface/40 p-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={upload.approved_thumbnail_url}
+                        alt="Approved public thumbnail artwork"
+                        className="h-14 w-10 rounded-xs border border-border-subtle object-cover"
+                      />
+                      <div>
+                        <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Approved public thumbnail</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <a
+                            href={upload.approved_thumbnail_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-secondary underline underline-offset-2 hover:text-foreground"
+                          >
+                            Open approved thumbnail
+                          </a>
+                          <CopyTextButton text={upload.approved_thumbnail_url} label="Copy Thumbnail URL" />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-[11px] text-muted">No approved public thumbnail artwork on record.</p>
+                  )}
                   {upload.authorization_id ? <Link href={`/admin/authorizations/${upload.authorization_id}`} className="mt-2 inline-block text-xs text-secondary underline underline-offset-2 hover:text-foreground">View authorization evidence</Link> : null}
                 </div>
                 {upload.upload_method === "automatic" ? (
@@ -280,7 +374,11 @@ export default async function AdminYoutubePage({
                   <ManualYoutubeWorkflowButtons uploadId={upload.id} status={upload.status} />
                 )}
               </div>
+              {upload.upload_method === "manual" && upload.status === "queued" && !rightsApproved ? (
+                <ManualYoutubeRightsForm uploadId={upload.id} />
+              ) : null}
               {upload.upload_method === "manual" &&
+              rightsApproved &&
               ["queued", "failed", "ready_for_publication", "unpublished"].includes(upload.status) ? (
                 <div className="mt-5 rounded-sm border border-border-subtle bg-surface/50 p-4">
                   <h4 className="text-sm font-medium text-foreground">
@@ -305,7 +403,8 @@ export default async function AdminYoutubePage({
               ) : null}
               {upload.source_url ? <p className="mt-3 break-all text-[11px] text-muted">Source URL: {upload.source_url}</p> : null}
             </Card>
-          ))
+            );
+          })
         )}
       </section>
     </div>

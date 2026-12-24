@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { YOUTUBE_AGREEMENT_VERSION } from "@/lib/policy/youtube-distribution";
+import { publicStorageUrl } from "@/lib/utils/storage";
 import type {
   DistributionAuthorizationRow,
   DistributionRemovalRequestRow,
@@ -483,6 +484,8 @@ export interface StaffYoutubeUploadItem extends YoutubeUploadRow {
   creator_username: string | null;
   creator_display_name: string | null;
   removal_open: boolean;
+  /** Approved public artwork URL staff can reference in YouTube Studio (never a private upload path). */
+  approved_thumbnail_url: string | null;
 }
 
 export async function listYoutubeUploadsForStaff(): Promise<StaffYoutubeUploadItem[]> {
@@ -499,18 +502,57 @@ export async function listYoutubeUploadsForStaff(): Promise<StaffYoutubeUploadIt
     : { data: [] };
   const map = new Map(((profiles ?? []) as Array<{ id: string; username: string; display_name: string }>).map((p) => [p.id, p]));
   const openRequests = (requestsRes.data ?? []) as Array<{ work_type: string; film_id: string | null; episode_id: string | null; status: string; scope: string }>;
-  return uploads.map((upload) => ({
-    ...upload,
-    creator_username: upload.owner_id ? (map.get(upload.owner_id)?.username ?? null) : null,
-    creator_display_name: upload.owner_id ? (map.get(upload.owner_id)?.display_name ?? null) : null,
-    removal_open: openRequests.some(
-      (request) =>
-        request.work_type === upload.work_type &&
-        request.scope !== "website_only" &&
-        ((upload.work_type === "film" && request.film_id === upload.film_id) ||
-          (upload.work_type === "episode" && request.episode_id === upload.episode_id)),
-    ),
-  }));
+
+  const filmIds = [...new Set(uploads.filter((u) => u.work_type === "film" && u.film_id).map((u) => u.film_id as string))];
+  const episodeIds = [...new Set(uploads.filter((u) => u.work_type === "episode" && u.episode_id).map((u) => u.episode_id as string))];
+  const [filmArtworkRes, episodeArtworkRes] = await Promise.all([
+    filmIds.length > 0
+      ? supabase.from("films").select("id, poster_public_path").in("id", filmIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; poster_public_path: string | null }> }),
+    episodeIds.length > 0
+      ? supabase.from("series_episodes").select("id, thumbnail_public_path, series_id").in("id", episodeIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; thumbnail_public_path: string | null; series_id: string }> }),
+  ]);
+  const filmArtwork = new Map(
+    ((filmArtworkRes.data ?? []) as Array<{ id: string; poster_public_path: string | null }>).map((row) => [row.id, row.poster_public_path]),
+  );
+  const episodeRows = (episodeArtworkRes.data ?? []) as Array<{ id: string; thumbnail_public_path: string | null; series_id: string }>;
+  const episodeSeriesIds = [...new Set(episodeRows.map((row) => row.series_id))];
+  const { data: seriesArtworkRows } = episodeSeriesIds.length > 0
+    ? await supabase.from("series").select("id, poster_public_path").in("id", episodeSeriesIds)
+    : { data: [] as Array<{ id: string; poster_public_path: string | null }> };
+  const seriesArtwork = new Map(
+    ((seriesArtworkRows ?? []) as Array<{ id: string; poster_public_path: string | null }>).map((row) => [row.id, row.poster_public_path]),
+  );
+  const episodeArtwork = new Map(
+    episodeRows.map((row) => [
+      row.id,
+      publicStorageUrl("series-media", row.thumbnail_public_path) ??
+        publicStorageUrl("series-media", seriesArtwork.get(row.series_id)),
+    ]),
+  );
+
+  return uploads.map((upload) => {
+    const approvedThumbnail =
+      upload.work_type === "film" && upload.film_id
+        ? publicStorageUrl("film-posters", filmArtwork.get(upload.film_id))
+        : upload.work_type === "episode" && upload.episode_id
+          ? (episodeArtwork.get(upload.episode_id) ?? null)
+          : null;
+    return {
+      ...upload,
+      creator_username: upload.owner_id ? (map.get(upload.owner_id)?.username ?? null) : null,
+      creator_display_name: upload.owner_id ? (map.get(upload.owner_id)?.display_name ?? null) : null,
+      removal_open: openRequests.some(
+        (request) =>
+          request.work_type === upload.work_type &&
+          request.scope !== "website_only" &&
+          ((upload.work_type === "film" && request.film_id === upload.film_id) ||
+            (upload.work_type === "episode" && request.episode_id === upload.episode_id)),
+      ),
+      approved_thumbnail_url: approvedThumbnail,
+    };
+  });
 }
 
 export async function listQueueableWorksForStaff(): Promise<

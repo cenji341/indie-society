@@ -66,6 +66,15 @@ Staff path at `/admin/youtube`:
 8. **Tracking** — `youtube_uploads`, `youtube_publication_events` and `moderation_audit_logs` track upload method (`manual`/`automatic`), staff rights approval, verification, status, visibility, video metadata, and publication/unpublication/removal actions.
 9. **Unpublish / removal** — staff can hide the official embed (`Unpublish official embed`). For approved removal requests, staff remove/private the video in YouTube Studio and confirm **Mark removed after YouTube Studio removal**, which moves status to `removed` and records audit/events.
 
+### 2.3.1 Rights-review-pending preparation and official channel metadata
+
+- The official channel identity is stored in `site_settings.youtube_channel` using the existing shape (`channel_id`, `channel_title`, `status`, `connected_at`) plus optional `channel_handle` and `channel_url` metadata. `/admin/youtube` displays the official channel name, handle, URL and ID from this configuration even when OAuth is not connected, while keeping OAuth connection status separate.
+- If a configured channel ID exists, the OAuth callback refuses to connect a different channel, preventing accidental connection of a personal channel.
+- `prepare_manual_youtube_upload` (staff-only) creates a manual upload record with generated title/description/credits and authorized source access while leaving `rights_approved_by`/`rights_approved_at` null. It records a `prepared` event and `youtube_prepared` audit entry; duplicate active uploads for the same work remain blocked.
+- `confirm_manual_youtube_rights` (staff-only, explicit UI confirmation) records the staff rights review later and emits a `rights_confirmed` event. Linking and publication remain blocked until that confirmation exists; `link_manual_youtube_upload` also verifies the configured official channel ID.
+- Manual upload records show approved public artwork/thumbnail references from existing published poster/thumbnail paths for staff reference in YouTube Studio (private storage paths are never exposed).
+- Existing automatic failure states/retry paths and manual retry from `queued`/`failed` remain intact.
+
 ### 2.4 Automatic upload infrastructure (preserved, disabled by default)
 
 All automatic components remain in place:

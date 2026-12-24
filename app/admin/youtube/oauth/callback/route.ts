@@ -4,7 +4,7 @@ import { canAdminister } from "@/lib/permissions/roles";
 import { getYoutubeConfig, YOUTUBE_SCOPES } from "@/lib/youtube/config";
 import { verifyOAuthState, youtubeOAuthCookieName } from "@/lib/youtube/oauth-state";
 import { exchangeGoogleCode, fetchAuthorizedChannels } from "@/lib/youtube/client";
-import { saveYoutubeConnection } from "@/lib/youtube/credentials";
+import { getConfiguredYoutubeChannel, saveYoutubeConnection } from "@/lib/youtube/credentials";
 
 export const dynamic = "force-dynamic";
 
@@ -45,9 +45,14 @@ export async function GET(request: NextRequest) {
       return redirectAdmin(request, "error=multiple_youtube_channels");
     }
     const channel = channels[0];
+    const configuredChannel = await getConfiguredYoutubeChannel();
+    if (configuredChannel && configuredChannel.channelId !== channel.id) {
+      return redirectAdmin(request, "error=channel_mismatch");
+    }
     await saveYoutubeConnection({
       channelId: channel.id,
       channelTitle: channel.title,
+      channelHandle: channel.customUrl ?? null,
       tokens,
       scopes: (tokens.scope ? tokens.scope.split(/\s+/).filter(Boolean) : [...YOUTUBE_SCOPES]),
       connectedBy: ctx.user.id,

@@ -3,12 +3,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getYoutubeConfig } from "./config";
 import { decryptToken, encryptToken } from "./crypto";
 import { refreshGoogleAccessToken, YoutubeApiError, type GoogleTokenResponse } from "./client";
+import {
+  normalizeYoutubeHandle,
+  parseConfiguredYoutubeChannel,
+  youtubeHandleUrl,
+  type ConfiguredYoutubeChannel,
+} from "./channel";
 
 export interface YoutubeConnectionSummary {
   connected: boolean;
   configured: boolean;
+  officialChannelConfigured: boolean;
   channelId: string | null;
   channelTitle: string | null;
+  channelHandle: string | null;
+  channelUrl: string | null;
   status: "active" | "revoked" | null;
   connectedAt: string | null;
   scopes: string[];
@@ -39,12 +48,35 @@ interface CredentialRow {
   last_api_error_at: string | null;
 }
 
-function summaryFromRow(row: Partial<CredentialRow> | null, configured: boolean): YoutubeConnectionSummary {
+export async function getConfiguredYoutubeChannel(): Promise<ConfiguredYoutubeChannel | null> {
+  try {
+    const admin = createAdminClient();
+    const { data } = await admin.from("site_settings").select("value").eq("key", "youtube_channel").maybeSingle();
+    return parseConfiguredYoutubeChannel((data as { value?: unknown } | null)?.value);
+  } catch {
+    return null;
+  }
+}
+
+function summaryFromRow(
+  row: Partial<CredentialRow> | null,
+  configured: boolean,
+  configuredChannel: ConfiguredYoutubeChannel | null,
+): YoutubeConnectionSummary {
+  const channelId = row?.channel_id ?? configuredChannel?.channelId ?? null;
+  const channelTitle = row?.channel_title ?? configuredChannel?.channelTitle ?? null;
+  const channelHandle = configuredChannel?.channelHandle ?? null;
+  const channelUrl =
+    configuredChannel?.channelUrl ??
+    (channelId ? `https://www.youtube.com/channel/${channelId}` : null);
   return {
     connected: row?.status === "active",
     configured,
-    channelId: row?.channel_id ?? null,
-    channelTitle: row?.channel_title ?? null,
+    officialChannelConfigured: Boolean(configuredChannel?.channelId),
+    channelId,
+    channelTitle,
+    channelHandle,
+    channelUrl,
     status: row?.status ?? null,
     connectedAt: row?.connected_at ?? null,
     scopes: row?.scopes ?? [],
@@ -64,30 +96,35 @@ export async function getYoutubeConnectionSummary(): Promise<YoutubeConnectionSu
     const admin = createAdminClient();
     const selectFields =
       "channel_id, channel_title, scopes, status, connected_at, last_error, last_token_refresh_at, token_refresh_count, last_api_success_at, last_api_operation, last_api_error, last_api_error_at";
-    const { data: active } = await admin
-      .from("youtube_oauth_credentials")
-      .select(selectFields)
-      .eq("status", "active")
-      .order("connected_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (active) return summaryFromRow(active as unknown as Partial<CredentialRow>, configured);
+    const [{ data: active }, { data: setting }] = await Promise.all([
+      admin
+        .from("youtube_oauth_credentials")
+        .select(selectFields)
+        .eq("status", "active")
+        .order("connected_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      admin.from("site_settings").select("value").eq("key", "youtube_channel").maybeSingle(),
+    ]);
+    const configuredChannel = parseConfiguredYoutubeChannel((setting as { value?: unknown } | null)?.value);
+    if (active) return summaryFromRow(active as unknown as Partial<CredentialRow>, configured, configuredChannel);
     const { data: last } = await admin
       .from("youtube_oauth_credentials")
       .select(selectFields)
       .order("connected_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (last) return summaryFromRow(last as unknown as Partial<CredentialRow>, configured);
+    return summaryFromRow((last ?? null) as unknown as Partial<CredentialRow> | null, configured, configuredChannel);
   } catch {
     // Configuration/DB errors are reported as disconnected rather than leaking details.
   }
-  return summaryFromRow(null, configured);
+  return summaryFromRow(null, configured, null);
 }
 
 export async function saveYoutubeConnection(params: {
   channelId: string;
   channelTitle: string;
+  channelHandle?: string | null;
   tokens: GoogleTokenResponse;
   scopes: string[];
   connectedBy: string;
@@ -131,14 +168,18 @@ export async function saveYoutubeConnection(params: {
     { onConflict: "channel_id" },
   );
   if (error) throw new YoutubeApiError("Unable to store YouTube credentials", 500, "credential_store_failed");
+  const handle = normalizeYoutubeHandle(params.channelHandle);
+  const configuredAt = existingRow?.connected_at ?? new Date().toISOString();
   await admin.from("site_settings").upsert(
     {
       key: "youtube_channel",
       value: {
         channel_id: params.channelId,
         channel_title: params.channelTitle,
+        channel_handle: handle,
+        channel_url: handle ? youtubeHandleUrl(handle) : `https://www.youtube.com/channel/${params.channelId}`,
         status: "active",
-        connected_at: existingRow?.connected_at ?? new Date().toISOString(),
+        connected_at: configuredAt,
       },
       updated_by: params.connectedBy,
       updated_at: new Date().toISOString(),

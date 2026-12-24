@@ -22,6 +22,7 @@ import {
   YoutubeApiError,
 } from "@/lib/youtube/client";
 import { automaticYoutubeUploadsEnabled } from "@/lib/youtube/config";
+import { normalizeYoutubeHandle, parseConfiguredYoutubeChannel } from "@/lib/youtube/channel";
 import { parseYoutubeVideoUrl } from "@/lib/youtube/url";
 import { createOAuthState, verifyOAuthState } from "@/lib/youtube/oauth-state";
 import { authorizationAcceptanceSchema, removalRequestSchema } from "@/lib/validation/authorization";
@@ -217,6 +218,56 @@ describe("Google OAuth state signing", () => {
     expect(verifyOAuthState(state, UUID_B)).toBe(false);
     expect(verifyOAuthState(`${state}tampered`, UUID_A)).toBe(false);
     expect(verifyOAuthState("bad.state", UUID_A)).toBe(false);
+  });
+});
+
+describe("Official YouTube channel configuration metadata", () => {
+  it("parses the existing site_settings.youtube_channel structure with handle and URL metadata", () => {
+    expect(normalizeYoutubeHandle("indiesocietyonline")).toBe("@indiesocietyonline");
+    expect(normalizeYoutubeHandle("@indiesocietyonline")).toBe("@indiesocietyonline");
+    expect(normalizeYoutubeHandle("bad handle")).toBeNull();
+    expect(
+      parseConfiguredYoutubeChannel({
+        channel_id: "UCDovh7dCqLqONZmWyWbOLsw",
+        channel_title: "Indie Society",
+        channel_handle: "indiesocietyonline",
+        channel_url: "https://www.youtube.com/@indiesocietyonline",
+        status: "active",
+        connected_at: "2026-12-24T06:20:00.000Z",
+      }),
+    ).toEqual({
+      channelId: "UCDovh7dCqLqONZmWyWbOLsw",
+      channelTitle: "Indie Society",
+      channelHandle: "@indiesocietyonline",
+      channelUrl: "https://www.youtube.com/@indiesocietyonline",
+      status: "active",
+      connectedAt: "2026-12-24T06:20:00.000Z",
+    });
+  });
+
+  it("supports legacy channel_id/channel_title-only settings and rejects invalid IDs or unsafe URLs", () => {
+    expect(
+      parseConfiguredYoutubeChannel({
+        channel_id: "UCDovh7dCqLqONZmWyWbOLsw",
+        channel_title: "Indie Society",
+        status: "active",
+      }),
+    ).toMatchObject({
+      channelId: "UCDovh7dCqLqONZmWyWbOLsw",
+      channelTitle: "Indie Society",
+      channelHandle: null,
+      channelUrl: "https://www.youtube.com/channel/UCDovh7dCqLqONZmWyWbOLsw",
+    });
+    expect(
+      parseConfiguredYoutubeChannel({
+        channel_id: "UCDovh7dCqLqONZmWyWbOLsw",
+        channel_handle: "@indiesocietyonline",
+        channel_url: "https://evil.example/@indiesocietyonline",
+      })?.channelUrl,
+    ).toBe("https://www.youtube.com/@indiesocietyonline");
+    expect(parseConfiguredYoutubeChannel({ channel_id: "not-a-channel" })).toBeNull();
+    expect(parseConfiguredYoutubeChannel(null)).toBeNull();
+    expect(parseConfiguredYoutubeChannel("UCDovh7dCqLqONZmWyWbOLsw")).toBeNull();
   });
 });
 

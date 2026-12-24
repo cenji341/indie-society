@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ import {
   markYoutubeReadyAction,
   publishManualYoutubeUploadAction,
   publishYoutubeUploadAction,
+  prepareManualYoutubeUploadAction,
+  confirmManualYoutubeRightsAction,
   queueManualYoutubeUploadAction,
   queueYoutubeUploadAction,
   refreshYoutubeDescriptionAction,
@@ -196,8 +198,11 @@ export function QueueYoutubeUploadForm({
   mode?: "manual" | "automatic";
 }) {
   const action = mode === "manual" ? queueManualYoutubeUploadAction : queueYoutubeUploadAction;
-  const { state, pending, submit } = useActionSubmission(action);
+  const queue = useActionSubmission(action);
+  const prepare = useActionSubmission(prepareManualYoutubeUploadAction);
   const selectId = mode === "manual" ? "youtube-manual-queue-work" : "youtube-queue-work";
+  const pending = queue.pending || prepare.pending;
+  const state = prepare.state.success || prepare.state.error ? prepare.state : queue.state;
   if (works.length === 0) {
     return (
       <p className="text-sm text-secondary">
@@ -205,9 +210,20 @@ export function QueueYoutubeUploadForm({
       </p>
     );
   }
+  const submitForm = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const intent = submitter?.getAttribute("data-intent") ?? "queue";
+    if (mode === "manual" && intent === "prepare") {
+      prepare.submit(formData);
+    } else {
+      queue.submit(formData);
+    }
+  };
   return (
     <div className="space-y-4">
-      <form method="post" onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }} className="space-y-3">
+      <form method="post" onSubmit={submitForm} className="space-y-3">
         <Field label="Approved &amp; authorized work" htmlFor={selectId}>
           <NativeSelect id={selectId} name="workSelect">
             {works.map((work) => (
@@ -218,18 +234,27 @@ export function QueueYoutubeUploadForm({
           </NativeSelect>
         </Field>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-sm border border-border-subtle bg-surface/60 p-3 text-xs leading-relaxed text-secondary">
-          <input type="checkbox" name="rightsConfirmed" required className="mt-0.5 h-4 w-4 accent-[#D4AF37]" />
+          <input type="checkbox" name="rightsConfirmed" className="mt-0.5 h-4 w-4 accent-[#D4AF37]" />
           <span>
             I reviewed the mandatory YouTube distribution authorization evidence and rights declarations for this work,
             and I approve it for {mode === "manual" ? "manual upload through YouTube Studio" : "automatic upload"}.
+            {" "}This confirmation is required to queue a cleared upload; prepare-only leaves staff rights review pending.
           </span>
         </label>
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{" "}
-          {mode === "manual"
-            ? "Queue manual upload with generated attribution"
-            : "Queue automatic upload with generated attribution"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm" disabled={pending} data-intent="queue">
+            {queue.pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{" "}
+            {mode === "manual"
+              ? "Queue manual upload with generated attribution"
+              : "Queue automatic upload with generated attribution"}
+          </Button>
+          {mode === "manual" ? (
+            <Button type="submit" size="sm" variant="outline" disabled={pending} data-intent="prepare">
+              {prepare.pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{" "}
+              Prepare for manual upload (rights review pending)
+            </Button>
+          ) : null}
+        </div>
         <Feedback state={state} />
       </form>
       <div className="rounded-sm border border-border-subtle bg-surface/40 p-3">
@@ -312,6 +337,42 @@ export function ManualYoutubeLinkForm({ uploadId }: { uploadId: string }) {
       </Field>
       <Button type="submit" size="sm" disabled={pending}>
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Verify &amp; link official upload
+      </Button>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+export function ManualYoutubeRightsForm({ uploadId }: { uploadId: string }) {
+  const { state, pending, submit } = useActionSubmission(confirmManualYoutubeRightsAction);
+  return (
+    <form
+      method="post"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(new FormData(event.currentTarget));
+      }}
+      className="mt-4 space-y-3 rounded-sm border border-warning/40 bg-warning/10 p-4"
+    >
+      <input type="hidden" name="uploadId" value={uploadId} />
+      <div>
+        <h4 className="text-sm font-medium text-foreground">Rights review pending</h4>
+        <p className="mt-1 text-xs leading-relaxed text-secondary">
+          This record was prepared for manual upload with title, description, credits and source access ready. Staff
+          rights review has not been recorded, so verifying/linking a YouTube URL and publishing remain blocked until a
+          staff member confirms the review below.
+        </p>
+      </div>
+      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-secondary">
+        <input type="checkbox" name="rightsConfirmed" required className="mt-0.5 h-4 w-4 accent-[#D4AF37]" />
+        <span>
+          I reviewed the creator authorization evidence and rights declarations for this work, including third-party
+          music, footage, artwork and performance permissions, and confirm staff rights review for manual YouTube
+          distribution.
+        </span>
+      </label>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Confirm rights review &amp; queue
       </Button>
       <Feedback state={state} />
     </form>

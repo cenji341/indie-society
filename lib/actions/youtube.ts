@@ -295,6 +295,57 @@ export async function queueManualYoutubeUploadAction(_prev: YoutubeActionState, 
   };
 }
 
+export async function prepareManualYoutubeUploadAction(_prev: YoutubeActionState, formData: FormData): Promise<YoutubeActionState> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { error: "Sign in again." };
+  if (!canModerate(ctx.profile.role)) return { error: "Staff access required." };
+  const parsed = workSelectSchema.safeParse({ workSelect: formData.get("workSelect") });
+  if (!parsed.success) return { error: "Choose an approved work to prepare for manual upload." };
+  const [workType, id] = parsed.data.workSelect.split(":") as ["film" | "episode", string];
+  const supabase = await createClient();
+  const work = await loadWorkAttribution(supabase, workType, id);
+  if (!work) return { error: "Work or creator not found." };
+  if (!work.viewingUrl) {
+    return { error: "This approved work has no authorized https source URL for staff to download or access." };
+  }
+  const description = descriptionFromWork(work);
+  const { error } = await supabase.rpc("prepare_manual_youtube_upload", {
+    p_work_type: workType,
+    p_film_id: workType === "film" ? id : null,
+    p_episode_id: workType === "episode" ? id : null,
+    p_title: work.title.slice(0, 200),
+    p_description: description,
+    p_source_url: work.viewingUrl,
+  });
+  if (error) return { error: friendlyError(error, "Could not prepare this work for manual YouTube upload.") };
+  refreshYoutubeAdmin();
+  return {
+    success:
+      "Prepared for the manual YouTube Studio queue with title, description, credits and source URL ready. Staff rights review is still pending; confirm it before verifying or linking the official YouTube URL.",
+  };
+}
+
+export async function confirmManualYoutubeRightsAction(_prev: YoutubeActionState, formData: FormData): Promise<YoutubeActionState> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { error: "Sign in again." };
+  if (!canModerate(ctx.profile.role)) return { error: "Staff access required." };
+  if (!rightsConfirmationFromForm(formData)) {
+    return { error: "Confirm that you reviewed the authorization evidence and rights declarations for this work." };
+  }
+  const parsedId = z.uuid().safeParse(formData.get("uploadId"));
+  if (!parsedId.success) return { error: "Invalid upload." };
+  const supabase = await createClient();
+  const upload = await loadUpload(supabase, parsedId.data);
+  if (!upload || upload.upload_method !== "manual") return { error: "Manual upload not found." };
+  const { error } = await supabase.rpc("confirm_manual_youtube_rights", { p_upload_id: upload.id });
+  if (error) return { error: friendlyError(error, "Could not record staff rights review confirmation.") };
+  refreshYoutubeAdmin();
+  return {
+    success:
+      "Staff rights review recorded. You can now upload/access the video in YouTube Studio, paste the official channel URL and verify ownership.",
+  };
+}
+
 export async function saveYoutubeMetadataAction(_prev: YoutubeActionState, formData: FormData): Promise<YoutubeActionState> {
   const ctx = await getAuthContext();
   if (!ctx) return { error: "Sign in again." };
@@ -459,6 +510,9 @@ export async function linkManualYoutubeUploadAction(
   if (!["queued", "failed", "ready_for_publication", "unpublished"].includes(upload.status)) {
     return { error: `A manual YouTube URL cannot be linked while upload status is ${upload.status}.` };
   }
+  if (!upload.rights_approved_by || !upload.rights_approved_at) {
+    return { error: "Confirm staff rights review before verifying or linking the official YouTube URL." };
+  }
   try {
     const { channelId, metadata } = await verifyVideoWithOfficialChannel(youtubeUrl.videoId);
     const { error } = await supabase.rpc("link_manual_youtube_upload", {
@@ -599,6 +653,7 @@ export async function initiateYoutubeUploadAction(_prev: YoutubeActionState, for
   const supabase = await createClient();
   const upload = await loadUpload(supabase, parsedId.data);
   if (!upload) return { error: "Upload not found." };
+  if (upload.upload_method !== "automatic") return { error: "This upload record uses the manual workflow." };
   if (upload.status !== "queued" && upload.status !== "failed") return { error: `Upload is ${upload.status}; retry is not allowed from this state.` };
   if (!upload.source_url) return { error: "Add a direct https:// video source URL before uploading." };
   const { error: startError } = await supabase.rpc("mark_youtube_upload_state", {
@@ -659,6 +714,7 @@ export async function markYoutubeReadyAction(_prev: YoutubeActionState, formData
   const supabase = await createClient();
   const upload = await loadUpload(supabase, id.data);
   if (!upload) return { error: "Upload not found." };
+  if (upload.upload_method !== "automatic") return { error: "This upload record uses the manual workflow." };
   const { error } = await supabase.rpc("mark_youtube_upload_state", {
     p_upload_id: upload.id,
     p_expected_status: "private_uploaded",
@@ -681,6 +737,7 @@ export async function publishYoutubeUploadAction(_prev: YoutubeActionState, form
   const supabase = await createClient();
   const upload = await loadUpload(supabase, id.data);
   if (!upload) return { error: "Upload not found." };
+  if (upload.upload_method !== "automatic") return { error: "This upload record uses the manual workflow." };
   if (!upload.video_id) return { error: "No private YouTube upload exists." };
   const { error: startError } = await supabase.rpc("mark_youtube_upload_state", {
     p_upload_id: upload.id,
