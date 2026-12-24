@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Home, Menu, X, Search, Film, Users, Info, LogOut, LayoutDashboard, Shield, Star, Settings, Bell } from "lucide-react";
+import { Home, Menu, X, Search, Film, Users, Info, LogOut, LayoutDashboard, Shield, Star, Settings, Bell, Flag } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DiscordIcon } from "@/components/icons/discord-icon";
@@ -29,6 +29,7 @@ export function MobileNav({
     { href: "/", label: "Home", icon: Home },
     { href: "/films", label: "Discover films", icon: Film },
     { href: "/filmmakers", label: "Filmmakers", icon: Users },
+    { href: "/feedback", label: "Feedback & reporting", icon: Flag },
     { href: "/about", label: "About Indie Society", icon: Info },
   ];
 
@@ -69,6 +70,23 @@ export function MobileNav({
             </DialogPrimitive.Close>
           </div>
 
+          <form action="/films" method="get" role="search" className="px-5 pt-4">
+            <label htmlFor="mobile-search" className="sr-only">
+              Search films
+            </label>
+            <div className="relative flex h-10 items-center rounded-full border border-border-subtle bg-background focus-within:border-accent/60">
+              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted" aria-hidden="true" />
+              <input
+                id="mobile-search"
+                type="search"
+                name="q"
+                maxLength={80}
+                placeholder="Search films, people, genres"
+                className="h-full w-full rounded-full bg-transparent pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted focus-visible:outline-none"
+              />
+            </div>
+          </form>
+
           <div className="flex flex-col gap-1 px-3 py-4">
             {user ? (
               <div className="mb-3 rounded-md border border-border-subtle bg-card p-4">
@@ -97,7 +115,16 @@ export function MobileNav({
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      if (item.href === "/films" && typeof window !== "undefined") {
+                        const input = document.getElementById("mobile-search") as HTMLInputElement | null;
+                        if (input && input.value.trim()) {
+                          input.form?.submit();
+                          return;
+                        }
+                      }
+                      setOpen(false);
+                    }}
                     className={cn(
                       "flex items-center gap-3 rounded-sm px-3 py-3 text-[15px] transition-colors",
                       active ? "bg-elevated text-foreground" : "text-secondary hover:bg-elevated hover:text-foreground",

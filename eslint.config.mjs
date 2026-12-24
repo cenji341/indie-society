@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Local tooling, secrets scratch space and test artifacts (all gitignored).
     ".local/**",
+    ".netlify/**",
+    ".vercel/**",
     "test-results/**",
     "playwright-report/**",
     "coverage/**",

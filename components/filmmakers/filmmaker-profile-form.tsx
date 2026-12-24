@@ -50,7 +50,7 @@ export function FilmmakerProfileForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form method="post" onSubmit={handleSubmit} className="space-y-5" noValidate>
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
 

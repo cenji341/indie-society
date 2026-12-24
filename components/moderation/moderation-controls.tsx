@@ -75,7 +75,7 @@ export function ModerationDecisionForm({
   }, [state.success, router]);
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form method="post" onSubmit={onSubmit} className="space-y-5">
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
       <input type="hidden" name="filmId" value={filmId} />
@@ -390,7 +390,7 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
   }, [state.success, router]);
 
   return (
-    <form onSubmit={onSubmit} className="mt-4 space-y-4 border-t border-border-subtle pt-4">
+    <form method="post" onSubmit={onSubmit} className="mt-4 space-y-4 border-t border-border-subtle pt-4">
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
       <input type="hidden" name="revisionId" value={revisionId} />
@@ -482,7 +482,7 @@ export function ReportUpdateForm({
     if (state.success) router.refresh();
   }, [state.success, router]);
   return (
-    <form onSubmit={onSubmit} className="mt-4 space-y-3 border-t border-border-subtle pt-4">
+    <form method="post" onSubmit={onSubmit} className="mt-4 space-y-3 border-t border-border-subtle pt-4">
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
       <input type="hidden" name="reportId" value={reportId} />
@@ -532,7 +532,7 @@ export function RoleChangeForm({
     if (state.success) router.refresh();
   }, [state.success, router]);
   return (
-    <form onSubmit={onSubmit} className="space-y-2">
+    <form method="post" onSubmit={onSubmit} className="space-y-2">
       <input type="hidden" name="userId" value={userId} />
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={`role-${userId}`} className="sr-only">
@@ -567,7 +567,7 @@ export function SpotlightForm({
     if (state.success) router.refresh();
   }, [state.success, router]);
   return (
-    <form onSubmit={onSubmit} className="space-y-3">
+    <form method="post" onSubmit={onSubmit} className="space-y-3">
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">

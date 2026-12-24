@@ -40,7 +40,7 @@ export function SignupForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-5" noValidate>
       {serverError ? <FormMessage message={serverError} /> : null}
 
       <Field label="Display name" htmlFor="displayName" error={errors.displayName?.message}>

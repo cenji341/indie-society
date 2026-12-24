@@ -68,7 +68,7 @@ export function FeedbackForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={handleSubmit} className="space-y-4" noValidate>
       {state.error ? <FormMessage message={state.error} /> : null}
       {filmId ? (
         <div className="rounded-sm border border-border-subtle bg-surface/60 px-3.5 py-2.5 text-xs text-secondary">

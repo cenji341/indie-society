@@ -34,7 +34,7 @@ export function LoginForm({ next }: { next?: string }) {
   });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-5" noValidate>
       {serverError ? <FormMessage message={serverError} /> : null}
 
       <Field label="Email" htmlFor="email" error={errors.email?.message}>

@@ -90,7 +90,7 @@ export function CuratedFilmForm({
   };
 
   return (
-    <form onSubmit={onSubmit} encType="multipart/form-data" className="space-y-6">
+    <form method="post" onSubmit={onSubmit} encType="multipart/form-data" className="space-y-6">
       <input type="hidden" name="filmId" value={defaults.filmId} />
       <input type="hidden" name="existingPosterPath" value={defaults.posterPath} />
 

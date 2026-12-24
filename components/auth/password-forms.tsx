@@ -38,7 +38,7 @@ export function ForgotPasswordForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-5" noValidate>
       {serverError ? <FormMessage message={serverError} /> : null}
       {success ? <FormMessage tone="success" message={success} /> : null}
       <Field label="Email" htmlFor="email" error={errors.email?.message}>
@@ -89,7 +89,7 @@ export function ResetPasswordForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-5" noValidate>
       {serverError ? <FormMessage message={serverError} /> : null}
       <Field label="New password" htmlFor="password" hint="At least 8 characters" error={errors.password?.message}>
         <Input

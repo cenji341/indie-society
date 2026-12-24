@@ -39,7 +39,7 @@ export function FeedbackUpdateForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mt-5 space-y-4 rounded-sm border border-border-subtle bg-surface/50 p-4">
+    <form method="post" onSubmit={handleSubmit} className="mt-5 space-y-4 rounded-sm border border-border-subtle bg-surface/50 p-4">
       <input type="hidden" name="feedbackId" value={feedbackId} />
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
@@ -85,7 +85,7 @@ export function DeletionRequestForm({ requestId }: { requestId: string }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3 space-y-3">
+    <form method="post" onSubmit={handleSubmit} className="mt-3 space-y-3">
       <input type="hidden" name="requestId" value={requestId} />
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? <FormMessage tone="success" message={state.success} /> : null}
@@ -169,7 +169,7 @@ export function AccountDeletionRequestForm({
           Your deletion request is pending staff review. You can keep using your account until it is processed.
         </p>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form method="post" onSubmit={handleSubmit} className="space-y-4">
           <Field
             label={declinedAt ? "New deletion request (optional reason)" : "Reason (optional)"}
             htmlFor="deletion-reason"

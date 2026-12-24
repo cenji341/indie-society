@@ -61,7 +61,7 @@ export function ProfileSettingsForm({
   const socials = initial.socialLinks ?? {};
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form method="post" onSubmit={handleSubmit} className="space-y-5" noValidate>
       {state.error ? <FormMessage message={state.error} /> : null}
       {state.success ? (
         <FormMessage
@@ -284,7 +284,7 @@ export function AvatarUploadForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form method="post" onSubmit={handleSubmit} className="space-y-4">
       {error ? <FormMessage message={error} /> : null}
       {success ? <FormMessage tone="success" message={success} /> : null}
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
