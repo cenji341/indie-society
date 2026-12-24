@@ -231,8 +231,8 @@ export default async function AdminYoutubePage({
         </p>
       </Card>
 
-      <section aria-labelledby="queue-heading" className="grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
+      <section aria-labelledby="queue-heading" className="grid min-w-0 gap-6 lg:grid-cols-2">
+        <Card className="min-w-0 p-5">
           <h3 id="queue-heading" className="font-display text-xl text-foreground">Manual YouTube Studio upload (default)</h3>
           <p className="mt-1 text-xs leading-relaxed text-secondary">
             Queue an approved, authorized work, access/download its authorized source, upload it in YouTube Studio
@@ -241,7 +241,7 @@ export default async function AdminYoutubePage({
           </p>
           <div className="mt-4"><QueueYoutubeUploadForm works={queueable} mode="manual" /></div>
         </Card>
-        <Card className="p-5">
+        <Card className="min-w-0 p-5">
           <h3 className="font-display text-xl text-foreground">Removal &amp; dispute requests</h3>
           {removalRequests.length === 0 ? <p className="mt-2 text-xs text-secondary">No removal or dispute requests.</p> : (
             <ul className="mt-3 space-y-4">
