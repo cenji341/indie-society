@@ -63,6 +63,11 @@ jobs:
           pnpm typecheck
           pnpm lint
           pnpm test
+        env:
+          APP_ENV: test
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.DEV_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
 
       - name: Build and deploy to Netlify
         run: pnpm dlx --package=netlify-cli netlify deploy --build --prod --message "Release ${{ github.sha }}"
