@@ -473,11 +473,23 @@ describe("film submission validation", () => {
     ).toBe(false);
     expect(
       revisionProposedDataSchema.safeParse({ ...validRevision, ai_policy_version: "old-version" }).success,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       revisionProposedDataSchema.safeParse({ ...validRevision, ai_policy_version: HUMAN_CREATED_FILM_POLICY_VERSION })
         .success,
     ).toBe(true);
+    // The database trigger serialises "No" explanations as JSON null.
+    const nullExplanation = revisionProposedDataSchema.safeParse({
+      ...validRevision,
+      ai_visual_use_explanation: null,
+    });
+    expect(nullExplanation.success).toBe(true);
+    if (nullExplanation.success) expect(nullExplanation.data.ai_visual_use_explanation).toBe("");
+    // Legacy/ordinary proposals may omit the disclosure and inherit the original.
+    const { ai_visual_use: _use, ai_visual_use_explanation: _explanation, ...withoutDisclosure } = validRevision;
+    void _use;
+    void _explanation;
+    expect(revisionProposedDataSchema.safeParse(withoutDisclosure).success).toBe(true);
   });
 });
 

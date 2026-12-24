@@ -100,7 +100,7 @@ Open a pending item from the queue. The review page shows:
 - **Synopsis**, **Artwork submitted** (poster + stills loaded through 1-hour signed URLs from the private `submission-media` bucket; nothing is public), **Credits**, **Declarations & links**, and the **No AI-Generated Visuals declaration block**:
   - Whether the filmmaker confirmed the declaration, the stored policy version, the confirmation timestamp, and the filmmaker's optional **creative process notes** (moderators only).
   - Policy reminder: human review only; never reject on an automated AI-detection score alone; filmmakers may clarify their process via feedback or a resubmission.
-- **Pending revision** (if the film is an approved film with proposed changes): diff-style summary of proposed fields, poster, stills, credits, and whether its AI declaration is current. If not current, an alert explains approval is blocked until the filmmaker resubmits.
+- **Pending revision** (if the film is an approved film with proposed changes): diff-style summary of proposed fields, poster, stills, credits, and whether its AI disclosure is inherited from the original approval or confirmed in the revision (including legacy policy versions). A single alert explains if approval is blocked because the original disclosure is undocumented or a material change needs a current updated confirmation.
 - **Moderation history** (reviews with public feedback, private notes, violation category) and **Audit trail**.
 
 ### Recording a decision (pending submissions only)
@@ -117,9 +117,9 @@ Every decision writes a `moderation_reviews` row, an audit log entry (with polic
 
 ### Approving / rejecting revisions on approved films
 Revisions appear inside the film's review page under **Proposed revision**:
-- **Approve & apply changes** requires a current No AI-Generated Visuals declaration from the revision proposal (policy version must match the current version). On approval the changes are applied atomically; for a published film, new stills/poster are copied to public buckets and replaced copies removed.
+- **Approve & apply changes** accepts the approved film's documented original Human-Created Film Policy disclosure for ordinary revisions (even if recorded under an earlier policy version), or a current-policy confirmation in the revision for material AI/rights/ownership changes or missing original evidence. On approval the changes are applied atomically while preserving published status and original moderation/rights history; for a published film, new stills/poster are copied to public buckets and replaced copies removed.
 - **Reject proposal** requires feedback and optionally a violation category (including AI-generated visual content).
-- The public film page is unchanged while a proposal is pending or rejected.
+- The public film page is unchanged while a proposal is pending or rejected. Pending revisions also appear in the **Changes requested** staff queue filter.
 
 ---
 

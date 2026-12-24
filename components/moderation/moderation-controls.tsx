@@ -418,9 +418,11 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
       </fieldset>
       {state.fieldErrors?.decision?.[0] ? <p role="alert" className="text-xs text-accent-hover">{state.fieldErrors.decision[0]}</p> : null}
       <p className="text-xs leading-relaxed text-muted">
-        Approving requires a current Human-Created Film Policy AI disclosure from the filmmaker for the revision.
-        Revisions without one cannot be approved. Minor AI assistance does not automatically prevent approval;
-        judge the actual creative contribution by hand and never reject on an automated AI-detection score alone.
+        Approving applies the proposal to the film. Ordinary revisions inherit the approved film&apos;s documented
+        Human-Created Film Policy disclosure and rights declarations; a new current disclosure is required only
+        when the proposal materially changes AI involvement, rights or ownership, or when no original disclosure
+        is documented. Minor AI assistance does not automatically prevent approval; judge the actual creative
+        contribution by hand and never reject on an automated AI-detection score alone.
       </p>
 
       {decision === "rejected" ? (

@@ -63,6 +63,11 @@ import {
   HUMAN_CREATED_FILM_SHORT_EXPLANATION,
 } from "@/lib/policy/ai-visuals";
 import {
+  extractDocumentedDisclosure,
+  revisionNeedsUpdatedDisclosure,
+  type RevisionPolicyBaseline,
+} from "@/lib/policy/revision-disclosure";
+import {
   IMAGE_EXTENSIONS,
   IMAGE_MIME_TYPES,
   MAX_IMAGE_BYTES,
@@ -92,6 +97,8 @@ export interface WizardInitial {
   officialWebsiteUrl: string;
   declarations: DeclarationsInput;
   creativeProcessNotes: string;
+  /** Existing Submission Guidelines acceptance retained for ordinary revisions. */
+  guidelinesAccepted?: boolean;
 }
 
 interface WizardState {
@@ -121,6 +128,7 @@ interface WizardState {
   youtubeCheckbox1: boolean;
   youtubeCheckbox2: boolean;
   guidelinesAccepted: boolean;
+  aiDisclosureConfirmed: boolean;
 }
 
 const STEPS = [
@@ -164,7 +172,8 @@ function initialState(initial: WizardInitial): WizardState {
     youtubeRights: { ...EMPTY_RIGHTS_DECLARATIONS },
     youtubeCheckbox1: false,
     youtubeCheckbox2: false,
-    guidelinesAccepted: false,
+    guidelinesAccepted: initial.guidelinesAccepted ?? false,
+    aiDisclosureConfirmed: false,
   };
 }
 
@@ -178,7 +187,18 @@ function normalizeCredits(credits: CreditsInput): CreditsInput {
   };
 }
 
-function validateStep(step: number, state: WizardState, requiresYoutubeAuthorization = true): string[] {
+interface RevisionValidationContext {
+  isRevision: boolean;
+  requiresUpdatedDisclosure: boolean;
+  hasInheritedGuidelines: boolean;
+}
+
+function validateStep(
+  step: number,
+  state: WizardState,
+  requiresYoutubeAuthorization = true,
+  revision?: RevisionValidationContext,
+): string[] {
   const errors: string[] = [];
   if (step === 1) {
     if (state.basic.releaseYear === null) errors.push("Enter a release year.");
@@ -232,6 +252,8 @@ function validateStep(step: number, state: WizardState, requiresYoutubeAuthoriza
     }
     if (!state.declarations.aiVisualUse) {
       errors.push(AI_VISUAL_USE_REQUIRED_ERROR);
+    } else if (revision?.isRevision && revision.requiresUpdatedDisclosure && !state.aiDisclosureConfirmed) {
+      errors.push("Confirm the updated Human-Created Film Policy disclosure for these changes.");
     }
     if (state.creativeProcessNotes.trim().length > FILM_LIMITS.creativeProcessNotesMax) {
       errors.push(
@@ -246,11 +268,15 @@ function validateStep(step: number, state: WizardState, requiresYoutubeAuthoriza
       if (!state.youtubeCheckbox2) errors.push("Confirm that you own or control the rights necessary to grant YouTube distribution permission.");
     }
   } else if (step === 5) {
-    for (const s of [1, 2, 3, 4]) errors.push(...validateStep(s, state, requiresYoutubeAuthorization));
+    for (const s of [1, 2, 3, 4]) {
+      errors.push(...validateStep(s, state, requiresYoutubeAuthorization, revision));
+    }
     if (state.releaseInfo.trim().length > FILM_LIMITS.releaseInfoMax) {
       errors.push(`Release information must be ${FILM_LIMITS.releaseInfoMax} characters or fewer.`);
     }
-    if (!state.guidelinesAccepted) errors.push("Confirm that you have read and agree to the submission guidelines.");
+    if (!state.guidelinesAccepted && !revision?.hasInheritedGuidelines) {
+      errors.push("Confirm that you have read and agree to the submission guidelines.");
+    }
   }
   return [...new Set(errors)];
 }
@@ -377,6 +403,7 @@ export function SubmissionWizard({
   previewUrls,
   isPublished = false,
   hasCurrentAuthorization = false,
+  revisionBaseline,
 }: {
   mode: "new" | "edit" | "revision";
   filmId?: string;
@@ -386,6 +413,7 @@ export function SubmissionWizard({
   previewUrls: Record<string, string>;
   isPublished?: boolean;
   hasCurrentAuthorization?: boolean;
+  revisionBaseline?: RevisionPolicyBaseline;
 }) {
   const router = useRouter();
   const [state, setState] = useState<WizardState>(() => initialState(initial));
@@ -415,6 +443,27 @@ export function SubmissionWizard({
   const isRevision = mode === "revision";
   const requiresYoutubeAuthorization = !isRevision && !hasCurrentAuthorization;
   const busy = saving || submitting || uploadingPoster || uploadingStill;
+  const revisionBaselineDisclosure = revisionBaseline ? extractDocumentedDisclosure(revisionBaseline) : null;
+  const revisionPolicyProposal = {
+    ai_visual_use: state.declarations.aiVisualUse,
+    ai_visual_use_explanation: state.declarations.aiVisualUseExplanation,
+    is_original_work: state.declarations.isOriginalWork,
+    has_artwork_permission: state.declarations.hasArtworkPermission,
+  };
+  const revisionRequiresUpdatedDisclosure = Boolean(
+    isRevision &&
+      (!revisionBaseline ||
+        !revisionBaselineDisclosure ||
+        revisionNeedsUpdatedDisclosure(revisionBaseline, revisionPolicyProposal)),
+  );
+  const hasInheritedGuidelines = Boolean(isRevision && revisionBaseline?.guidelines_accepted_at);
+  const revisionValidation: RevisionValidationContext | undefined = isRevision
+    ? {
+        isRevision: true,
+        requiresUpdatedDisclosure: revisionRequiresUpdatedDisclosure,
+        hasInheritedGuidelines,
+      }
+    : undefined;
 
   useUnsavedChangesWarning(dirty && !submitting);
 
@@ -453,7 +502,7 @@ export function SubmissionWizard({
   };
 
   const handleNext = () => {
-    const stepErrors = validateStep(step, state, requiresYoutubeAuthorization);
+    const stepErrors = validateStep(step, state, requiresYoutubeAuthorization, revisionValidation);
     if (stepErrors.length > 0) {
       setErrors(stepErrors);
       return;
@@ -671,7 +720,7 @@ export function SubmissionWizard({
   /* ------------------------------ Final submit --------------------------- */
 
   const handleFinalSubmit = async () => {
-    const allErrors = validateStep(5, state, requiresYoutubeAuthorization);
+    const allErrors = validateStep(5, state, requiresYoutubeAuthorization, revisionValidation);
     if (allErrors.length > 0) {
       setErrors(allErrors);
       const first = allErrors[0].toLowerCase();
@@ -730,7 +779,8 @@ export function SubmissionWizard({
           productionCompany: payload.productionCompany,
           releaseInfo: payload.releaseInfo,
           creativeProcessNotes: payload.creativeProcessNotes,
-          guidelinesAccepted: true,
+          guidelinesAccepted: state.guidelinesAccepted,
+          aiDisclosureConfirmed: state.aiDisclosureConfirmed,
         });
         if (!result.ok) {
           setGlobalError(result.message ?? "We couldn't submit your proposed changes right now. Please try again.");
@@ -1358,7 +1408,11 @@ export function SubmissionWizard({
                 <Checkbox
                   checked={state.declarations.isOriginalWork}
                   onCheckedChange={(checked) =>
-                    update((prev) => ({ ...prev, declarations: { ...prev.declarations, isOriginalWork: checked === true } }))
+                    update((prev) => ({
+                      ...prev,
+                      aiDisclosureConfirmed: false,
+                      declarations: { ...prev.declarations, isOriginalWork: checked === true },
+                    }))
                   }
                   aria-labelledby="decl-original-label"
                 />
@@ -1371,7 +1425,11 @@ export function SubmissionWizard({
                 <Checkbox
                   checked={state.declarations.hasArtworkPermission}
                   onCheckedChange={(checked) =>
-                    update((prev) => ({ ...prev, declarations: { ...prev.declarations, hasArtworkPermission: checked === true } }))
+                    update((prev) => ({
+                      ...prev,
+                      aiDisclosureConfirmed: false,
+                      declarations: { ...prev.declarations, hasArtworkPermission: checked === true },
+                    }))
                   }
                   aria-labelledby="decl-artwork-label"
                 />
@@ -1384,14 +1442,45 @@ export function SubmissionWizard({
 
             <fieldset className="rounded-md border border-accent/35 bg-accent/[0.04] p-4">
               <legend className="px-1 text-sm font-medium text-foreground">
-                Human-Created Film Policy · required
+                Human-Created Film Policy{" "}
+                {isRevision
+                  ? revisionRequiresUpdatedDisclosure
+                    ? "· updated confirmation required"
+                    : "· inherited from approved film"
+                  : "· required"}
               </legend>
+              {isRevision ? (
+                revisionBaselineDisclosure && !revisionRequiresUpdatedDisclosure ? (
+                  <p className="mb-3 rounded-sm border border-success/30 bg-success/10 px-3 py-2 text-xs leading-relaxed text-success">
+                    This ordinary revision inherits your approved film&apos;s disclosure:{" "}
+                    <strong className="font-medium">
+                      {AI_VISUAL_USE_LABELS[revisionBaselineDisclosure.use]}
+                    </strong>{" "}
+                    under policy v{revisionBaselineDisclosure.policyVersion}. You do not need to accept the
+                    Human-Created Film Policy again. Changing the AI answer, explanation or rights confirmations
+                    below requires an updated confirmation.
+                  </p>
+                ) : revisionBaselineDisclosure ? (
+                  <p className="mb-3 rounded-sm border border-accent/35 bg-accent/[0.06] px-3 py-2 text-xs leading-relaxed text-secondary">
+                    This revision changes your declared AI involvement or rights confirmations, so it requires
+                    an updated Human-Created Film Policy disclosure under policy v
+                    {HUMAN_CREATED_FILM_POLICY_VERSION}.
+                  </p>
+                ) : (
+                  <p className="mb-3 rounded-sm border border-accent/35 bg-accent/[0.06] px-3 py-2 text-xs leading-relaxed text-secondary">
+                    No documented original Human-Created Film Policy disclosure is on record for this approved
+                    film. Choose and confirm a current disclosure before submitting this revision.
+                  </p>
+                )
+              ) : null}
               <p id="ai-visual-use-question" className="text-sm font-medium leading-relaxed text-foreground">
                 {AI_VISUAL_USE_QUESTION}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-secondary">
-                {AI_VISUAL_USE_DISCLOSURE_NOTE} Policy version {HUMAN_CREATED_FILM_POLICY_VERSION}. Nothing is
-                preselected — choose the answer that best reflects the finished film.
+                {AI_VISUAL_USE_DISCLOSURE_NOTE}{" "}
+                {isRevision && !revisionRequiresUpdatedDisclosure && revisionBaselineDisclosure
+                  ? `Inherited policy version ${revisionBaselineDisclosure.policyVersion}.`
+                  : `Policy version ${HUMAN_CREATED_FILM_POLICY_VERSION}. Nothing is preselected — choose the answer that best reflects the finished film.`}
               </p>
               <div className="mt-3 space-y-2" role="radiogroup" aria-labelledby="ai-visual-use-question">
                 {AI_VISUAL_USE_OPTIONS.map((option) => (
@@ -1411,6 +1500,7 @@ export function SubmissionWizard({
                       onChange={() =>
                         update((prev) => ({
                           ...prev,
+                          aiDisclosureConfirmed: false,
                           declarations: {
                             ...prev.declarations,
                             aiVisualUse: option,
@@ -1454,6 +1544,7 @@ export function SubmissionWizard({
                       onChange={(event) =>
                         update((prev) => ({
                           ...prev,
+                          aiDisclosureConfirmed: false,
                           declarations: {
                             ...prev.declarations,
                             aiVisualUseExplanation: event.target.value,
@@ -1466,6 +1557,25 @@ export function SubmissionWizard({
                     />
                   </Field>
                 </div>
+              ) : null}
+              {isRevision && revisionRequiresUpdatedDisclosure ? (
+                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-sm border border-accent/40 bg-accent/[0.06] p-3.5">
+                  <Checkbox
+                    checked={state.aiDisclosureConfirmed}
+                    onCheckedChange={(checked) =>
+                      update((prev) => ({ ...prev, aiDisclosureConfirmed: checked === true }))
+                    }
+                    aria-labelledby="revision-ai-confirm-label"
+                  />
+                  <span id="revision-ai-confirm-label" className="text-xs leading-relaxed text-secondary">
+                    <strong className="font-medium text-foreground">
+                      I confirm this updated Human-Created Film Policy disclosure under policy v
+                      {HUMAN_CREATED_FILM_POLICY_VERSION}.
+                    </strong>{" "}
+                    This confirmation is required because the revision materially changes AI involvement, rights
+                    or ownership, or the original disclosure is missing.
+                  </span>
+                </label>
               ) : null}
               <p className="mt-3 text-xs leading-relaxed text-muted">
                 <Link
@@ -1762,6 +1872,11 @@ export function SubmissionWizard({
                     {state.declarations.aiVisualUse
                       ? AI_VISUAL_USE_LABELS[state.declarations.aiVisualUse]
                       : "Not answered"}
+                    {isRevision && !revisionRequiresUpdatedDisclosure && revisionBaselineDisclosure ? (
+                      <span className="block text-xs text-muted">
+                        Inherited from approved film · policy v{revisionBaselineDisclosure.policyVersion}
+                      </span>
+                    ) : null}
                   </span>
                 </li>
                 <li className="flex items-start justify-between gap-3 sm:col-span-2">
@@ -1783,8 +1898,11 @@ export function SubmissionWizard({
                 </p>
               ) : null}
               <p className="mt-3 border-t border-border-subtle pt-3 text-xs leading-relaxed text-muted">
-                Human-Created Film Policy · policy v{HUMAN_CREATED_FILM_POLICY_VERSION}. Your disclosure date and
-                time are stored with the submission.
+                Human-Created Film Policy ·{" "}
+                {isRevision && !revisionRequiresUpdatedDisclosure && revisionBaselineDisclosure
+                  ? `inherited policy v${revisionBaselineDisclosure.policyVersion}`
+                  : `policy v${HUMAN_CREATED_FILM_POLICY_VERSION}`}
+                . Your disclosure date and time are stored with the submission.
                 {state.declarations.aiVisualUse === "minor_supporting" ? ` ${AI_VISUAL_USE_MINOR_NOTE}` : ""}
                 {state.creativeProcessNotes.trim()
                   ? " Creative process notes will be shared with moderators only."
@@ -1792,24 +1910,31 @@ export function SubmissionWizard({
               </p>
             </div>
 
-            <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-surface/60 p-4">
-              <Checkbox
-                checked={state.guidelinesAccepted}
-                onCheckedChange={(checked) => update((prev) => ({ ...prev, guidelinesAccepted: checked === true }))}
-                aria-labelledby="guidelines-label"
-              />
-              <span id="guidelines-label" className="text-sm leading-relaxed text-secondary">
-                I have read and agree to the{" "}
-                <Link href="/submission-guidelines" target="_blank" className="text-foreground underline underline-offset-2">
-                  Submission Guidelines
-                </Link>{" "}
-                and{" "}
-                <Link href="/guidelines" target="_blank" className="text-foreground underline underline-offset-2">
-                  Community Guidelines
-                </Link>
-                , and I confirm the information in this submission is accurate.
-              </span>
-            </label>
+            {hasInheritedGuidelines ? (
+              <Alert tone="info">
+                Your Submission Guidelines acceptance from the approved film remains on record for this revision.
+                Ordinary updates inherit it unless the revision requires updated policy confirmations.
+              </Alert>
+            ) : (
+              <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-surface/60 p-4">
+                <Checkbox
+                  checked={state.guidelinesAccepted}
+                  onCheckedChange={(checked) => update((prev) => ({ ...prev, guidelinesAccepted: checked === true }))}
+                  aria-labelledby="guidelines-label"
+                />
+                <span id="guidelines-label" className="text-sm leading-relaxed text-secondary">
+                  I have read and agree to the{" "}
+                  <Link href="/submission-guidelines" target="_blank" className="text-foreground underline underline-offset-2">
+                    Submission Guidelines
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/guidelines" target="_blank" className="text-foreground underline underline-offset-2">
+                    Community Guidelines
+                  </Link>
+                  , and I confirm the information in this submission is accurate.
+                </span>
+              </label>
+            )}
 
             {isPublished ? (
               <Alert tone="info">

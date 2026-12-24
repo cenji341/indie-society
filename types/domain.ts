@@ -471,6 +471,8 @@ export interface FilmRevisionRow {
   ai_visual_use_explanation: string | null;
   ai_policy_version: string | null;
   ai_confirmed_at: string | null;
+  /** Whether the revision inherited the original approval's disclosure or confirmed a new one. */
+  ai_disclosure_source?: "inherited" | "revision" | null;
   /** Legacy columns kept in sync for compatibility. */
   no_ai_visuals_confirmed: boolean;
   no_ai_policy_version: string | null;

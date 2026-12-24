@@ -155,6 +155,7 @@ export default async function AdminSubmissionsPage({
       )}
       <p className="text-xs text-muted">
         Status filters: {MODERATION_STATUSES.map((status) => MODERATION_STATUS_LABELS[status]).join(" · ")}.
+        Changes requested also includes approved films with a pending revision awaiting staff review.
       </p>
     </div>
   );

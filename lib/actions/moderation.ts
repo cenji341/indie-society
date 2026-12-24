@@ -14,6 +14,7 @@ import {
 } from "@/lib/validation/moderation";
 import { reportUpdateSchema } from "@/lib/validation/community";
 import { revisionProposedDataSchema } from "@/lib/validation/film";
+import { evaluateRevisionDisclosure } from "@/lib/policy/revision-disclosure";
 import { extensionOf } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { FilmRow, FilmRevisionRow } from "@/types/domain";
@@ -364,24 +365,57 @@ export async function reviewRevisionAction(
 
   const { data: revisionRow } = await supabase
     .from("film_revisions")
-    .select("id, film_id, proposed_data, status, submitted_by")
+    .select(
+      "id, film_id, proposed_data, status, submitted_by, ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, ai_disclosure_source, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at",
+    )
     .eq("id", revisionId)
     .maybeSingle();
   const revision = revisionRow as unknown as Pick<
     FilmRevisionRow,
-    "id" | "film_id" | "proposed_data" | "status" | "submitted_by"
+    | "id"
+    | "film_id"
+    | "proposed_data"
+    | "status"
+    | "submitted_by"
+    | "ai_visual_use"
+    | "ai_visual_use_explanation"
+    | "ai_policy_version"
+    | "ai_confirmed_at"
+    | "ai_disclosure_source"
+    | "no_ai_visuals_confirmed"
+    | "no_ai_policy_version"
+    | "no_ai_confirmed_at"
   > | null;
   if (!revision) return { error: "Revision not found." };
   if (revision.status !== "pending") return { error: "This revision has already been reviewed." };
 
   const { data: filmRow } = await supabase
     .from("films")
-    .select("id, slug, title, publication_status, moderation_status, poster_path, poster_public_path")
+    .select(
+      "id, slug, title, publication_status, moderation_status, poster_path, poster_public_path, owner_id, ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at, is_original_work, has_artwork_permission, guidelines_accepted_at",
+    )
     .eq("id", revision.film_id)
     .maybeSingle();
   const film = filmRow as unknown as Pick<
     FilmRow,
-    "id" | "slug" | "title" | "publication_status" | "moderation_status" | "poster_path" | "poster_public_path"
+    | "id"
+    | "slug"
+    | "title"
+    | "publication_status"
+    | "moderation_status"
+    | "poster_path"
+    | "poster_public_path"
+    | "owner_id"
+    | "ai_visual_use"
+    | "ai_visual_use_explanation"
+    | "ai_policy_version"
+    | "ai_confirmed_at"
+    | "no_ai_visuals_confirmed"
+    | "no_ai_policy_version"
+    | "no_ai_confirmed_at"
+    | "is_original_work"
+    | "has_artwork_permission"
+    | "guidelines_accepted_at"
   > | null;
   if (!film) return { error: "The film for this revision no longer exists." };
 
@@ -397,7 +431,17 @@ export async function reviewRevisionAction(
     if (!proposed.success) {
       return {
         error:
-          "This proposal is incomplete or is missing the current Human-Created Film Policy AI disclosure, so it cannot be approved. Reject it or ask the filmmaker to resubmit.",
+          "This proposal is incomplete, so it cannot be approved. Reject it or ask the filmmaker to resubmit.",
+      };
+    }
+    const disclosure = evaluateRevisionDisclosure(film, revision);
+    if (!disclosure.valid) {
+      const material = disclosure.material;
+      const materialChange = material.aiDisclosureChanged || material.rightsChanged || material.ownershipChanged;
+      return {
+        error: materialChange
+          ? "This revision materially changes AI involvement, rights or ownership and needs an updated current Human-Created Film Policy disclosure. It cannot be approved until the filmmaker resubmits with that confirmation."
+          : "This revision has no documented Human-Created Film Policy disclosure on the approved film or in the proposal, so it cannot be approved. Reject it or ask the filmmaker to confirm a disclosure.",
       };
     }
     const data = proposed.data;

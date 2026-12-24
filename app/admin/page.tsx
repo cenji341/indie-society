@@ -29,7 +29,7 @@ export default async function AdminOverviewPage({
 
   const stats: Array<{ label: string; value: number; hint: string; href: string; icon: React.ComponentType<{ className?: string }> }> = [
     { label: "Pending submissions", value: counts.pending, hint: "Waiting for a decision", href: "/admin/submissions?status=pending_review", icon: Clock },
-    { label: "Changes requested", value: counts.changes, hint: "With filmmakers for edits", href: "/admin/submissions?status=changes_requested", icon: Film },
+    { label: "Changes requested", value: counts.changes, hint: "With filmmakers or pending revisions", href: "/admin/submissions?status=changes_requested", icon: Film },
     { label: "Approved", value: counts.approved, hint: "Cleared, published or not", href: "/admin/submissions?status=approved", icon: ShieldCheck },
     { label: "Published films", value: counts.published, hint: "Live in the catalogue", href: "/admin/films", icon: Eye },
     { label: "Rejected", value: counts.rejected, hint: "Not accepted", href: "/admin/submissions?status=rejected", icon: Flag },

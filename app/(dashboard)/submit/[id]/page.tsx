@@ -10,6 +10,7 @@ import { SubmissionWizard } from "@/components/submissions/submission-wizard";
 import { firstParam } from "@/lib/validation/queries";
 import { createClient } from "@/lib/supabase/server";
 import { YOUTUBE_AGREEMENT_VERSION } from "@/lib/policy/youtube-distribution";
+import { revisionPolicyBaselineFromFilm } from "@/lib/policy/revision-disclosure";
 
 export const metadata: Metadata = { title: "Edit submission" };
 
@@ -57,6 +58,7 @@ export default async function EditSubmissionPage({
         previewUrls={previewUrls}
         isPublished={film.publication_status === "published"}
         hasCurrentAuthorization={hasCurrentAuthorization}
+        revisionBaseline={revisionPolicyBaselineFromFilm(film)}
       />
     );
   }

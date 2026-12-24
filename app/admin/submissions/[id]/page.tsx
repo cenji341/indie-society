@@ -22,6 +22,7 @@ import {
   HUMAN_CREATED_FILM_REVIEW_NOTE,
   violationCategoryLabel,
 } from "@/lib/policy/ai-visuals";
+import { evaluateRevisionDisclosure } from "@/lib/policy/revision-disclosure";
 
 export const metadata: Metadata = { title: "Review submission" };
 
@@ -81,10 +82,15 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
         ["Sensitive subject matter", film.has_sensitive_subject ? "Yes" : "No"],
       ];
 
-  const revisionDeclarationCurrent =
-    pendingRevision?.ai_visual_use != null &&
-    pendingRevision?.ai_policy_version === HUMAN_CREATED_FILM_POLICY_VERSION &&
-    Boolean(pendingRevision?.ai_confirmed_at);
+  const revisionDisclosure = pendingRevision ? evaluateRevisionDisclosure(film, pendingRevision) : null;
+  const effectiveRevisionDisclosure = revisionDisclosure?.effective ?? null;
+  const effectiveRevisionUse = effectiveRevisionDisclosure?.use ?? proposed?.ai_visual_use ?? null;
+  const revisionRequiresUpdatedDisclosure = Boolean(
+    revisionDisclosure &&
+      (revisionDisclosure.material.aiDisclosureChanged ||
+        revisionDisclosure.material.rightsChanged ||
+        revisionDisclosure.material.ownershipChanged),
+  );
 
   const filmmakerHref =
     film.owner_username ? `/members/${film.owner_username}` : undefined;
@@ -380,11 +386,11 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 until this proposal is approved.
               </p>
 
-              {!revisionDeclarationCurrent ? (
+              {proposed && revisionDisclosure && !revisionDisclosure.valid ? (
                 <Alert tone="warning" className="mt-4">
-                  This proposal does not carry a current Human-Created Film Policy AI disclosure for policy v
-                  {HUMAN_CREATED_FILM_POLICY_VERSION}. It cannot be approved — reject it or ask the filmmaker to
-                  resubmit with the disclosure completed.
+                  {revisionRequiresUpdatedDisclosure
+                    ? `This proposal materially changes the declared AI involvement, rights or ownership and needs an updated Human-Created Film Policy disclosure under policy v${HUMAN_CREATED_FILM_POLICY_VERSION}. It cannot be approved until the filmmaker resubmits with that confirmation.`
+                    : "This proposal has no documented Human-Created Film Policy disclosure on the approved film or in the proposal, so it cannot be approved. Reject it or ask the filmmaker to confirm a disclosure."}
                 </Alert>
               ) : null}
 
@@ -436,20 +442,24 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                       <div className="text-[13px]">
                         <dt className="text-muted">Human-Created Film Policy disclosure (in this proposal)</dt>
                         <dd className="mt-0.5 text-secondary">
-                          {revisionDeclarationCurrent
-                            ? `${AI_VISUAL_USE_LABELS[proposed.ai_visual_use]} · disclosed ${formatDateTime(pendingRevision.ai_confirmed_at)} · policy v${pendingRevision.ai_policy_version}`
-                            : "Missing or outdated — approval is blocked until the filmmaker resubmits with a current disclosure."}
+                          {effectiveRevisionDisclosure && revisionDisclosure
+                            ? `${AI_VISUAL_USE_LABELS[effectiveRevisionDisclosure.use]} · ${
+                                revisionDisclosure.source === "inherited"
+                                  ? "inherited from approved film"
+                                  : "confirmed in this revision"
+                              } · policy v${effectiveRevisionDisclosure.policyVersion} · confirmed ${formatDateTime(effectiveRevisionDisclosure.confirmedAt)}`
+                            : "Missing or outdated — approval is blocked until the filmmaker provides a valid disclosure."}
                         </dd>
                       </div>
-                      {proposed.ai_visual_use !== "none" && proposed.ai_visual_use_explanation ? (
+                      {effectiveRevisionUse !== "none" && (proposed.ai_visual_use_explanation || effectiveRevisionDisclosure?.explanation) ? (
                         <div className="text-[13px]">
                           <dt className="text-muted">AI use explanation (in this proposal)</dt>
                           <dd className="mt-0.5 whitespace-pre-line text-secondary">
-                            {proposed.ai_visual_use_explanation}
+                            {proposed.ai_visual_use_explanation || effectiveRevisionDisclosure?.explanation}
                           </dd>
                         </div>
                       ) : null}
-                      {proposed.ai_visual_use === "substantial" ? (
+                      {effectiveRevisionUse === "substantial" ? (
                         <div className="text-[13px]">
                           <dt className="text-muted">Policy warning</dt>
                           <dd className="mt-0.5 text-secondary">
@@ -484,8 +494,8 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 </div>
               ) : (
                 <Alert tone="error" className="mt-4">
-                  This proposal is invalid or is missing a current Human-Created Film Policy AI disclosure, so it
-                  cannot be approved. Reject it and ask the filmmaker to resubmit with the disclosure completed.
+                  This proposal is incomplete and cannot be approved. Reject it or ask the filmmaker to resubmit
+                  with the required fields completed.
                 </Alert>
               )}
 
