@@ -43,17 +43,16 @@ export async function getHomeData(): Promise<HomeData> {
   ]);
 
   const allFilms = (allRes.data ?? []) as unknown as PublishedFilm[];
-  const recent = allFilms.slice(0, 8);
+  const recent = allFilms.slice(0, 12);
 
   // Short Films row: only render when it adds real value. If every published
-  // film is already a short and the catalogue is small, this row would simply
-  // duplicate "Recently Added", so omit it instead of repeating the catalogue.
+  // film is already a short, this row would simply duplicate "Recently Added",
+  // so omit it until the catalogue also contains longer films.
   const allShort = allFilms.filter(
     (film) => typeof film.runtime_minutes === "number" && film.runtime_minutes < 20,
   );
   const allAreShort = allFilms.length > 0 && allShort.length === allFilms.length;
-  const shortFilms =
-    allShort.length < 2 || (allAreShort && allFilms.length <= 12) ? [] : allShort.slice(0, 12);
+  const shortFilms = allAreShort || allShort.length < 2 ? [] : allShort.slice(0, 12);
 
   // Genre rows only from real published films; omit genres that cover (almost)
   // the whole catalogue, require at least two titles, avoid duplicate sets and

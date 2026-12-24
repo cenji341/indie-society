@@ -23,7 +23,8 @@ export async function proxy(request: NextRequest) {
   const isHttps =
     request.nextUrl.protocol === "https:" ||
     request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
-  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  // Web-standard base64 keeps the proxy portable across Node and edge runtimes.
+  const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp({ nonce, isDev, isHttps, supabaseUrl: SUPABASE_URL });
 
   const requestHeaders = new Headers(request.headers);
