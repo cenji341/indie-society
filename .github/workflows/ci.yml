@@ -19,6 +19,12 @@ jobs:
     name: Verify (no deployment)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      APP_ENV: test
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.DEV_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,9 +59,3 @@ jobs:
 
       - name: Production build with isolated test configuration
         run: pnpm build
-        env:
-          APP_ENV: test
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.DEV_SUPABASE_PUBLISHABLE_KEY }}
-          NEXT_PUBLIC_SITE_URL: http://localhost:3000
-          NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE

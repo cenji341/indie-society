@@ -153,14 +153,22 @@ export function assertEnvironmentSafety(env = process.env) {
 export function loadEnvironment(kind, { required = true } = {}) {
   if (!APP_ENVIRONMENTS.includes(kind)) throw new Error(`Unknown environment: ${kind}`);
   const file = path.join(ROOT, ENV_FILES[kind]);
-  const fromFile = readEnvFile(file, { required: required && (kind !== "production" || fs.existsSync(file)) });
+  const fileExists = fs.existsSync(file);
+  const fromFile = readEnvFile(file, { required: false });
+  if (kind !== "production" && Object.keys(fromFile).length === 0) {
+    // Local profiles require their env file. CI may provide the same guarded
+    // variables directly in process.env with a matching APP_ENV instead.
+    if (process.env.APP_ENV !== kind) {
+      throw new Error(
+        `Missing ${ENV_FILES[kind]}. Copy the template from .env.example and configure isolated ${kind} values (or set APP_ENV=${kind} with matching environment variables in CI).`,
+      );
+    }
+  }
+  void fileExists;
   const env =
     kind === "production"
       ? { ...fromFile, ...process.env, APP_ENV: "production" }
       : { ...process.env, ...fromFile, APP_ENV: kind };
-  if (kind !== "production" && Object.keys(fromFile).length === 0) {
-    throw new Error(`Missing ${ENV_FILES[kind]}. Copy the template from .env.example and configure isolated ${kind} values.`);
-  }
   assertEnvironmentSafety(env);
   return { env, file, kind, projectRef: extractSupabaseProjectRef(env.NEXT_PUBLIC_SUPABASE_URL) || env.SUPABASE_PROJECT_REF };
 }
