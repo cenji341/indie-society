@@ -258,7 +258,8 @@ Remove-Item Env:PRODUCTION_RELEASE_APPROVED
   bindings/secrets/cron trigger/KV/Images/assets). Types are generated under `.cloudflare/` (gitignored).
 - Staging Worker: `indie-society-staging` at
   `https://indie-society-staging.crazzycarter341.workers.dev`; current version
-  `573da485-ecad-490b-8be2-a3c1d7d64279` (smoke 19/19); smoke with `node scripts/staging-smoke.mjs`.
+  `211d971f-5866-4c54-9fb2-d071c0acc245` (deployed from `main` via GitHub workflow, smoke 19/19); smoke
+  with `node scripts/staging-smoke.mjs`.
 - Production Worker: `indie-society` serving `https://indiesociety.online` via Worker routes for apex/www
   (production `workers.dev` subdomain disabled); current launch version
   `b92a1bc4-ca41-486b-ac8f-df77bb92f787`.
