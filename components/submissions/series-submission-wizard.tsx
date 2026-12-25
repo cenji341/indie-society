@@ -45,6 +45,7 @@ import {
 } from "@/lib/utils/storage";
 import type { Genre } from "@/types/domain";
 import { useUnsavedChangesWarning } from "./use-unsaved-changes";
+import { recordDraftSavedTime, useDraftSavedTime } from "./use-draft-saved-time";
 
 export interface SeriesWizardSeason {
   localId: string;
@@ -188,11 +189,13 @@ export function SeriesSubmissionWizard({
   initial,
   genres,
   userId,
+  initialSavedAt = null,
 }: {
   mode: "new" | "edit";
   initial: SeriesWizardInitial;
   genres: Genre[];
   userId: string;
+  initialSavedAt?: string | null;
 }) {
   const router = useRouter();
   const [seriesId, setSeriesId] = useState<string | undefined>(initial.seriesId);
@@ -209,8 +212,12 @@ export function SeriesSubmissionWizard({
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState<string[]>([]);
   const [globalError, setGlobalError] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(initialSavedAt);
+  const persistedSavedAt = useDraftSavedTime(
+    seriesId ?? initial.seriesId ? `indie:series-draft-saved:${seriesId ?? initial.seriesId}` : null,
+  );
+  const effectiveSavedAt = dirty ? savedAt : (savedAt ?? persistedSavedAt ?? initialSavedAt);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   const [guidelinesAccepted, setGuidelinesAccepted] = useState(false);
@@ -219,6 +226,7 @@ export function SeriesSubmissionWizard({
   const actionLockRef = useRef(false);
 
   useUnsavedChangesWarning(dirty && !busy);
+
 
   const markDirty = () => {
     setDirty(true);
@@ -369,7 +377,9 @@ export function SeriesSubmissionWizard({
       }
       setEpisodes(updatedEpisodes);
       setDirty(false);
-      setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+      const savedTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      setSavedAt(savedTime);
+      recordDraftSavedTime(`indie:series-draft-saved:${id}`, savedTime);
       if (!silent && !initial.seriesId) window.history.replaceState(null, "", `/submit/series/${id}`);
       return { seriesId: id, episodes: updatedEpisodes };
     } catch {
@@ -510,7 +520,7 @@ export function SeriesSubmissionWizard({
           </ul>
         </Alert>
       ) : null}
-      {savedAt ? <Alert tone="success">Draft saved at {savedAt}.</Alert> : null}
+      {effectiveSavedAt ? <Alert tone="success">Draft saved at {effectiveSavedAt}.</Alert> : null}
 
       <nav aria-label="Series submission steps" className="no-scrollbar flex gap-1 overflow-x-auto pb-1">
         {STEPS.map((item) => (

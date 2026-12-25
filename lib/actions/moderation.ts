@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth/session";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/validation/moderation";
 import { reportUpdateSchema } from "@/lib/validation/community";
 import { revisionProposedDataSchema } from "@/lib/validation/film";
+import { evaluateRevisionDisclosure, revisionApprovalBlocker } from "@/lib/policy/revision-disclosure";
 import { extensionOf } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { FilmRow, FilmRevisionRow } from "@/types/domain";
@@ -364,24 +366,57 @@ export async function reviewRevisionAction(
 
   const { data: revisionRow } = await supabase
     .from("film_revisions")
-    .select("id, film_id, proposed_data, status, submitted_by")
+    .select(
+      "id, film_id, proposed_data, status, submitted_by, ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, ai_disclosure_source, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at",
+    )
     .eq("id", revisionId)
     .maybeSingle();
   const revision = revisionRow as unknown as Pick<
     FilmRevisionRow,
-    "id" | "film_id" | "proposed_data" | "status" | "submitted_by"
+    | "id"
+    | "film_id"
+    | "proposed_data"
+    | "status"
+    | "submitted_by"
+    | "ai_visual_use"
+    | "ai_visual_use_explanation"
+    | "ai_policy_version"
+    | "ai_confirmed_at"
+    | "ai_disclosure_source"
+    | "no_ai_visuals_confirmed"
+    | "no_ai_policy_version"
+    | "no_ai_confirmed_at"
   > | null;
   if (!revision) return { error: "Revision not found." };
   if (revision.status !== "pending") return { error: "This revision has already been reviewed." };
 
   const { data: filmRow } = await supabase
     .from("films")
-    .select("id, slug, title, publication_status, moderation_status, poster_path, poster_public_path")
+    .select(
+      "id, slug, title, publication_status, moderation_status, poster_path, poster_public_path, owner_id, ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at, is_original_work, has_artwork_permission, guidelines_accepted_at",
+    )
     .eq("id", revision.film_id)
     .maybeSingle();
   const film = filmRow as unknown as Pick<
     FilmRow,
-    "id" | "slug" | "title" | "publication_status" | "moderation_status" | "poster_path" | "poster_public_path"
+    | "id"
+    | "slug"
+    | "title"
+    | "publication_status"
+    | "moderation_status"
+    | "poster_path"
+    | "poster_public_path"
+    | "owner_id"
+    | "ai_visual_use"
+    | "ai_visual_use_explanation"
+    | "ai_policy_version"
+    | "ai_confirmed_at"
+    | "no_ai_visuals_confirmed"
+    | "no_ai_policy_version"
+    | "no_ai_confirmed_at"
+    | "is_original_work"
+    | "has_artwork_permission"
+    | "guidelines_accepted_at"
   > | null;
   if (!film) return { error: "The film for this revision no longer exists." };
 
@@ -395,11 +430,11 @@ export async function reviewRevisionAction(
   if (decision === "approved") {
     const proposed = revisionProposedDataSchema.safeParse(revision.proposed_data);
     if (!proposed.success) {
-      return {
-        error:
-          "This proposal is incomplete or is missing the current Human-Created Film Policy AI disclosure, so it cannot be approved. Reject it or ask the filmmaker to resubmit.",
-      };
+      return { error: revisionApprovalBlocker(false, null) ?? "This proposal is incomplete." };
     }
+    const disclosure = evaluateRevisionDisclosure(film, revision);
+    const blocker = revisionApprovalBlocker(true, disclosure);
+    if (blocker) return { error: blocker };
     const data = proposed.data;
 
     if (film.publication_status === "published") {
@@ -466,12 +501,9 @@ export async function reviewRevisionAction(
 
   refreshAdmin(film.id);
   refreshPublicCatalogue(film.slug);
-  return {
-    success:
-      decision === "approved"
-        ? "Proposed changes approved and applied to the film."
-        : "Proposed changes rejected. Feedback has been sent to the filmmaker.",
-  };
+  // Redirect with a flash marker so the confirmation remains visible after the
+  // reviewed proposal card unmounts.
+  redirect(`/admin/submissions/${film.id}?revision=${decision}`);
 }
 
 /* -------------------------------------------------------------------------- */

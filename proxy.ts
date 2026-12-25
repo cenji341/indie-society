@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
-import { hasSupabaseAuthCookie } from "@/lib/supabase/auth-cookie";
+import { hasSupabaseAuthCookie, supabaseSessionNeedsRefresh } from "@/lib/supabase/auth-cookie";
 import { buildCsp, SECURITY_HEADERS } from "@/lib/security/csp";
 import { resolveAppEnvironment } from "@/lib/config/environment";
 
@@ -59,6 +59,16 @@ export async function proxy(request: NextRequest) {
       url.search = `?next=${encodeURIComponent(pathname + search)}`;
       return finish(NextResponse.redirect(url));
     }
+    return finish(response);
+  }
+
+  // Avoid a duplicate Supabase Auth network request on every authenticated
+  // navigation/prefetch/action. If the access token is still valid, protected
+  // pages and layouts enforce authorization via getAuthContext(); the proxy
+  // only contacts Supabase Auth to refresh an expiring session or to redirect
+  // signed-in visitors away from the login/signup pages.
+  const isAuthPage = pathname === "/login" || pathname === "/signup";
+  if (!isAuthPage && !supabaseSessionNeedsRefresh(request.cookies.getAll())) {
     return finish(response);
   }
 

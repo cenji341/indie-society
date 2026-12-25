@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/series", label: "Series" },
   { href: "/filmmakers", label: "Filmmakers" },
   { href: "/about", label: "About" },
+  { href: "/support", label: "Support" },
 ];
 
 export function DesktopNav() {

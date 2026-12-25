@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SignupForm } from "@/components/auth/signup-form";
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
 
 export const metadata: Metadata = {
   title: "Create an account",
@@ -19,7 +20,10 @@ export default function SignupPage() {
         </p>
       </div>
 
-      <SignupForm />
+      <OAuthButtons intent="signup" />
+      <div className="mt-5">
+        <SignupForm />
+      </div>
 
       <div className="mt-6 border-t border-border-subtle pt-5 text-center text-sm text-secondary">
         Already a member?{" "}

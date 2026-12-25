@@ -1,10 +1,6 @@
 import { z } from "zod";
 import { optionalHttpsUrlSchema, optionalTrailerUrlSchema } from "./urls";
-import {
-  AI_VISUAL_USE_OPTIONS,
-  AI_VISUAL_USE_REQUIRED_ERROR,
-  HUMAN_CREATED_FILM_POLICY_VERSION,
-} from "@/lib/policy/ai-visuals";
+import { AI_VISUAL_USE_OPTIONS, AI_VISUAL_USE_REQUIRED_ERROR } from "@/lib/policy/ai-visuals";
 
 export const CREDIT_TYPES = ["director", "writer", "producer", "cast", "other"] as const;
 export type CreditType = (typeof CREDIT_TYPES)[number];
@@ -231,6 +227,45 @@ export type SubmissionPayload = {
 };
 
 /**
+ * Validation for a revision proposal. Ordinary revisions inherit the approved
+ * film's Human-Created Film Policy disclosure, so the AI answer is not required
+ * here; the server action requires a current confirmation only when a material
+ * change (or a missing original disclosure) requires one.
+ */
+export const revisionSubmissionSchema = z
+  .object({
+    basic: basicInfoSchema,
+    credits: creditsSchema,
+    media: mediaSchema,
+    declarations: declarationsSchema,
+    creativeProcessNotes: creativeProcessNotesSchema.default(""),
+    guidelinesAccepted: z.boolean().default(false),
+  })
+  .superRefine((data, ctx) => {
+    if (data.basic.additionalGenreIds.includes(data.basic.primaryGenreId)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["basic", "additionalGenreIds"],
+        message: "The primary genre cannot also be listed as an additional genre",
+      });
+    }
+    if (!data.declarations.isOriginalWork) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["declarations", "isOriginalWork"],
+        message: "Confirm that this is your original work or that you are authorised to submit it.",
+      });
+    }
+    if (!data.declarations.hasArtworkPermission) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["declarations", "hasArtworkPermission"],
+        message: "Confirm that you have permission to use the supplied artwork.",
+      });
+    }
+  });
+
+/**
  * Looser schema used when persisting a work-in-progress draft. It only requires
  * a title; every other field must still respect database limits when present.
  */
@@ -383,9 +418,19 @@ export const revisionProposedDataSchema = z.object({
   has_mature_content: z.boolean(),
   has_graphic_violence: z.boolean(),
   has_sensitive_subject: z.boolean(),
-  ai_visual_use: z.enum(AI_VISUAL_USE_OPTIONS),
-  ai_visual_use_explanation: z.string().trim().max(FILM_LIMITS.aiVisualUseExplanationMax).default(""),
-  ai_policy_version: z.literal(HUMAN_CREATED_FILM_POLICY_VERSION).optional(),
-  ai_confirmed_at: z.string().trim().optional(),
+  // The disclosure may be absent on legacy/ordinary proposals that inherit the
+  // approved film's documented disclosure. When present, null explanations are
+  // normalised because the database trigger serialises "none" as JSON null.
+  ai_visual_use: z.enum(AI_VISUAL_USE_OPTIONS).nullish(),
+  ai_visual_use_explanation: z
+    .string()
+    .trim()
+    .max(FILM_LIMITS.aiVisualUseExplanationMax)
+    .nullish()
+    .transform((value) => value ?? ""),
+  // Accept legacy policy versions: an inherited disclosure remains valid even
+  // when it was recorded under an earlier policy version.
+  ai_policy_version: z.string().trim().min(1).max(80).nullish(),
+  ai_confirmed_at: z.string().trim().min(1).nullish(),
 });
 export type RevisionProposedData = z.infer<typeof revisionProposedDataSchema>;

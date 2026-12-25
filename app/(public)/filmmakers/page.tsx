@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { ArrowUpRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
@@ -90,8 +91,8 @@ export default async function FilmmakersPage({
                       <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="flex min-w-0 flex-1 items-center gap-3">
                           {avatar ? (
-                            <Image
-                              src={avatar}
+                            <ResponsiveImage
+                              src={toOptimizedImageSrc(avatar) ?? avatar}
                               alt=""
                               width={48}
                               height={48}

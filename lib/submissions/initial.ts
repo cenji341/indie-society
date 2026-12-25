@@ -1,15 +1,21 @@
 import "server-only";
 import type { WizardInitial } from "@/components/submissions/submission-wizard";
 import { creditsFromRows, revisionProposedDataSchema } from "@/lib/validation/film";
+import {
+  extractDocumentedDisclosure,
+  extractProposedDisclosure,
+  normalizeAiExplanation,
+} from "@/lib/policy/revision-disclosure";
 import type { FilmCredit, FilmMediaRow, FilmRevisionRow, FilmRow } from "@/types/domain";
 
 /**
  * Builds the wizard's initial state from an owned film (and optional pending revision).
  *
- * Policy note: for revision proposals (`forRevision: true`), the Human-Created
- * Film Policy AI disclosure is reset to an unanswered state so the filmmaker
- * must actively disclose AI use for the new visual materials — even though the
- * approved film already carries a disclosure. Disclosures are never preselected.
+ * Policy note: for revision proposals (`forRevision: true`), an ordinary revision
+ * inherits the approved film's documented Human-Created Film Policy disclosure
+ * (including a legacy policy version). The disclosure is only left unanswered
+ * when the approved film has no documented disclosure, in which case the server
+ * requires a new confirmation. New submissions still start unanswered.
  */
 export function buildWizardInitial(
   film: FilmRow,
@@ -20,6 +26,14 @@ export function buildWizardInitial(
   options?: { forRevision?: boolean },
 ): WizardInitial {
   const forRevision = options?.forRevision === true;
+  const documentedOriginal = forRevision ? extractDocumentedDisclosure(film) : null;
+
+  const inheritedAiVisualUse = forRevision
+    ? (documentedOriginal?.use ?? "")
+    : (film.ai_visual_use ?? "");
+  const inheritedAiExplanation = forRevision
+    ? (documentedOriginal?.explanation ?? "")
+    : (film.ai_visual_use_explanation ?? "");
 
   const base: WizardInitial = {
     title: film.title,
@@ -44,6 +58,7 @@ export function buildWizardInitial(
     trailerUrl: film.trailer_url ?? "",
     viewingUrl: film.viewing_url ?? "",
     officialWebsiteUrl: film.official_website_url ?? "",
+    guidelinesAccepted: forRevision ? Boolean(film.guidelines_accepted_at) : false,
     declarations: {
       isOriginalWork: film.is_original_work,
       hasArtworkPermission: film.has_artwork_permission,
@@ -51,9 +66,8 @@ export function buildWizardInitial(
       hasMatureContent: film.has_mature_content,
       hasGraphicViolence: film.has_graphic_violence,
       hasSensitiveSubject: film.has_sensitive_subject,
-      // Active disclosure is required; never pre-answer for a revision.
-      aiVisualUse: forRevision ? "" : (film.ai_visual_use ?? ""),
-      aiVisualUseExplanation: forRevision ? "" : (film.ai_visual_use_explanation ?? ""),
+      aiVisualUse: inheritedAiVisualUse,
+      aiVisualUseExplanation: inheritedAiExplanation,
     },
   };
 
@@ -61,6 +75,11 @@ export function buildWizardInitial(
   const parsed = revisionProposedDataSchema.safeParse(pendingRevision.proposed_data);
   if (!parsed.success) return base;
   const data = parsed.data;
+  const pendingDisclosure = extractProposedDisclosure(pendingRevision.proposed_data);
+  const proposedAiUse = pendingDisclosure?.use ?? inheritedAiVisualUse;
+  const proposedAiExplanation = pendingDisclosure
+    ? normalizeAiExplanation(pendingDisclosure.use, pendingDisclosure.explanation)
+    : inheritedAiExplanation;
   return {
     title: data.title,
     tagline: data.tagline,
@@ -89,6 +108,7 @@ export function buildWizardInitial(
     trailerUrl: data.trailer_url,
     viewingUrl: data.viewing_url,
     officialWebsiteUrl: data.official_website_url,
+    guidelinesAccepted: base.guidelinesAccepted,
     declarations: {
       isOriginalWork: data.is_original_work,
       hasArtworkPermission: data.has_artwork_permission,
@@ -96,9 +116,9 @@ export function buildWizardInitial(
       hasMatureContent: data.has_mature_content,
       hasGraphicViolence: data.has_graphic_violence,
       hasSensitiveSubject: data.has_sensitive_subject,
-      // Reset even if the previous proposal included a disclosure.
-      aiVisualUse: "",
-      aiVisualUseExplanation: "",
+      // Preserve the pending proposal's disclosure instead of resetting it.
+      aiVisualUse: proposedAiUse,
+      aiVisualUseExplanation: proposedAiExplanation,
     },
   };
 }

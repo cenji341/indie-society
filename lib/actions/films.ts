@@ -12,8 +12,13 @@ import {
   creditsSchema,
   declarationsSchema,
   FILM_LIMITS,
-  submissionReviewSchema,
+  revisionSubmissionSchema,
 } from "@/lib/validation/film";
+import {
+  detectRevisionMaterialChanges,
+  extractDocumentedDisclosure,
+  normalizeAiExplanation,
+} from "@/lib/policy/revision-disclosure";
 import { optionalHttpsUrlSchema, optionalTrailerUrlSchema } from "@/lib/validation/urls";
 import { isOwnedMediaPath } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
@@ -291,7 +296,19 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
         display_order: index,
       })),
     );
-    if (mediaError) return { ok: false, filmId: id, error: "We couldn't save the stills for this draft. Please try again." };
+    if (mediaError) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          event: "save_draft_stills_failed",
+          code: mediaError.code ?? null,
+          message: mediaError.message ?? null,
+          details: mediaError.details ?? null,
+          hint: mediaError.hint ?? null,
+        }),
+      );
+      return { ok: false, filmId: id, error: "We couldn't save the stills for this draft. Please try again." };
+    }
   }
 
   // Clean up objects that were removed from the draft (and are not referenced elsewhere).
@@ -412,6 +429,8 @@ export interface RevisionSubmitPayload {
   releaseInfo: string;
   creativeProcessNotes: string;
   guidelinesAccepted: boolean;
+  /** Required only when the revision changes AI/rights/ownership or the original disclosure is missing. */
+  aiDisclosureConfirmed?: boolean;
 }
 
 export async function submitRevisionAction(payload: RevisionSubmitPayload): Promise<ActionResult> {
@@ -421,21 +440,17 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
   const filmIdParsed = z.uuid().safeParse(payload.filmId);
   if (!filmIdParsed.success) return { ok: false, message: "Invalid film." };
 
-  let declarationsError: string | null = null;
-  if (!payload.declarations.aiVisualUse) {
-    declarationsError = "Complete the Human-Created Film Policy disclosure before submitting.";
-  }
-  const parsed = submissionReviewSchema.safeParse({
+  const parsed = revisionSubmissionSchema.safeParse({
     basic: payload.basic,
     credits: payload.credits,
     media: payload.media,
     declarations: payload.declarations,
     creativeProcessNotes: payload.creativeProcessNotes ?? "",
-    guidelinesAccepted: payload.guidelinesAccepted === true ? true : false,
+    guidelinesAccepted: payload.guidelinesAccepted === true,
   });
   if (!parsed.success) {
     const first = parsed.error.issues[0];
-    return { ok: false, message: first?.message ?? declarationsError ?? "Please complete all required fields before submitting." };
+    return { ok: false, message: first?.message ?? "Please complete all required fields before submitting." };
   }
   if (payload.productionCompany.trim().length > 150) return { ok: false, message: "Production company must be 150 characters or fewer." };
   if (payload.releaseInfo.trim().length > 500) return { ok: false, message: "Release information must be 500 characters or fewer." };
@@ -450,19 +465,81 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
   const supabase = await createClient();
   const { data: filmRow } = await supabase
     .from("films")
-    .select("id, owner_id, moderation_status, slug")
+    .select(
+      "id, owner_id, moderation_status, slug, ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, no_ai_visuals_confirmed, no_ai_policy_version, no_ai_confirmed_at, is_original_work, has_artwork_permission, guidelines_accepted_at",
+    )
     .eq("id", filmIdParsed.data)
     .maybeSingle();
-  const film = filmRow as unknown as Pick<FilmRow, "id" | "owner_id" | "moderation_status" | "slug"> | null;
+  const film = filmRow as unknown as Pick<
+    FilmRow,
+    | "id"
+    | "owner_id"
+    | "moderation_status"
+    | "slug"
+    | "ai_visual_use"
+    | "ai_visual_use_explanation"
+    | "ai_policy_version"
+    | "ai_confirmed_at"
+    | "no_ai_visuals_confirmed"
+    | "no_ai_policy_version"
+    | "no_ai_confirmed_at"
+    | "is_original_work"
+    | "has_artwork_permission"
+    | "guidelines_accepted_at"
+  > | null;
   if (!film || film.owner_id !== uid) return { ok: false, message: "Film not found." };
   if (film.moderation_status !== "approved") {
     return { ok: false, message: "Only approved films accept revision proposals. Edit your draft or submission instead." };
+  }
+
+  const originalDisclosure = extractDocumentedDisclosure(film);
+  const policyProposal = {
+    ai_visual_use: declarations.aiVisualUse || null,
+    ai_visual_use_explanation: declarations.aiVisualUseExplanation,
+    is_original_work: declarations.isOriginalWork,
+    has_artwork_permission: declarations.hasArtworkPermission,
+  };
+  const materialChanges = detectRevisionMaterialChanges(film, policyProposal);
+  const needsUpdatedDisclosure =
+    !originalDisclosure ||
+    materialChanges.aiDisclosureChanged ||
+    materialChanges.rightsChanged ||
+    materialChanges.ownershipChanged;
+
+  if (needsUpdatedDisclosure) {
+    if (!declarations.aiVisualUse) {
+      return {
+        ok: false,
+        message: originalDisclosure
+          ? "Choose and confirm an updated Human-Created Film Policy disclosure for these changes."
+          : "This film has no documented original Human-Created Film Policy disclosure on record. Complete and confirm the disclosure before submitting this revision.",
+      };
+    }
+    if (payload.aiDisclosureConfirmed !== true) {
+      return {
+        ok: false,
+        message: "Confirm the updated Human-Created Film Policy disclosure before submitting this revision.",
+      };
+    }
+  }
+  if (!film.guidelines_accepted_at && parsed.data.guidelinesAccepted !== true) {
+    return {
+      ok: false,
+      message: "Confirm that you have read and agree to the submission guidelines before submitting this revision.",
+    };
   }
 
   const genreIds = [...new Set([basic.primaryGenreId, ...basic.additionalGenreIds])];
   const { data: genreRows } = await supabase.from("genres").select("id").in("id", genreIds);
   const validIds = new Set(((genreRows ?? []) as Array<{ id: string }>).map((row) => row.id));
   if (!validIds.has(basic.primaryGenreId)) return { ok: false, message: "Choose a valid primary genre." };
+
+  const effectiveAiVisualUse = needsUpdatedDisclosure
+    ? declarations.aiVisualUse
+    : (originalDisclosure?.use ?? declarations.aiVisualUse);
+  const effectiveAiExplanation = needsUpdatedDisclosure
+    ? normalizeAiExplanation(effectiveAiVisualUse, declarations.aiVisualUseExplanation)
+    : (originalDisclosure?.explanation ?? "");
 
   const proposedData = {
     title: basic.title,
@@ -493,14 +570,12 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
     has_mature_content: declarations.hasMatureContent,
     has_graphic_violence: declarations.hasGraphicViolence,
     has_sensitive_subject: declarations.hasSensitiveSubject,
-    // Required Human-Created Film Policy disclosure (enforced server-side by
-    // schema and by the film_revisions trigger + review_film_revision RPC). The
-    // trigger records the canonical policy version and confirmation timestamp.
-    ai_visual_use: declarations.aiVisualUse,
-    ai_visual_use_explanation:
-      declarations.aiVisualUse === "minor_supporting" || declarations.aiVisualUse === "substantial"
-        ? declarations.aiVisualUseExplanation
-        : "",
+    // Ordinary revisions inherit the approved film's documented disclosure; the
+    // database trigger copies the original policy version and confirmation
+    // timestamp. Material changes carry an explicit current-disclosure confirmation.
+    ai_visual_use: effectiveAiVisualUse,
+    ai_visual_use_explanation: effectiveAiExplanation,
+    ...(needsUpdatedDisclosure ? { ai_disclosure_confirmed: true } : {}),
   };
 
   const { data: existingRev } = await supabase

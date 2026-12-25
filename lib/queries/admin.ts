@@ -36,7 +36,7 @@ export async function getAdminCounts(): Promise<AdminFilmCounts> {
   function buildQuery(table: string) {
     return supabase.from(table).select("id", { count: "exact", head: true });
   }
-  const [pending, approved, rejected, changes, drafts, published, users, filmmakers, openReports] =
+  const [pending, approved, rejected, changes, drafts, published, users, filmmakers, openReports, pendingRevisions] =
     await Promise.all([
       count("films", (q) => q.eq("moderation_status", "pending_review")),
       count("films", (q) => q.eq("moderation_status", "approved")),
@@ -47,12 +47,13 @@ export async function getAdminCounts(): Promise<AdminFilmCounts> {
       count("profiles"),
       count("profiles", (q) => q.eq("role", "filmmaker")),
       count("reports", (q) => q.in("status", ["open", "under_review"])),
+      count("film_revisions", (q) => q.eq("status", "pending")),
     ]);
   return {
     pending: pending.count ?? 0,
     approved: approved.count ?? 0,
     rejected: rejected.count ?? 0,
-    changes: changes.count ?? 0,
+    changes: (changes.count ?? 0) + (pendingRevisions.count ?? 0),
     drafts: drafts.count ?? 0,
     published: published.count ?? 0,
     users: users.count ?? 0,
@@ -108,13 +109,32 @@ export async function listAdminSubmissions(
   const from = (safePage - 1) * ADMIN_PAGE_SIZE;
   const to = from + ADMIN_PAGE_SIZE - 1;
 
+  const { data: pendingRevisionRows } = await supabase
+    .from("film_revisions")
+    .select("film_id")
+    .eq("status", "pending");
+  const pendingRevisionIds = [
+    ...new Set(((pendingRevisionRows ?? []) as Array<{ film_id: string }>).map((row) => row.film_id)),
+  ];
+  const pendingRevisionFilms = new Set<string>(pendingRevisionIds);
+
   let query = supabase
     .from("films")
     .select(
       "id, title, slug, moderation_status, publication_status, submitted_at, updated_at, runtime_minutes, release_year, poster_path, source_type, owner:profiles!films_owner_id_fkey(display_name, username), primary_genre:genres!films_primary_genre_id_fkey(name)",
       { count: "exact" },
     );
-  if (status !== "all") query = query.eq("moderation_status", status);
+  if (status === "changes_requested") {
+    // Pending revisions of approved films are queue items awaiting staff review,
+    // alongside submissions on which a moderator requested changes.
+    if (pendingRevisionIds.length > 0) {
+      query = query.or(`moderation_status.eq.changes_requested,id.in.(${pendingRevisionIds.join(",")})`);
+    } else {
+      query = query.eq("moderation_status", "changes_requested");
+    }
+  } else if (status !== "all") {
+    query = query.eq("moderation_status", status);
+  }
   const { data, count, error } = await query
     .order("submitted_at", { ascending: false, nullsFirst: false })
     .order("updated_at", { ascending: false })
@@ -122,18 +142,6 @@ export async function listAdminSubmissions(
   if (error) throw new Error("Unable to load the moderation queue.");
 
   const rows = (data ?? []) as unknown as RawQueueRow[];
-  const pendingRevisionFilms = new Set<string>();
-  if (rows.length > 0) {
-    const { data: revs } = await supabase
-      .from("film_revisions")
-      .select("film_id")
-      .eq("status", "pending")
-      .in(
-        "film_id",
-        rows.map((row) => row.id),
-      );
-    for (const rev of (revs ?? []) as Array<{ film_id: string }>) pendingRevisionFilms.add(rev.film_id);
-  }
 
   const total = count ?? 0;
   return {

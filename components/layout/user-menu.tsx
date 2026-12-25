@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { ChevronDown, LayoutDashboard, LogOut, Settings, Star, Film, Shield, Bell } from "lucide-react";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,8 +48,15 @@ export function UserMenu({
           aria-label={`Account menu for ${displayName}`}
         >
           {avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatarUrl} alt="" className="h-6 w-6 rounded-full object-cover" />
+            <ResponsiveImage
+              src={avatarUrl}
+              alt=""
+              width={24}
+              height={24}
+              sizes="24px"
+              priority
+              className="h-6 w-6 rounded-full object-cover"
+            />
           ) : (
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-elevated text-[10px] font-semibold text-secondary">
               {getInitials(displayName)}

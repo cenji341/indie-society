@@ -116,7 +116,7 @@ test("Public catalogue — film-first homepage, published curated films and hone
   await expect(page.getByText("Human-Created Film").first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Watch film/i }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /More info/i }).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Recently Added" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recently Added", exact: true })).toBeVisible();
   // With a small all-short catalogue, duplicate "Short Films" and dominant
   // "Animation films" rows are intentionally omitted; distinct genre rows stay.
   await expect(page.getByRole("heading", { name: "Short Films" })).toHaveCount(0);
@@ -914,7 +914,7 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
     publicPage.getByRole("link", { name: "Sign in to save this film to your watchlist" }).first(),
   ).toBeVisible();
   await expect(publicPage.getByRole("heading", { name: "Featured Films" })).toBeVisible();
-  await expect(publicPage.getByRole("heading", { name: "Recently Added" })).toBeVisible();
+  await expect(publicPage.getByRole("heading", { name: "Recently Added", exact: true })).toBeVisible();
   // All published films are short in the small test catalogue, so the duplicate Short Films row is omitted.
   await expect(publicPage.getByRole("heading", { name: "Short Films" })).toHaveCount(0);
   await expect(publicPage.getByRole("heading", { name: "Drama films" })).toBeVisible();
@@ -1044,6 +1044,9 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   expect(cspViolations).toEqual([]);
 
   // Filmmaker changes their email notification preference through the settings UI.
+  // New accounts default to enabled, but the signup safety step earlier in this
+  // test opted the synthetic account out; re-enable it before checking the UI.
+  await admin.from("profiles").update({ email_notifications_enabled: true }).eq("id", filmmakerUserId);
   const filmmakerCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   contextsToClose.push(filmmakerCtx);
   const filmmakerPage = await filmmakerCtx.newPage();
@@ -1061,25 +1064,6 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
     .single();
   expect(optedOutProfile?.email_notifications_enabled).toBe(false);
 
-  // While opted out, a new in-app notification does not enqueue an email.
-  const optedOutTitle = `Email preference opted-out ${STAMP}`;
-  const { data: optedOutNotification } = await admin
-    .from("notifications")
-    .insert({
-      user_id: filmmakerUserId,
-      type: "submission_received",
-      title: optedOutTitle,
-      body: "Should not be emailed while the preference is off.",
-      link_path: "/dashboard/notifications",
-    })
-    .select("id")
-    .single();
-  const { data: optedOutEmails } = await admin
-    .from("email_outbox")
-    .select("id")
-    .eq("notification_id", optedOutNotification!.id);
-  expect(optedOutEmails ?? []).toHaveLength(0);
-
   await filmmakerPage.reload();
   await expect(filmmakerPage.getByRole("checkbox", { name: /Email me about activity on Indie Society/ })).not.toBeChecked();
   await filmmakerPage.getByRole("checkbox", { name: /Email me about activity on Indie Society/ }).check();
@@ -1092,12 +1076,42 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
     .single();
   expect(optedInProfile?.email_notifications_enabled).toBe(true);
 
+  // A dedicated synthetic account on a non-reserved domain exercises the
+  // transactional outbox trigger; the main E2E account stays on the reserved
+  // `.test` domain so it can never queue provider-bound email.
+  const outboxUser = await createTestUser(admin, "e2eoutbox", "member", {
+    emailDomain: "indiesociety-mail.org",
+  });
+  createdUserIds.push(outboxUser.id);
+
+  // While opted out, a new in-app notification does not enqueue an email.
+  const optedOutTitle = `Email preference opted-out ${STAMP}`;
+  const { data: optedOutNotification } = await admin
+    .from("notifications")
+    .insert({
+      user_id: outboxUser.id,
+      type: "submission_received",
+      title: optedOutTitle,
+      body: "Should not be emailed while the preference is off.",
+      link_path: "/dashboard/notifications",
+    })
+    .select("id")
+    .single();
+  expect(optedOutNotification?.id).toBeTruthy();
+  const { data: optedOutEmails } = await admin
+    .from("email_outbox")
+    .select("id")
+    .eq("notification_id", optedOutNotification!.id);
+  expect(optedOutEmails ?? []).toHaveLength(0);
+
+  await admin.from("profiles").update({ email_notifications_enabled: true }).eq("id", outboxUser.id);
+
   // With email notifications enabled, the notification trigger snapshots one outbox row.
   const emailTitle = `Email preference test ${STAMP}`;
   const { data: emailNotification } = await admin
     .from("notifications")
     .insert({
-      user_id: filmmakerUserId,
+      user_id: outboxUser.id,
       type: "submission_received",
       title: emailTitle,
       body: "This notification should produce one queued email snapshot.",
@@ -1112,8 +1126,8 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
     .single();
   expect(queuedError).toBeNull();
   expect(queuedOutbox).toMatchObject({
-    user_id: filmmakerUserId,
-    recipient_email: FILMMAKER_EMAIL,
+    user_id: outboxUser.id,
+    recipient_email: outboxUser.email,
     status: "queued",
     title: emailTitle,
   });
@@ -1145,10 +1159,11 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
   await expect(emailRow).toContainText("simulated test delivery failure");
   await expect(emailRow).toContainText("failed");
   // Staff never see the full recipient address.
-  await expect(adminPage.getByText(FILMMAKER_EMAIL)).toHaveCount(0);
+  await expect(adminPage.getByText(outboxUser.email)).toHaveCount(0);
   const adminEmailsHtml = await adminPage.content();
+  expect(adminEmailsHtml).not.toContain(outboxUser.email);
   expect(adminEmailsHtml).not.toContain(FILMMAKER_EMAIL);
-  expect(adminEmailsHtml).toContain("e******@indiesociety.test");
+  expect(adminEmailsHtml).toContain("t******@indiesociety-mail.org");
 
   await emailRow.getByRole("button", { name: "Requeue" }).click();
   await expect(emailRow.getByRole("button", { name: "Requeued" })).toBeVisible();
@@ -1158,6 +1173,11 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
     .eq("id", queuedOutbox!.id)
     .single();
   expect(requeuedOutbox).toMatchObject({ status: "queued", attempts: 0, last_error: null, sent_at: null });
+  // Keep the requeued fixture away from any live scheduler until cleanup.
+  await admin
+    .from("email_outbox")
+    .update({ next_attempt_at: new Date(Date.now() + 3_600_000).toISOString() })
+    .eq("id", queuedOutbox!.id);
 });
 
 test("Workflow F — security boundaries in the browser and through the API", async ({ page, browser }) => {
@@ -1462,52 +1482,91 @@ test("Streaming layout — full-bleed film hero, dense poster rows/grid, rail Di
   contextsToClose.push(ctx);
   const page = await ctx.newPage();
 
-  // Clear the test film's featured flag so the hero uses the newest published
-  // catalogue films (multiple real slides/thumbnails) for this layout check.
-  await admin.from("films").update({ is_featured: false }).eq("id", filmId);
+  // Capture all featured placements, then temporarily clear the featured flags
+  // so the hero falls back to the newest published films (multiple real
+  // slides/thumbnails) for this layout check regardless of curation state.
+  const { data: placementsBefore, error: placementsError } = await admin
+    .from("films")
+    .select("id, is_featured, featured_order");
+  expect(placementsError).toBeNull();
+  const placements = (placementsBefore ?? []) as Array<{
+    id: string;
+    is_featured: boolean;
+    featured_order: number | null;
+  }>;
+  const featuredIds = placements.filter((row) => row.is_featured).map((row) => row.id);
+  if (featuredIds.length > 0) {
+    const { error: clearFeaturedError } = await admin
+      .from("films")
+      .update({ is_featured: false, featured_order: null })
+      .in("id", featuredIds);
+    expect(clearFeaturedError).toBeNull();
+  }
+  const restorePlacements = async () => {
+    for (const row of placements) {
+      if (!row.is_featured && row.featured_order === null) continue;
+      await admin
+        .from("films")
+        .update({ is_featured: row.is_featured, featured_order: row.featured_order })
+        .eq("id", row.id);
+    }
+  };
 
-  await page.goto("/");
-  const metrics = await page.evaluate(() => {
-    const hero = document.querySelector('section[aria-roledescription="carousel"]');
-    const row = document.querySelector('section[aria-labelledby="recent-films-heading"]');
-    const rail = document.querySelector('aside[aria-label="Desktop navigation"]');
-    const discord = rail?.querySelector('a[aria-label*="Discord"]');
-    const account = rail?.querySelector('a[aria-label="Log in"]');
-    const heroRect = hero?.getBoundingClientRect();
-    const rowRect = row?.getBoundingClientRect();
-    const railRect = rail?.getBoundingClientRect();
-    const discordRect = discord?.getBoundingClientRect();
-    const accountRect = account?.getBoundingClientRect();
-    const backdrop = hero?.querySelector("img");
-    const thumbs = document.querySelectorAll('button[aria-label^="Show featured film thumbnail"]').length;
-    return {
-      heroHeight: Math.round(heroRect?.height ?? 0),
-      heroWidth: Math.round(heroRect?.width ?? 0),
-      rowTop: Math.round(rowRect?.top ?? 0),
-      railWidth: Math.round(railRect?.width ?? 0),
-      discordAboveAccount: Boolean(discordRect && accountRect && discordRect.bottom <= accountRect.top),
-      heroImageLoaded: Boolean(backdrop && (backdrop as HTMLImageElement).complete && (backdrop as HTMLImageElement).naturalWidth > 0),
-      thumbnails: thumbs,
-      inlineSize: window.innerWidth,
-    };
-  });
-  expect(metrics.railWidth).toBe(64);
-  expect(metrics.heroHeight).toBeGreaterThanOrEqual(500);
-  expect(metrics.heroHeight).toBeLessThanOrEqual(650);
-  expect(metrics.heroWidth).toBeGreaterThanOrEqual(metrics.inlineSize - 64);
-  expect(metrics.rowTop).toBeLessThan(760);
-  expect(metrics.discordAboveAccount).toBe(true);
-  expect(metrics.heroImageLoaded).toBe(true);
-  expect(metrics.thumbnails).toBe(4);
+  try {
+    await page.goto("/");
+    const metrics = await page.evaluate(() => {
+      const hero = document.querySelector('section[aria-roledescription="carousel"]');
+      const rail = document.querySelector('aside[aria-label="Desktop navigation"]');
+      const discord = rail?.querySelector('a[aria-label*="Discord"]');
+      const account = rail?.querySelector('a[aria-label="Log in"]');
+      const heroRect = hero?.getBoundingClientRect();
+      const railRect = rail?.getBoundingClientRect();
+      const discordRect = discord?.getBoundingClientRect();
+      const accountRect = account?.getBoundingClientRect();
+      const backdrop = hero?.querySelector("img");
+      const thumbs = document.querySelectorAll('button[aria-label^="Show featured film thumbnail"]').length;
+      // Series rows (Featured Series / New Episodes) may precede film rows when
+      // published series exist; measure whichever real row renders first.
+      const rowTops = Array.from(document.querySelectorAll("main section[aria-labelledby]"))
+        .filter((section) => !section.closest("aside") && !section.hasAttribute("aria-roledescription"))
+        .map((section) => Math.round(section.getBoundingClientRect().top));
+      return {
+        heroHeight: Math.round(heroRect?.height ?? 0),
+        heroWidth: Math.round(heroRect?.width ?? 0),
+        heroBottom: Math.round(heroRect?.bottom ?? 0),
+        firstRowTop: rowTops.length > 0 ? Math.min(...rowTops) : 9999,
+        railWidth: Math.round(railRect?.width ?? 0),
+        discordAboveAccount: Boolean(discordRect && accountRect && discordRect.bottom <= accountRect.top),
+        heroImageLoaded: Boolean(backdrop && (backdrop as HTMLImageElement).complete && (backdrop as HTMLImageElement).naturalWidth > 0),
+        thumbnails: thumbs,
+        inlineSize: window.innerWidth,
+      };
+    });
+    expect(metrics.railWidth).toBe(64);
+    expect(metrics.heroHeight).toBeGreaterThanOrEqual(500);
+    expect(metrics.heroHeight).toBeLessThanOrEqual(650);
+    expect(metrics.heroWidth).toBeGreaterThanOrEqual(metrics.inlineSize - 64);
+    expect(metrics.firstRowTop).toBeGreaterThanOrEqual(metrics.heroBottom - 2);
+    expect(metrics.firstRowTop).toBeLessThan(760);
+    expect(metrics.discordAboveAccount).toBe(true);
+    expect(metrics.heroImageLoaded).toBe(true);
+    expect(metrics.thumbnails).toBe(4);
 
-  // Poster row points at real published films with real poster images.
-  const recentRow = page.getByRole("region", { name: "Recently Added films" });
-  await expect(recentRow.getByRole("link", { name: /Sintel/ }).first()).toBeVisible();
-  const posterLoaded = await recentRow
-    .locator('img[alt="Sintel poster"]')
-    .first()
-    .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
-  expect(posterLoaded).toBe(true);
+    // Poster row points at real published films with real poster images.
+    // Scroll the lazy-loaded row into view before asserting the image loaded.
+    const recentRow = page.getByRole("region", { name: "Recently Added films" });
+    await expect(recentRow.getByRole("link", { name: /Sintel/ }).first()).toBeVisible();
+    const sintelPoster = recentRow.locator('img[alt="Sintel poster"]').first();
+    await sintelPoster.scrollIntoViewIfNeeded();
+    await expect
+      .poll(
+        () => sintelPoster.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+  } finally {
+    await restorePlacements();
+  }
 
   // Discover page: compact heading and poster grid visible in the first desktop viewport.
   await page.goto("/films");
@@ -1552,9 +1611,6 @@ test("Streaming layout — full-bleed film hero, dense poster rows/grid, rail Di
   expect(mobile.scrollWidth).toBeLessThanOrEqual(mobile.clientWidth + 1);
   await page.getByRole("button", { name: "Open navigation menu" }).click();
   await expect(page.getByRole("link", { name: "Join our Discord" })).toHaveAttribute("href", "https://discord.gg/qPZKWvzjXE");
-
-  // Restore the test film's featured placement for the remaining responsive pass.
-  await admin.from("films").update({ is_featured: true, featured_order: 1 }).eq("id", filmId);
 });
 
 test("Phase 1.7–1.9 — feedback/takedown triage, viewing progress and account deletion request", async ({ browser }) => {

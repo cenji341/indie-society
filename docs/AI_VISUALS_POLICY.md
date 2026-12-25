@@ -30,7 +30,7 @@ Minor AI assistance does **not** automatically prevent approval. Moderators eval
 
 ## Submission disclosure
 
-Filmmakers answer one required question on Step 4 of the submission wizard (and again for revision proposals):
+Filmmakers answer one required question on Step 4 of the new-submission wizard. Ordinary revisions of already-approved films inherit the approved film's documented disclosure (including a legacy policy version) and do not require re-accepting the policy. A new, current-policy disclosure is requested only when a revision materially changes AI involvement, rights or ownership, or when the approved film has no documented disclosure:
 
 > **Was generative AI used to create any visual elements in this film?**
 >
@@ -45,7 +45,7 @@ The disclosure stores `ai_visual_use` (`none`, `minor_supporting`, or `substanti
 ## Where the policy is displayed/used
 
 - `/submission-guidelines#human-created-films` — official statement, allowed/not-accepted lists, submission disclosure options and human-review explanation (legacy anchor `#no-ai-visuals` retained).
-- `/submit` and `/submit/[id]` — policy panel before the wizard and radio-group disclosure in Step 4 for new submissions, edits and revisions.
+- `/submit` and `/submit/[id]` — policy panel before the wizard and radio-group disclosure in Step 4 for new submissions and edits; revision proposals show their inherited original disclosure (or require an updated confirmation only for material changes/missing original evidence).
 - Step 5 — review summary shows the selected AI-use disclosure and the substantial-use warning when applicable.
 - `/about`, `/guidelines`, `/terms`, `/privacy` — updated policy wording, filmmaker responsibilities and data descriptions.
 - Public film cards/hero/detail pages — **Human-Created Film** badge (replaces the old No AI badge) for approved, published films; Official Selection remains featured-only.
@@ -56,9 +56,10 @@ The disclosure stores `ai_visual_use` (`none`, `minor_supporting`, or `substanti
 
 ## Server-side and database enforcement
 
-- `lib/validation/film.ts`: `declarationsSchema` includes `aiVisualUse` and `aiVisualUseExplanation`; `submissionReviewSchema` requires a non-empty `aiVisualUse`; `revisionProposedDataSchema` includes `ai_visual_use` and explanation plus current optional policy version.
-- `lib/actions/films.ts`: draft/submission/revision actions persist the disclosure fields; metadata/version/timestamp are never accepted from clients.
+- `lib/validation/film.ts`: `declarationsSchema` includes `aiVisualUse` and `aiVisualUseExplanation`; `submissionReviewSchema` requires a non-empty `aiVisualUse` for new submissions; `revisionSubmissionSchema` allows ordinary revisions to inherit the original disclosure; `revisionProposedDataSchema` accepts null/empty explanations and legacy policy versions for inherited/legacy proposals.
+- `lib/policy/revision-disclosure.ts`: evaluates revision inheritance, material AI/rights/ownership changes, legacy policy versions, and missing original disclosures; `lib/actions/films.ts` requires and records an updated current disclosure only when needed; `lib/actions/moderation.ts` and the staff review page use the same evaluation.
 - `lib/policy/ai-visuals.ts`: version `2026-12-23.2`, statement, question, labels, allowed/prohibited lists, human-review note and moderation categories. Legacy `NO_AI_*` export aliases map to the updated wording for compatibility.
+- Migration `20261224140000_revision_disclosure_inheritance.sql`: adds `film_revisions.ai_disclosure_source`, makes the revision trigger inherit documented original disclosures/approval timestamps for ordinary updates (including legacy policy versions), and updates the revision approval gate to accept inherited disclosures while requiring current confirmations for material changes or missing original evidence.
 - Migration `20261223120000_human_created_film_policy.sql` + fix `20261223120100_fix_human_created_trigger_sync.sql`:
   - adds `ai_visual_use`, `ai_visual_use_explanation`, `ai_policy_version`, `ai_confirmed_at` on `films` and `film_revisions`;
   - updates `current_human_created_film_policy_version()` and keeps `current_no_ai_policy_version()` as a compatibility wrapper;
@@ -68,7 +69,7 @@ The disclosure stores `ai_visual_use` (`none`, `minor_supporting`, or `substanti
   - `film_revisions` trigger derives disclosure metadata from `proposed_data` and keeps legacy columns consistent;
   - `submit_film_for_review` blocks submission without a disclosure and current policy version;
   - `set_film_publication` blocks publication without a current disclosure;
-  - `moderate_film` / `review_film_revision` update notifications and audit metadata; rejection category still requires rejection; approval of revisions requires a current AI-use disclosure;
+  - `moderate_film` / `review_film_revision` update notifications and audit metadata; rejection category still requires rejection (revision inheritance/approval gate superseded by `20261224140000_revision_disclosure_inheritance.sql`);
   - `admin_set_curated_ai_disclosure` lets administrators record AI-use disclosure for curated drafts/rejected records; `admin_save_curated_film` remains the curated data entry RPC;
   - `curated_film_metadata.visual_authorship_notes` stores available visual-authorship/AI notes (legacy `no_ai_evidence` column kept in sync).
 
@@ -112,5 +113,5 @@ The policy change does **not** relax copyright or licensing verification:
 
 1. Update the constants in `lib/policy/ai-visuals.ts`.
 2. Add a migration that updates `public.current_human_created_film_policy_version()` (and compatibility wrapper if still present) to the same value.
-3. Pending revisions/disclosures under an older version cannot be approved/published until the filmmaker re-confirms under the current version. Existing drafts must answer at submission. Existing published films remain published until reviewed/unpublished unless an editorial re-confirmation process is explicitly started.
+3. Ordinary revisions inherit documented disclosures recorded under earlier policy versions; do not invalidate them solely because the original policy version is older. Material changes (AI involvement, rights or ownership) and missing original disclosures require a current-policy confirmation. Existing drafts must answer at submission. Existing published films remain published until reviewed/unpublished unless an editorial re-confirmation process is explicitly started.
 4. Update public policy pages and run all test suites.

@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { cachedPublic } from "@/lib/cache/public-content";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { FILMMAKERS_PAGE_SIZE } from "@/lib/validation/queries";
@@ -72,7 +72,7 @@ async function fetchFilmmakers(q: string, page: number): Promise<FilmmakerListRe
     };
 }
 
-const listFilmmakersCached = unstable_cache(
+const listFilmmakersCached = cachedPublic(
   fetchFilmmakers,
   ["public-filmmakers-list"],
   { revalidate: 120, tags: ["public-filmmakers"] },
@@ -99,7 +99,7 @@ export interface FilmmakerProfilePageData {
   }>;
 }
 
-const getFilmmakerByUsernameCached = unstable_cache(
+const getFilmmakerByUsernameCached = cachedPublic(
   async (username: string): Promise<FilmmakerProfilePageData | null> => {
     if (!/^[a-z0-9_]{3,30}$/.test(username)) return null;
     const supabase = createPublicClient();

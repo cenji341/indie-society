@@ -10,6 +10,7 @@ import {
   Compass,
   Film,
   Flag,
+  HeartHandshake,
   Home,
   Info,
   LayoutDashboard,
@@ -56,6 +57,7 @@ export function MobileNav({
     { href: "/filmmakers", label: "Filmmakers", icon: Users, active: pathname === "/filmmakers" || pathname.startsWith("/filmmakers/") },
     { href: "/feedback", label: "Feedback & reporting", icon: Flag, active: pathname === "/feedback" },
     { href: "/about", label: "About Indie Society", icon: Info, active: pathname === "/about" },
+    { href: "/support", label: "Support Indie Society", icon: HeartHandshake, active: pathname === "/support" },
   ];
 
   const library = [

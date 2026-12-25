@@ -1,0 +1,105 @@
+name: Cloudflare production release (manual approval)
+
+# PREPARED ONLY. Never runs on push. Manual workflow_dispatch with typed
+# confirmation, main branch only, protected GitHub environment requiring owner
+# approval. Deploys the production Worker but does NOT change DNS, nameservers,
+# Netlify, production Supabase settings, OAuth providers or the production
+# email scheduler unless the enable_email_scheduler input is explicitly true.
+# See docs/CLOUDFLARE_MIGRATION_READINESS.md for the pre-cutover checklist.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type RELEASE_CLOUDFLARE to confirm this production Worker deploy"
+        required: true
+        default: ""
+      enable_email_scheduler:
+        description: "Keep Cloudflare scheduled email processing enabled? Keep true; set false only to intentionally disable production email scheduling."
+        required: true
+        type: boolean
+        default: true
+      reason:
+        description: "Short release note / change window reference"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-production-release
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    name: Verify and deploy Cloudflare production Worker
+    if: ${{ github.event.inputs.confirm == 'RELEASE_CLOUDFLARE' && github.ref_name == 'main' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    timeout-minutes: 30
+    env:
+      APP_ENV: production
+      CF_WORKER_NAME: indie-society
+      CF_KV_CACHE_ID: ${{ vars.CLOUDFLARE_PRODUCTION_KV_CACHE_ID }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_SITE_URL: https://indiesociety.online
+      NEXT_PUBLIC_CONTACT_EMAIL: contact@indiesociety.online
+      NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      FEEDBACK_RATE_LIMIT_SALT: ${{ secrets.FEEDBACK_RATE_LIMIT_SALT }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_REPLY_TO: ${{ secrets.EMAIL_REPLY_TO }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_TOKEN_ENCRYPTION_KEY: ${{ secrets.YOUTUBE_TOKEN_ENCRYPTION_KEY }}
+      YOUTUBE_AUTOMATIC_UPLOADS_ENABLED: "false"
+      EMAIL_SCHEDULER_ENABLED: ${{ inputs.enable_email_scheduler && 'true' || 'false' }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PRODUCTION_RELEASE_APPROVED: "YES"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.30.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck and lint
+        run: |
+          pnpm typecheck
+          pnpm lint
+
+      - name: Unit tests
+        run: node node_modules/vitest/vitest.mjs run tests/unit
+
+      - name: Migration safety check
+        run: node scripts/check-migrations.mjs --base origin/main
+
+      - name: Build and deploy production Worker
+        run: |
+          if [ "${{ inputs.enable_email_scheduler }}" = "true" ]; then
+            node scripts/cloudflare-deploy.mjs production --confirm-production --enable-cron
+          else
+            node scripts/cloudflare-deploy.mjs production --confirm-production
+          fi
+
+      # DNS/cutover and post-cutover production verification are separate
+      # owner-approved manual steps. Do not switch DNS or disable Netlify here.

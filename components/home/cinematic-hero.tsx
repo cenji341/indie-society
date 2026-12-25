@@ -11,7 +11,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -514,11 +515,11 @@ function HeroCarousel({
               )}
             >
               {layerSrc ? (
-                <Image
-                  src={layerSrc}
+                <ResponsiveImage
+                  src={toOptimizedImageSrc(layerSrc) ?? layerSrc}
                   alt=""
                   fill
-                  preload={initial}
+                  priority={initial}
                   loading="eager"
                   fetchPriority={initial ? "high" : preload ? "low" : undefined}
                   sizes="100vw"
@@ -724,8 +725,8 @@ function HeroCarousel({
                     )}
                   >
                     {thumbSrc ? (
-                      <Image
-                        src={thumbSrc}
+                      <ResponsiveImage
+                        src={toOptimizedImageSrc(thumbSrc) ?? thumbSrc}
                         alt=""
                         fill
                         sizes="(min-width: 1024px) 170px, 156px"

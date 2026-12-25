@@ -522,43 +522,30 @@ describe("RLS, privilege escalation and storage isolation", () => {
       .insert({ film_id: filmId, proposed_data: proposed, submitted_by: filmmakerB.id });
     expect(intruderRevision).not.toBeNull();
 
-    // A revision without an AI visual-use disclosure can be saved as a pending
-    // proposal, but it cannot be approved until the filmmaker discloses.
+    // An ordinary revision proposal may omit the AI visual-use disclosure: it
+    // inherits the approved film's documented disclosure and approval history.
     const { ai_visual_use: _omitUse, ai_visual_use_explanation: _omitExplanation, ...unconfirmedProposed } = proposed;
     void _omitUse;
     void _omitExplanation;
     const { data: revision, error: revError } = await filmmaker.client
       .from("film_revisions")
       .insert({ film_id: filmId, proposed_data: unconfirmedProposed, submitted_by: filmmaker.id })
-      .select("id, status, ai_visual_use, ai_policy_version, ai_confirmed_at")
+      .select("id, status, ai_visual_use, ai_policy_version, ai_confirmed_at, ai_disclosure_source")
       .single();
     expect(revError).toBeNull();
     expect(revision?.status).toBe("pending");
-    expect(revision?.ai_visual_use).toBeNull();
-    expect(revision?.ai_policy_version).toBeNull();
-    expect(revision?.ai_confirmed_at).toBeNull();
+    expect(revision?.ai_visual_use).toBe("minor_supporting");
+    expect(revision?.ai_policy_version).toBe(policyVersion);
+    expect(revision?.ai_confirmed_at).toBeTruthy();
+    expect(revision?.ai_disclosure_source).toBe("inherited");
     revisionId = revision!.id as string;
 
     // The public film stays exactly as approved while a revision is pending.
     const { data: beforeApproval } = await admin.from("films").select("title").eq("id", filmId).single();
     expect(beforeApproval?.title).toBe("Test Draft Film");
 
-    // Moderators cannot approve a revision that lacks the current declaration.
-    const { error: undeclaredReview } = await moderator.client.rpc("review_film_revision", {
-      p_revision_id: revisionId,
-      p_decision: "approved",
-      p_feedback: null,
-      p_private_notes: null,
-      p_poster_public_path: null,
-      p_media_public: {},
-    });
-    expect(undeclaredReview).not.toBeNull();
-    expect(undeclaredReview?.message ?? "").toMatch(/Human-Created Film Policy/i);
-    const { data: stillUnchanged } = await admin.from("films").select("title").eq("id", filmId).single();
-    expect(stillUnchanged?.title).toBe("Test Draft Film");
-
-    // The owner updates the proposal with the declaration ticked; the trigger
-    // records the canonical policy version and confirmation timestamp.
+    // The owner updates the proposal with a changed AI explanation (a material
+    // disclosure change); the trigger records a current revision confirmation.
     const { error: updateRevision } = await filmmaker.client
       .from("film_revisions")
       .update({ proposed_data: proposed })
@@ -567,13 +554,14 @@ describe("RLS, privilege escalation and storage isolation", () => {
     expect(updateRevision).toBeNull();
     const { data: declaredRevision } = await admin
       .from("film_revisions")
-      .select("ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, no_ai_visuals_confirmed")
+      .select("ai_visual_use, ai_visual_use_explanation, ai_policy_version, ai_confirmed_at, ai_disclosure_source, no_ai_visuals_confirmed")
       .eq("id", revisionId)
       .single();
     expect(declaredRevision?.ai_visual_use).toBe("minor_supporting");
     expect(declaredRevision?.ai_visual_use_explanation).toContain("AI-assisted");
     expect(declaredRevision?.ai_policy_version).toBe(policyVersion);
     expect(declaredRevision?.ai_confirmed_at).toBeTruthy();
+    expect(declaredRevision?.ai_disclosure_source).toBe("revision");
     expect(declaredRevision?.no_ai_visuals_confirmed).toBe(false);
 
     // A second pending revision is rejected by the unique index.
@@ -605,7 +593,7 @@ describe("RLS, privilege escalation and storage isolation", () => {
 
     const { data: applied } = await admin
       .from("films")
-      .select("title, runtime_minutes, viewing_url, production_company, creative_process_notes, ai_visual_use, ai_policy_version")
+      .select("title, runtime_minutes, viewing_url, production_company, creative_process_notes, ai_visual_use, ai_visual_use_explanation, ai_policy_version")
       .eq("id", filmId)
       .single();
     expect(applied).toMatchObject({
@@ -615,6 +603,7 @@ describe("RLS, privilege escalation and storage isolation", () => {
       production_company: "Test Collective",
       creative_process_notes: "Shot on 16mm with practical lighting; no generative imagery was created.",
       ai_visual_use: "minor_supporting",
+      ai_visual_use_explanation: "Grade cleanup from AI-assisted tooling; all animated shots hand-crafted.",
       ai_policy_version: policyVersion,
     });
     const { data: credits } = await admin.from("credits").select("person_name").eq("film_id", filmId).eq("credit_type", "director");

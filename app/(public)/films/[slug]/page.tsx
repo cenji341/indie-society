@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, BookOpen, Calendar, Clock, ExternalLink, Globe, MapPin, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import { AnalyticsEvent } from "@/components/analytics/analytics";
 import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
 import { getFilmProgress } from "@/lib/queries/engagement";
-import { getUserFilmRating } from "@/lib/queries/ratings";
+import { getLiveFilmRatingSummary, getUserFilmRating } from "@/lib/queries/ratings";
 import { getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
 import { getPublishedYoutubeVideoForFilm } from "@/lib/queries/series";
 import { publicStorageUrl } from "@/lib/utils/storage";
@@ -77,13 +78,14 @@ export default async function FilmDetailPage({ params }: PageProps) {
 
   const { film, credits, media, curated, creatorLinks } = detail;
   const ctx = await getAuthContext();
-  const [related, genres, favoriteIds, progress, officialYoutubeId, userRating] = await Promise.all([
+  const [related, genres, favoriteIds, progress, officialYoutubeId, userRating, liveRating] = await Promise.all([
     getRelatedPublishedFilms(film, 4),
     listGenres(),
     ctx ? getFavoriteFilmIds(ctx.user.id) : Promise.resolve(new Set<string>()),
     ctx ? getFilmProgress(ctx.user.id, film.id) : Promise.resolve(null),
     getPublishedYoutubeVideoForFilm(film.id),
     ctx ? getUserFilmRating(ctx.user.id, film.id) : Promise.resolve(null),
+    getLiveFilmRatingSummary(film.id),
   ]);
 
   const genreNames = film.genre_slugs
@@ -205,8 +207,8 @@ export default async function FilmDetailPage({ params }: PageProps) {
       <header className="relative overflow-hidden border-b border-border-subtle">
         {heroBackdropUrl ? (
           <div className="absolute inset-0" aria-hidden="true">
-            <Image
-              src={heroBackdropUrl}
+            <ResponsiveImage
+              src={toOptimizedImageSrc(heroBackdropUrl) ?? heroBackdropUrl}
               alt=""
               fill
               priority
@@ -424,8 +426,8 @@ export default async function FilmDetailPage({ params }: PageProps) {
               targetType="film"
               targetId={film.id}
               slug={film.slug}
-              initialAverage={film.rating_average}
-              initialCount={film.rating_count}
+              initialAverage={liveRating?.average ?? film.rating_average}
+              initialCount={liveRating?.count ?? film.rating_count}
               initialUserRating={userRating}
               isAuthenticated={Boolean(ctx)}
               loginHref={`/login?next=${encodeURIComponent(`/films/${film.slug}`)}`}
@@ -498,8 +500,8 @@ export default async function FilmDetailPage({ params }: PageProps) {
                       className={cnFigure(index === 0 && stills.length > 2)}
                     >
                       <div className="relative aspect-video overflow-hidden rounded-xs border border-border-subtle bg-elevated">
-                        <Image
-                          src={url}
+                        <ResponsiveImage
+                          src={toOptimizedImageSrc(url) ?? url}
                           alt={still.alt_text || `${film.title} still ${index + 1}`}
                           fill
                           sizes="(min-width: 1024px) 720px, 100vw"
@@ -690,8 +692,8 @@ export default async function FilmDetailPage({ params }: PageProps) {
               <p className="eyebrow">Filmmaker</p>
               <div className="mt-4 flex items-center gap-3.5">
                 {avatarUrl ? (
-                  <Image
-                    src={avatarUrl}
+                  <ResponsiveImage
+                    src={toOptimizedImageSrc(avatarUrl) ?? avatarUrl}
                     alt=""
                     width={52}
                     height={52}

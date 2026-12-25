@@ -18,6 +18,15 @@ import {
   type SignupInput,
 } from "@/lib/validation/auth";
 import { safeRedirectPath, usernameFromName } from "@/lib/utils/format";
+import {
+  OAUTH_PROVIDER_SCOPES,
+  isOAuthProvider,
+  oauthActionErrorMessage,
+  oauthCallbackUrl,
+  oauthLinkReturnPath,
+  oauthRedirectTarget,
+  type OAuthProvider,
+} from "@/lib/auth/oauth";
 
 export interface AuthResult {
   error?: string;
@@ -191,6 +200,80 @@ export async function resendVerificationAction(input: { email: string }): Promis
     }
   }
   return { success: "If that address needs verification, a new confirmation link has been sent." };
+}
+
+export interface OAuthStartResult {
+  url?: string;
+  error?: string;
+}
+
+const oauthStartSchema = z.object({
+  provider: z.enum(["google", "discord"]),
+  next: z.string().max(500).optional(),
+  intent: z.enum(["signin", "signup"]).optional(),
+});
+
+/**
+ * Starts a Google or Discord OAuth sign-in/sign-up through Supabase Auth.
+ * Returns the provider URL for the browser to navigate to. Only same-origin
+ * relative `next` targets are accepted.
+ */
+export async function startOAuthAction(input: {
+  provider: string;
+  next?: string;
+  intent?: "signin" | "signup";
+}): Promise<OAuthStartResult> {
+  const parsed = oauthStartSchema.safeParse(input);
+  if (!parsed.success || !isOAuthProvider(parsed.data.provider)) {
+    return { error: "Choose Google or Discord to continue." };
+  }
+  const provider = parsed.data.provider as OAuthProvider;
+  const next = oauthRedirectTarget(parsed.data.next);
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: oauthCallbackUrl(canonicalOrigin(), next),
+      scopes: OAUTH_PROVIDER_SCOPES[provider],
+      skipBrowserRedirect: true,
+    },
+  });
+  if (error || !data?.url) {
+    return { error: oauthActionErrorMessage(error?.message, provider) };
+  }
+  return { url: data.url };
+}
+
+/**
+ * Links Google or Discord to the currently signed-in account. Requires an
+ * authenticated session and Supabase manual linking; never merges by email.
+ */
+export async function linkOAuthAction(input: { provider: string }): Promise<OAuthStartResult> {
+  const parsed = oauthStartSchema.safeParse(input);
+  if (!parsed.success || !isOAuthProvider(parsed.data.provider)) {
+    return { error: "Choose Google or Discord to connect." };
+  }
+  const provider = parsed.data.provider as OAuthProvider;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "Sign in to your account before connecting another sign-in method." };
+  }
+  const { data, error } = await supabase.auth.linkIdentity({
+    provider,
+    options: {
+      redirectTo: oauthCallbackUrl(canonicalOrigin(), oauthLinkReturnPath(provider)),
+      scopes: OAUTH_PROVIDER_SCOPES[provider],
+      skipBrowserRedirect: true,
+    },
+  });
+  const url = (data as { url?: string | null } | null)?.url;
+  if (error || !url) {
+    return { error: oauthActionErrorMessage(error?.message, provider) };
+  }
+  return { url };
 }
 
 export async function signOutAction(): Promise<void> {

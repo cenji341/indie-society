@@ -1,5 +1,5 @@
 import "server-only";
-import { revalidateTag } from "next/cache";
+import { revalidateTag, unstable_cache } from "next/cache";
 
 export const PUBLIC_CONTENT_TAGS = {
   home: "public-home",
@@ -9,6 +9,23 @@ export const PUBLIC_CONTENT_TAGS = {
 } as const;
 
 export type PublicContentTag = (typeof PUBLIC_CONTENT_TAGS)[keyof typeof PUBLIC_CONTENT_TAGS];
+
+/**
+ * Wrapper around Next's `unstable_cache` for public catalogue data.
+ *
+ * The isolated `test` environment (used by Playwright E2E and DB tests) reads
+ * live data so tests that mutate the isolated dev database directly are
+ * deterministic. Development, staging and production keep shared caching with
+ * tag-based invalidation (KV adapter on Cloudflare Workers).
+ */
+export function cachedPublic<Args extends unknown[], Result>(
+  fn: (...args: Args) => Promise<Result>,
+  keyParts: string[],
+  options: { revalidate: number; tags: string[] },
+): (...args: Args) => Promise<Result> {
+  if ((process.env.APP_ENV ?? "").trim().toLowerCase() === "test") return fn;
+  return unstable_cache(fn, keyParts, options);
+}
 
 /**
  * Invalidates cached public catalogue/detail data immediately after a

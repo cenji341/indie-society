@@ -10,6 +10,14 @@ import { SubmissionWizard } from "@/components/submissions/submission-wizard";
 import { firstParam } from "@/lib/validation/queries";
 import { createClient } from "@/lib/supabase/server";
 import { YOUTUBE_AGREEMENT_VERSION } from "@/lib/policy/youtube-distribution";
+import { revisionPolicyBaselineFromFilm } from "@/lib/policy/revision-disclosure";
+
+function savedTimeLabel(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+}
 
 export const metadata: Metadata = { title: "Edit submission" };
 
@@ -57,6 +65,7 @@ export default async function EditSubmissionPage({
         previewUrls={previewUrls}
         isPublished={film.publication_status === "published"}
         hasCurrentAuthorization={hasCurrentAuthorization}
+        revisionBaseline={revisionPolicyBaselineFromFilm(film)}
       />
     );
   }
@@ -75,6 +84,7 @@ export default async function EditSubmissionPage({
       userId={user.id}
       previewUrls={previewUrls}
       hasCurrentAuthorization={hasCurrentAuthorization}
+      initialSavedAt={savedTimeLabel(film.updated_at)}
     />
   );
 }

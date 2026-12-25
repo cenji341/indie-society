@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -92,8 +93,8 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
           <div className="mt-8 grid gap-8 sm:grid-cols-[140px_minmax(0,1fr)] lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-12">
             <div>
               {avatar ? (
-                <Image
-                  src={avatar}
+                <ResponsiveImage
+                  src={toOptimizedImageSrc(avatar) ?? avatar}
                   alt={`${filmmaker.professional_name} profile photo`}
                   width={180}
                   height={180}

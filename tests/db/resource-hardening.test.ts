@@ -119,6 +119,69 @@ describe("resource reliability hardening", () => {
     expect(afterResubmission).toHaveLength(2);
   });
 
+  it("creates one outbox email for duplicate notifications of the same logical event", async () => {
+    const mailUser = await createTestUser(admin, "resourcemail", "filmmaker", {
+      emailDomain: "indiesociety-mail.org",
+    });
+    createdUserIds.push(mailUser.id);
+    await admin.from("profiles").update({ email_notifications_enabled: true }).eq("id", mailUser.id);
+
+    const { data: film, error: filmError } = await admin
+      .from("films")
+      .insert({
+        owner_id: mailUser.id,
+        title: `Resource Mail Film ${stamp}`,
+        slug: `resource-mail-film-${stamp}`,
+        synopsis: "Resource reliability outbox dedupe test draft with enough characters.",
+        ai_visual_use: "none",
+        moderation_status: "draft",
+        publication_status: "unpublished",
+        submitted_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
+    expect(filmError).toBeNull();
+    const mailFilmId = film!.id as string;
+
+    const insertNotification = () =>
+      admin.from("notifications").insert({
+        user_id: mailUser.id,
+        type: "submission_received",
+        title: "Submission received for review",
+        body: "Your film is now pending review.",
+        link_path: `/dashboard/films/${mailFilmId}`,
+        metadata: { film_id: mailFilmId },
+      });
+
+    const first = await insertNotification();
+    expect(first.error).toBeNull();
+    const duplicate = await insertNotification();
+    expect(duplicate.error).toBeNull();
+
+    const { data: notifications } = await admin
+      .from("notifications")
+      .select("id")
+      .eq("user_id", mailUser.id)
+      .eq("type", "submission_received")
+      .contains("metadata", { film_id: mailFilmId });
+    expect(notifications).toHaveLength(1);
+
+    const { data: outbox, error: outboxError } = await admin
+      .from("email_outbox")
+      .select("id, notification_id, status")
+      .eq("user_id", mailUser.id)
+      .eq("type", "submission_received");
+    expect(outboxError).toBeNull();
+    expect(outbox).toHaveLength(1);
+    expect(outbox?.[0]?.notification_id).toBe(notifications?.[0]?.id);
+
+    // Keep the queued fixture away from any live scheduler during cleanup.
+    await admin
+      .from("email_outbox")
+      .update({ next_attempt_at: new Date(Date.now() + 3_600_000).toISOString() })
+      .eq("id", outbox![0]!.id as string);
+  });
+
   it("enforces the IP-hash rate limit and records a batch of analytics events in one RPC", async () => {
     const first = await anon.rpc("record_platform_events_limited", {
       p_events: [

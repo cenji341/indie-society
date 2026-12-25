@@ -1,4 +1,5 @@
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import Link from "next/link";
 import { ChevronRight, Star, Users } from "lucide-react";
 import { publicStorageUrl } from "@/lib/utils/storage";
@@ -10,8 +11,8 @@ import type { PublishedFilm } from "@/types/domain";
 function FilmThumb({ film }: { film: PublishedFilm }) {
   const poster = publicStorageUrl("film-posters", film.poster_public_path);
   return poster ? (
-    <Image
-      src={poster}
+    <ResponsiveImage
+      src={toOptimizedImageSrc(poster) ?? poster}
       alt=""
       width={40}
       height={60}
@@ -118,8 +119,8 @@ export function FeaturedFilmmakersWidget({ filmmakers }: { filmmakers: Filmmaker
                 className="-m-1 flex items-center gap-2.5 rounded-sm p-1 transition-colors hover:bg-elevated/70 focus-visible:outline-offset-2"
               >
                 {avatar ? (
-                  <Image
-                    src={avatar}
+                  <ResponsiveImage
+                    src={toOptimizedImageSrc(avatar) ?? avatar}
                     alt=""
                     width={36}
                     height={36}

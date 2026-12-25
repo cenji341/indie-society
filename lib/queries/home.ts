@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cachedPublic } from "@/lib/cache/public-content";
 import { createPublicClient } from "@/lib/supabase/public";
 import { listFeaturedFilms, listGenres } from "./films";
 import { listFeaturedSeries, listNewEpisodes, listRecentSeries } from "./series";
@@ -31,7 +31,7 @@ export interface HomeData {
   spotlight: SpotlightFilmmaker | null;
 }
 
-const getHomeDataCached = unstable_cache(
+const getHomeDataCached = cachedPublic(
   async (): Promise<HomeData> => {
     const supabase = createPublicClient();
 

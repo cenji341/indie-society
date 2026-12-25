@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilmPlayer } from "@/components/films/film-player";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { seriesEpisodeHref } from "@/components/series/series-card";
 import { SeriesFavoriteButton } from "@/components/series/series-favorite-button";
 import { getAuthContext } from "@/lib/auth/session";
@@ -182,8 +183,14 @@ export default async function EpisodePage({ params }: PageProps) {
                       >
                         <span className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xs bg-elevated text-xs text-muted">
                           {publicStorageUrl("series-media", item.thumbnail_public_path) ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={publicStorageUrl("series-media", item.thumbnail_public_path) ?? ""} alt="" className="h-full w-full object-cover" />
+                            <ResponsiveImage
+                              src={publicStorageUrl("series-media", item.thumbnail_public_path) ?? ""}
+                              alt=""
+                              width={64}
+                              height={40}
+                              sizes="64px"
+                              className="h-full w-full object-cover"
+                            />
                           ) : `E${item.episode_number}`}
                         </span>
                         <span className="min-w-0">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Play, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { EpisodeCard, seriesEpisodeHref } from "@/components/series/series-card"
 import { FilmPoster } from "@/components/films/film-poster";
 import { getAuthContext } from "@/lib/auth/session";
 import { getSeriesFavoriteIds, getPublishedSeriesBySlug } from "@/lib/queries/series";
-import { getUserSeriesRating } from "@/lib/queries/ratings";
+import { getLiveSeriesRatingSummary, getUserSeriesRating } from "@/lib/queries/ratings";
 import { RatingControl } from "@/components/ratings/rating-control";
 import { createClient } from "@/lib/supabase/server";
 import { publicStorageUrl } from "@/lib/utils/storage";
@@ -50,9 +51,10 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
   const requestedSeason = Number(typeof sp.season === "string" ? sp.season : "0");
   const season = seasons.find((item) => item.season_number === requestedSeason) ?? seasons[0];
   const ctx = await getAuthContext();
-  const [favoriteIds, userRating] = await Promise.all([
+  const [favoriteIds, userRating, liveRating] = await Promise.all([
     ctx ? getSeriesFavoriteIds(ctx.user.id) : Promise.resolve(new Set<string>()),
     ctx ? getUserSeriesRating(ctx.user.id, series.id) : Promise.resolve(null),
+    getLiveSeriesRatingSummary(series.id),
   ]);
 
   let resumeEpisodeId: string | null = null;
@@ -122,7 +124,14 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
       <header className="relative overflow-hidden border-b border-border-subtle">
         {backdropUrl ? (
           <div className="absolute inset-0" aria-hidden="true">
-            <Image src={backdropUrl} alt="" fill priority sizes="100vw" className="object-cover opacity-65" />
+            <ResponsiveImage
+              src={toOptimizedImageSrc(backdropUrl) ?? backdropUrl}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover opacity-65"
+            />
             <div className="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/25" />
             <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-background/20" />
           </div>
@@ -194,8 +203,8 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
               targetType="series"
               targetId={series.id}
               slug={series.slug}
-              initialAverage={series.rating_average}
-              initialCount={series.rating_count}
+              initialAverage={liveRating?.average ?? series.rating_average}
+              initialCount={liveRating?.count ?? series.rating_count}
               initialUserRating={userRating}
               isAuthenticated={Boolean(ctx)}
               loginHref={`/login?next=${encodeURIComponent(`/series/${series.slug}`)}`}
@@ -295,7 +304,7 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
             <p className="eyebrow">Creator</p>
             <div className="mt-4 flex items-center gap-3.5">
               {avatarUrl ? (
-                <Image src={avatarUrl} alt="" width={52} height={52} className="h-[52px] w-[52px] rounded-full border border-border object-cover" />
+                <ResponsiveImage src={toOptimizedImageSrc(avatarUrl) ?? avatarUrl} alt="" width={52} height={52} className="h-[52px] w-[52px] rounded-full border border-border object-cover" />
               ) : (
                 <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border border-border bg-elevated font-display text-lg text-secondary">{getInitials(series.filmmaker_name)}</span>
               )}

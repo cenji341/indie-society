@@ -1,13 +1,16 @@
 # Indie Society — Development Workflow
 
-Last updated: 24 December 2026. This is the primary guide for working on Indie
+Last updated: 25 December 2026. This is the primary guide for working on Indie
 Society safely without touching production. Production systems are `main` →
-GitHub Actions → Netlify → Supabase project `npxhpftsogmnwakgfrkz`.
+GitHub Actions (manual owner-approved Cloudflare release) → Cloudflare Worker
+`indie-society` → Supabase project `npxhpftsogmnwakgfrkz`. The Netlify site and
+its last production deploy remain available as rollback.
 
 > **Golden rule:** local development, tests and previews use the isolated
 > development Supabase project `uyjtemlieyigayejfjkh` (or local Supabase) and
 > the local file email catcher. Production credentials live only in
-> `.env.ops.local` (gitignored) and GitHub/Netlify secrets.
+> `.env.ops.local` (gitignored) and GitHub/Cloudflare (plus retained Netlify
+> rollback) secrets.
 
 ## 1. Starting development
 
@@ -131,20 +134,24 @@ Normal development never deploys production. After this workflow is merged:
    a pull request and the `Verify (no deployment)` check; force-pushes/deletes
    are blocked.
 3. Review and merge the PR. Merging to `main` runs CI only — **no deployment**.
-4. To release, the owner explicitly approves: **Actions → “Production release
-   (manual approval)” → Run workflow**, branch `main`, type `RELEASE` in the
-   confirmation input. The GitHub `production` environment is restricted to
-   `main` and requires owner approval (`cenji341`); the deploy job waits for
-   that approval before running.
-5. The single authoritative production path runs verification, then
-   `netlify deploy --build --prod` with `APP_ENV=production`, then
-   `node scripts/prod-smoke.mjs --base https://indiesociety.online
-   --wait-seconds 80` (health, headers, noindex-absence, robots, sitemap,
-   www→apex redirect). A failed build never replaces the live deploy (Netlify
-   atomic deploys). A failed health check fails the workflow and is visible in
-   Actions and `/api/health`.
-6. Do **not** enable Netlify automatic Git builds, deploy hooks or duplicate
-   hosting pipelines — GitHub Actions is the only production deploy path.
+4. To release, the owner explicitly approves: **Actions → “Cloudflare production release
+   (manual approval)” → Run workflow**, branch `main`, type `RELEASE_CLOUDFLARE` in the
+   confirmation input (and keep `enable_email_scheduler=true` to preserve the live
+   production scheduler; set false only to intentionally disable it). The GitHub
+   `cloudflare-production` environment is restricted to `main` and requires owner
+   approval (`cenji341`); the deploy job waits for that approval before running.
+5. The authoritative production path runs verification, then
+   `node scripts/cloudflare-deploy.mjs production --confirm-production` with
+   `APP_ENV=production` and the production Worker/KV/secrets, then production requests
+   are served by Cloudflare Worker `indie-society` on `https://indiesociety.online`.
+   Verify with `node scripts/prod-smoke.mjs --base https://indiesociety.online
+   --wait-seconds 80 --require-environment` (health reports Cloudflare production,
+   CSP/HSTS, noindex-absence, robots, sitemap, `www` redirect). A failed build never
+   replaces the live deploy; the workflow is manual and approval-gated.
+6. Do **not** enable Netlify automatic Git builds, deploy hooks or duplicate hosting
+   pipelines. The Netlify deployment (`netlify.toml` / `deploy.yml`) is retained for
+   rollback only; do not run it as the primary production path or delete the Netlify
+   site without explicit owner approval.
 
 ### Database migrations (separate approval from app releases)
 
@@ -210,14 +217,81 @@ workflow/restore details.
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` | dev-project-scoped PAT/ref | dev PAT/ref | dev PAT/ref | ops `.env.ops.local`/CI only; never Netlify runtime |
 | YouTube integration | empty/disabled | empty/disabled | empty/disabled | production Google OAuth secrets, `YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false` |
 
-Production runtime env remains configured in Netlify project environment
-variables and GitHub Actions secrets; do not add ops/test variables there.
+Production runtime env is configured as Cloudflare Worker bindings/secrets from
+`.env.ops.local` and GitHub `cloudflare-production` environment secrets; the Netlify
+project environment is retained only for rollback. Do not add ops/test variables there.
 
-## 7. Statement on remaining constraints
+## 7. Cloudflare Workers development, staging and production (production live; Netlify retained for rollback)
 
-- Remote staging/previews are intentionally blocked until the owner approves
-  Netlify credit spend/second site; local staging mode and isolated dev project
-  provide safe testing now.
+Production has run on Cloudflare Workers since 25 December 2026: Worker `indie-society`
+(version `b92a1bc4-ca41-486b-ac8f-df77bb92f787` at launch) serves
+`https://indiesociety.online` with Cloudflare DNS nameservers active, Universal SSL active,
+Worker routes for apex/www, canonical HTTPS apex redirects, production KV cache and the
+Cloudflare cron email scheduler. The Netlify site (published deploy
+`6b2d9420ebbc847f82b7d1`) and pre-cutover DNS snapshot remain available for rollback.
+Changes to production still require explicit owner approval; normal development and
+staging actions never deploy production.
+
+| File | Used by | Notes |
+| --- | --- | --- |
+| `.env.staging-cloudflare.local` | `pnpm cf:deploy:staging`, `staging-cf` env profile | Gitignored; isolated dev Supabase, staging Worker name/site URL, staging KV namespace id, email disabled, analytics disabled/noindex |
+| `.dev.vars` | local `vite preview` / workerd | Gitignored; dev-only secret bindings for local Workers preview (written locally, never committed) |
+| `.local/cf-*-secrets.env` | generated temporarily by deploy script | Gitignored; written only for the `cf deploy --secrets-file` invocation and deleted afterward, never commit |
+
+```powershell
+# Local Workers runtime build + preview (uses .env.development.local; dev-only)
+node scripts/run-with-env.mjs development -- node node_modules/vite/bin/vite.js build
+node scripts/run-with-env.mjs development -- node node_modules/vite/bin/vite.js preview --port 4173
+
+# Guarded isolated staging deploy (dev Supabase, disabled email/cron, noindex)
+node scripts/cloudflare-deploy.mjs staging
+pnpm smoke:staging
+
+# Production Worker release (ONLY after owner approval; protected workflow preferred)
+$env:PRODUCTION_RELEASE_APPROVED="YES"
+node scripts/cloudflare-deploy.mjs production --confirm-production --enable-cron
+Remove-Item Env:PRODUCTION_RELEASE_APPROVED
+```
+
+- Worker entry: `worker/index.ts` (vinext fetch handler + `/media` image handler + scheduled email hook).
+- Config: `vite.config.ts` (vinext + KV data cache + images optimizer), `cloudflare.config.ts` (Worker
+  bindings/secrets/cron trigger/KV/Images/assets). Types are generated under `.cloudflare/` (gitignored).
+- Staging Worker: `indie-society-staging` at
+  `https://indie-society-staging.crazzycarter341.workers.dev`; current version
+  `573da485-ecad-490b-8be2-a3c1d7d64279` (smoke 19/19); smoke with `node scripts/staging-smoke.mjs`.
+- Production Worker: `indie-society` serving `https://indiesociety.online` via Worker routes for apex/www
+  (production `workers.dev` subdomain disabled); current launch version
+  `b92a1bc4-ca41-486b-ac8f-df77bb92f787`.
+- Production release workflow: `.github/workflows/cloudflare-production-release.yml`
+  (manual dispatch on `main`, `RELEASE_CLOUDFLARE` confirmation, protected
+  `cloudflare-production` environment requiring owner approval; deploys Worker only, never DNS/Netlify).
+  Staging workflow: `.github/workflows/cloudflare-staging.yml` (manual dispatch from `main`).
+  Both workflows run typecheck, ESLint, unit tests and migration safety checks before
+  deploying; the deploy script verifies the built Worker name and deletes the temporary secrets file in
+  `finally`. GitHub `cloudflare-staging`/`cloudflare-production` environments are configured with the
+  required secrets/variables and a scoped Cloudflare API token.
+- **Cloudflare CLI/API auth:** use the scoped API token in gitignored `.local/cf-api-token.txt`
+  (`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`) or the GitHub environment secret; never commit tokens.
+  Temporary OAuth CLI login is not required for routine deploy via CI/script once the scoped token is set.
+- **Rollback/cutover:** Google/Discord OAuth, production migration, cutover checklist and rollback procedure
+  are documented in `docs/CLOUDFLARE_MIGRATION_READINESS.md` (sections 2, 3, 9, 10). Production hosting
+  rollback can remove/pause Worker routes or restore Netlify DNS/nameservers from the pre-cutover snapshot
+  without deleting the Netlify site.
+- **Production cron:** Cloudflare cron trigger `*/5 * * * *` is enabled and verified
+  (`EMAIL_SCHEDULER_ENABLED=true`). The Cloudflare `CRON_SECRET` was rotated during handoff; Netlify retains
+  the old secret so its scheduled function receives 401 from Cloudflare and cannot claim outbox rows, while
+  still providing scheduler rollback if traffic returns to Netlify. Future production workflow dispatches
+  should keep `enable_email_scheduler=true` unless intentionally disabling email processing.
+- **Production deployment files:** `docs/CLOUDFLARE_MIGRATION_READINESS.md` (status, test results, cost
+  estimates, follow-ups, rollback), existing `docs/CLOUDFLARE_MIGRATION_ASSESSMENT.md` (prototype
+  assessment), and `docs/DEVELOPMENT_WORKFLOW.md` (this guide). R2/Response Store was evaluated but requires
+  R2 activation (owner approval); current shared cache uses Workers KV.
+
+## 8. Statement on remaining constraints
+
+- Remote staging uses the isolated Cloudflare staging Worker (dev Supabase, email disabled, noindex);
+  Netlify preview builds are not enabled (avoid Netlify credit spend/second site). Local staging mode and the
+  hosted dev project remain available for safe testing.
 - Image/video external services: curated films embed YouTube/Vimeo per existing
   production rules; dev fixtures use placeholder images and safe sample links.
 - If Docker/WSL are installed later, local Supabase CLI can replace the hosted
