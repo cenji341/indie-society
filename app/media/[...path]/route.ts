@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildSupabaseMediaUrl, parseMediaSegments } from "@/lib/utils/images";
+import {
+  ALLOWED_IMAGE_TYPES,
+  MAX_IMAGE_BYTES,
+  looksLikeImage,
+  readLimitedImageBody,
+} from "@/lib/utils/image-bytes";
 
 export const dynamic = "force-dynamic";
-
-const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/avif", "image/gif"]);
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 const NOT_FOUND = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
@@ -55,17 +58,16 @@ export async function GET(
 
   const contentType = (upstream.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
   if (!upstream.ok || !upstream.body || !ALLOWED_IMAGE_TYPES.has(contentType)) {
-    upstream.body?.cancel().catch(() => {});
+    await upstream.body?.cancel().catch(() => {});
     return NextResponse.json({ error: "not_found" }, { status: 404, headers: NOT_FOUND });
   }
 
-  const contentLength = Number(upstream.headers.get("content-length") ?? "");
-  if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES) {
-    upstream.body.cancel().catch(() => {});
+  const bytes = await readLimitedImageBody(upstream, MAX_IMAGE_BYTES);
+  if (!bytes || !looksLikeImage(contentType, bytes)) {
     return NextResponse.json({ error: "not_found" }, { status: 404, headers: NOT_FOUND });
   }
 
-  return new Response(upstream.body, {
+  return new Response(bytes, {
     status: 200,
     headers: {
       "Content-Type": contentType,

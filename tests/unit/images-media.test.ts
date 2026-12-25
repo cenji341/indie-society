@@ -53,10 +53,13 @@ describe("image URL helpers", () => {
   });
 });
 
-function jsonSourceResponse(): Response {
-  return new Response(new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]), {
+const PNG_HEADER_PLUS_DATA = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+function jsonSourceResponse(init: ResponseInit = {}, body: BodyInit = PNG_HEADER_PLUS_DATA): Response {
+  return new Response(body, {
     status: 200,
-    headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" },
+    ...init,
+    headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600", ...(init.headers ?? {}) },
   });
 }
 
@@ -143,6 +146,9 @@ describe("Cloudflare media handler", () => {
     expect(
       (await handleMediaRequest(new Request("https://x.test/media/film-posters/a.png?w=99999"), env, ctx)).status,
     ).toBe(404);
+    expect(
+      (await handleMediaRequest(new Request("https://x.test/media/film-posters/a.png?q=0"), env, ctx)).status,
+    ).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
 
     vi.stubGlobal(
@@ -152,5 +158,104 @@ describe("Cloudflare media handler", () => {
     expect(
       (await handleMediaRequest(new Request("https://x.test/media/film-posters/a.png?w=640"), env, ctx)).status,
     ).toBe(404);
+  });
+
+  it("rejects payloads whose bytes do not match the declared image type", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonSourceResponse({}, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]))),
+    );
+    const response = await handleMediaRequest(
+      new Request("https://x.test/media/film-posters/a.png?w=640"),
+      baseEnv(fakeImages("ok")),
+      ctx,
+    );
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects oversized declared and streamed upstreams without buffering unbounded data", async () => {
+    const overLimit = 16 * 1024 * 1024;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonSourceResponse({ headers: { "Content-Length": String(overLimit) } }, new Uint8Array(8))),
+    );
+    expect(
+      (
+        await handleMediaRequest(
+          new Request("https://x.test/media/film-posters/a.png?w=640"),
+          baseEnv(fakeImages("ok")),
+          ctx,
+        )
+      ).status,
+    ).toBe(404);
+
+    let cancelled = false;
+    let pulls = 0;
+    const chunk = new Uint8Array(8 * 1024 * 1024);
+    chunk.set(PNG_HEADER_PLUS_DATA);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => jsonSourceResponse({}, stream)));
+    const streamed = await handleMediaRequest(
+      new Request("https://x.test/media/film-posters/a.png?w=640"),
+      baseEnv(fakeImages("ok")),
+      ctx,
+    );
+    expect(streamed.status).toBe(404);
+    expect(cancelled).toBe(true);
+    expect(pulls).toBeLessThanOrEqual(3);
+  });
+
+  it("rejects upstream errors, unsafe storage origins and unsupported methods", async () => {
+    const fetchMock = vi.fn(async () => new Response(PNG_HEADER_PLUS_DATA, { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(
+      (
+        await handleMediaRequest(
+          new Request("https://x.test/media/film-posters/a.png"),
+          baseEnv(fakeImages("ok")),
+          ctx,
+        )
+      ).status,
+    ).toBe(404);
+
+    const httpEnv = baseEnv(fakeImages("ok"));
+    httpEnv.NEXT_PUBLIC_SUPABASE_URL = "http://example.com";
+    expect(
+      (await handleMediaRequest(new Request("https://x.test/media/film-posters/a.png"), httpEnv, ctx)).status,
+    ).toBe(404);
+
+    const missingEnv: MediaWorkerEnv = {};
+    expect(
+      (await handleMediaRequest(new Request("https://x.test/media/film-posters/a.png"), missingEnv, ctx)).status,
+    ).toBe(404);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const methodResponse = await handleMediaRequest(
+      new Request("https://x.test/media/film-posters/a.png", { method: "POST" }),
+      baseEnv(fakeImages("ok")),
+      ctx,
+    );
+    expect(methodResponse.status).toBe(405);
+    expect(methodResponse.headers.get("allow")).toBe("GET, HEAD");
+  });
+
+  it("answers HEAD without a body and streams transformed images", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonSourceResponse()));
+    const head = await handleMediaRequest(
+      new Request("https://x.test/media/film-stills/abc/still.png?w=320", { method: "HEAD" }),
+      baseEnv(fakeImages("ok")),
+      ctx,
+    );
+    expect(head.status).toBe(200);
+    expect(head.headers.get("content-type")).toBe("image/png");
+    expect((await head.arrayBuffer()).byteLength).toBe(0);
   });
 });

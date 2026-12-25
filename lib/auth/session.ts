@@ -44,11 +44,19 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   if (!hasSupabaseAuthCookie(cookieStore.getAll())) return null;
 
   const supabase = await createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError || !user) return null;
+  let user = null;
+  let userError: unknown = null;
+  try {
+    const result = await supabase.auth.getUser();
+    user = result.data.user;
+    userError = result.error;
+  } catch (error) {
+    userError = error;
+  }
+  if (userError || !user) {
+    // Treat an invalid/expired token as signed out. Never log the token.
+    return null;
+  }
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")

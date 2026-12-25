@@ -65,6 +65,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -84,6 +86,12 @@ jobs:
         run: |
           pnpm typecheck
           pnpm lint
+
+      - name: Unit tests
+        run: node node_modules/vitest/vitest.mjs run tests/unit
+
+      - name: Migration safety check
+        run: node scripts/check-migrations.mjs --base origin/main
 
       - name: Build and deploy production Worker
         run: |

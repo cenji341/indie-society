@@ -5,9 +5,13 @@ import {
   buildSupabaseMediaUrl,
   parseMediaSegments,
 } from "@/lib/utils/images";
+import {
+  ALLOWED_IMAGE_TYPES,
+  MAX_IMAGE_BYTES,
+  looksLikeImage,
+  readLimitedImageBody,
+} from "@/lib/utils/image-bytes";
 
-const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/avif", "image/gif"]);
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const TRANSFORM_CACHE_CONTROL = "public, max-age=604800, stale-while-revalidate=86400";
 const PASSTHROUGH_CACHE_CONTROL = "public, max-age=3600, stale-while-revalidate=86400";
 
@@ -151,13 +155,8 @@ export async function handleMediaRequest(
     return notFound();
   }
 
-  let bytes: ArrayBuffer;
-  try {
-    bytes = await upstream.arrayBuffer();
-  } catch {
-    return notFound();
-  }
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) return notFound();
+  const bytes = await readLimitedImageBody(upstream, MAX_IMAGE_BYTES);
+  if (!bytes || !looksLikeImage(sourceType, bytes)) return notFound();
 
   let response: Response;
   let transformed = false;

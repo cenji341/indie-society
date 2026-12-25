@@ -6,7 +6,7 @@ const text = (value: string | undefined, fallback = "") => bindings.text(value ?
 // secrets, cron, caches and logs). Staging deploys set CF_WORKER_NAME.
 const workerName = (process.env.CF_WORKER_NAME ?? "indie-society").trim();
 if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(workerName)) {
-  throw new Error("CF_WORKER_NAME must be a lowercase Cloudflare Worker name (a-z, 10-9, hyphens).");
+  throw new Error("CF_WORKER_NAME must be a lowercase Cloudflare Worker name (a-z, 0-9, hyphens).");
 }
 
 // Workers KV namespace ID for the shared vinext data cache. Staging and

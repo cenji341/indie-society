@@ -88,12 +88,6 @@ if (isProduction) {
 
 const workerName = (env.CF_WORKER_NAME ?? "indie-society").trim();
 const secretsPath = path.join(ROOT, ".local", `cf-${target}-secrets.env`);
-fs.mkdirSync(path.dirname(secretsPath), { recursive: true });
-fs.writeFileSync(
-  secretsPath,
-  `${SECRET_KEYS.map((key) => `${key}=${env[key] ?? ""}`).join("\n")}\n`,
-  { encoding: "utf8", mode: 0o600 },
-);
 console.log(
   `[cf] target=${target} worker=${workerName} env=${loaded.file.replace(ROOT, ".")} secrets_configured=${SECRET_KEYS.filter((key) => (env[key] ?? "").trim()).length}/${SECRET_KEYS.length}`,
 );
@@ -117,8 +111,23 @@ if (isProduction && (env.NEXT_PUBLIC_SUPABASE_URL ?? "").includes("uyjtemlieyiga
 const cfBin = path.join(ROOT, "node_modules", "cf", "bin", "cf");
 const deployArgs = [cfBin, "deploy", "--prebuilt", "--mode", "production", "--secrets-file", secretsPath];
 if (flags.has("--dry-run")) deployArgs.push("--dry-run");
-const deploy = spawnSync(process.execPath, deployArgs, { cwd: ROOT, env, stdio: "inherit" });
-if (deploy.status !== 0) process.exit(deploy.status ?? 1);
+
+// Write the temporary secrets file only for the deploy invocation and always
+// remove it afterwards (even when the deploy fails).
+fs.mkdirSync(path.dirname(secretsPath), { recursive: true });
+fs.writeFileSync(
+  secretsPath,
+  `${SECRET_KEYS.map((key) => `${key}=${env[key] ?? ""}`).join("\n")}\n`,
+  { encoding: "utf8", mode: 0o600 },
+);
+let deployStatus = 1;
+try {
+  const deploy = spawnSync(process.execPath, deployArgs, { cwd: ROOT, env, stdio: "inherit" });
+  deployStatus = deploy.status ?? 1;
+} finally {
+  fs.rmSync(secretsPath, { force: true });
+}
+if (deployStatus !== 0) process.exit(deployStatus);
 
 console.log(
   isProduction
