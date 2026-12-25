@@ -1,7 +1,7 @@
 # Indie Society — Cloudflare Migration Readiness & Launch Report
 
 Last updated: 25 December 2026 (UTC)
-Integration branch: `feat/cloudflare-migration` — PR: https://github.com/cenji341/indie-society/pull/3
+Release: merged to `main` in PR #3 (merge commit `f70abee`); CI workflow follow-up in PR #4 (merge commit `60e13ab`). Production runtime commit `3f44ab0`; production Worker `b92a1bc4-ca41-486b-ac8f-df77bb92f787`; staging latest `211d971f-5866-4c54-9fb2-d071c0acc245` deployed from `main` via GitHub workflow.
 Production URL: **https://indiesociety.online** — **LIVE on Cloudflare Workers**
 Staging URL: **https://indie-society-staging.crazzycarter341.workers.dev**
 DNS zone: `indiesociety.online` active on Cloudflare nameservers
@@ -98,9 +98,9 @@ DNS zone: `indiesociety.online` active on Cloudflare nameservers
 
 - Custom Worker entry `worker/index.ts`: vinext fetch handler, canonical HTTPS apex redirect (`worker/canonical.ts`),
   `/media` Images-binding handler and `scheduled()` email dispatcher. Production and staging routing/builds
-  verified; staging Worker `indie-society-staging` version **`573da485-ecad-490b-8be2-a3c1d7d64279`**
-  (commit `3f44ab0`) passes **19/19** staging smoke checks with dev Supabase, disabled email, analytics off and
-  `noindex`.
+  verified; staging Worker `indie-society-staging` version **`211d971f-5866-4c54-9fb2-d071c0acc245`**
+  (deployed from `main` through the GitHub staging workflow, smoke 19/19) with dev Supabase, disabled email,
+  analytics off and `noindex`.
 - **Media bug found and fixed during cutover:** `ResponsiveImage` emits default `w=1200`, but `MEDIA_WIDTHS`
   omitted 1200, making default image URLs 404. Commit `3f44ab0` adds 1200 to allowlisted widths and unit
   coverage; deployed to staging and production and verified production `/media/...?w=1200&q=75` returns 200
@@ -142,8 +142,12 @@ All commands ran against isolated dev/test or read-only production checks; no pr
   phase2 3, ratings 4, revision 1) including public catalogue/licensing, auth, submissions, moderation,
   AI policy, discovery/watchlist, notifications/outbox, security headers, feedback/progress, responsive
   320–1920 checks, ratings, and production-like revision approval.
-- Cloudflare builds/deploys: staging (`573da485-...`) and production (`b92a1bc4-...`) built and deployed
-  successfully; production pre-cutover smoke, post-cutover smoke, route/header/asset/media probes passed.
+- Cloudflare builds/deploys: staging (`211d971f-...`, GitHub workflow from `main`, 19/19 smoke) and
+  production (`b92a1bc4-...`) built and deployed successfully; production pre-cutover smoke, post-cutover
+  smoke, route/header/asset/media probes passed. Post-merge staging workflow run `51742381201` passed
+  typecheck/lint/unit/migrations/deploy/smoke. Production release workflow remains manual/owner-approved; its
+  Cloudflare runtime env is now scoped to the build/deploy step so unit tests are not affected by deployment
+  settings.
 - Production read-only DB verification: migration history 36/36, counts intact, revision disclosure fields
   preserved, outbox all sent.
 - OAuth production browser probes: Google and Discord buttons reach expected provider authorize URLs with
@@ -188,8 +192,10 @@ All commands ran against isolated dev/test or read-only production checks; no pr
    already unable to authenticate (401) but still runs; deleting/disabling Netlify is not required now.
 5. **Secret rotation:** rotate the scoped CI token and rotated cron secret on normal schedule or after soak;
    retain verified backups and DNS snapshot outside Git.
-6. **Staging flow from main:** after PR merge, trigger `cloudflare-staging.yml` from `main` to verify the
-   GitHub Actions path with environment secrets; production workflow remains manual/owner-approved.
+6. **Production workflow:** after PR merge, the GitHub staging workflow from `main` was verified (run
+   `51742381201`, staging version `211d971f-...`, 19/19 smoke). Future production Worker releases use
+   `cloudflare-production-release.yml` from `main` with owner environment approval and keep
+   `enable_email_scheduler=true` unless intentionally disabling email.
 7. **Soak cleanup:** temporary local scripts/logs under `.local/` are gitignored; never commit backup secrets,
    token files or verification outputs.
 
@@ -223,7 +229,8 @@ All commands ran against isolated dev/test or read-only production checks; no pr
   production credentials copied into `.env.ops.local`; production Google OAuth client confirmed.
 - [x] Scoped Cloudflare API token created; GitHub `cloudflare-staging`/`cloudflare-production` environments and
   secrets/variables populated; CI green on release commit (`Verify (no deployment)` passing).
-- [x] Staging redeployed from latest build (`573da485-...`); `staging-smoke` 19/19.
+- [x] Staging redeployed from latest build (`211d971f-...` via GitHub workflow from `main`, 60e13ab);
+  `staging-smoke` 19/19.
 - [x] Revision migration applied to production after verified backup and owner approval; disclosure fields
   validated and owner approved the pending revision via admin UI.
 - [x] Pre-cutover production read-only smoke baseline recorded; DNS snapshot captured
