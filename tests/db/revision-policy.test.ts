@@ -8,6 +8,8 @@ import {
   type TestUser,
 } from "../helpers/supabase";
 import { HUMAN_CREATED_FILM_POLICY_VERSION } from "../../lib/policy/ai-visuals";
+import { evaluateRevisionDisclosure, revisionApprovalBlocker } from "../../lib/policy/revision-disclosure";
+import { revisionProposedDataSchema } from "../../lib/validation/film";
 
 /**
  * Regression coverage for the revision approval workflow:
@@ -446,6 +448,237 @@ describe("revision policy inheritance and approval", () => {
     expect(audit?.metadata).toMatchObject({
       revision_id: revision!.id,
       violation_category: "misleading_information",
+    });
+  });
+
+  it("production-like ordinary pending revision with JSON-null explanation is schema-valid and approves", async () => {
+    const film = await createApprovedPublishedFilm("ProdFixture");
+    const { data: originalFilm } = await admin
+      .from("films")
+      .select("title, ai_visual_use, ai_policy_version, ai_confirmed_at, publication_status")
+      .eq("id", film.id)
+      .single();
+    const proposed = revisionProposedData(film.posterPath, `${film.title} Prod Updated`, {
+      // Exact shape the database trigger writes for the "none" option: JSON null.
+      ai_visual_use: "none",
+      ai_visual_use_explanation: null,
+      ai_policy_version: HUMAN_CREATED_FILM_POLICY_VERSION,
+      ai_confirmed_at: "2026-12-24T20:29:34.985228+00:00",
+      has_mature_content: true,
+      has_sensitive_subject: true,
+      runtime_minutes: 2,
+      genre_ids: [genreId],
+      credits: [{ person_name: "Revision Test Director", credit_type: "director", display_order: 0 }],
+    });
+    const { data: revision, error: revisionError } = await filmmaker.client
+      .from("film_revisions")
+      .insert({ film_id: film.id, proposed_data: proposed, submitted_by: filmmaker.id })
+      .select("id, proposed_data, ai_disclosure_source, ai_visual_use, ai_policy_version, ai_confirmed_at")
+      .single();
+    expect(revisionError).toBeNull();
+    expect(revision?.ai_disclosure_source).toBe("inherited");
+    expect(revisionProposedDataSchema.safeParse(revision?.proposed_data).success).toBe(true);
+
+    const evaluation = evaluateRevisionDisclosure(
+      {
+        ...originalFilm,
+        is_original_work: true,
+        has_artwork_permission: true,
+        owner_id: filmmaker.id,
+      },
+      revision as unknown as Parameters<typeof evaluateRevisionDisclosure>[1],
+    );
+    expect(evaluation.valid).toBe(true);
+    expect(evaluation.inherited).toBe(true);
+    expect(revisionApprovalBlocker(true, evaluation)).toBeNull();
+
+    const { error: reviewError } = await moderator.client.rpc("review_film_revision", {
+      p_revision_id: revision!.id,
+      p_decision: "approved",
+      p_feedback: "Exact production-like fixture approved.",
+      p_private_notes: "Verified schema and inheritance.",
+      p_poster_public_path: null,
+      p_media_public: {},
+    });
+    expect(reviewError).toBeNull();
+    const { data: applied } = await admin
+      .from("films")
+      .select("title, publication_status, ai_visual_use, ai_policy_version, ai_confirmed_at")
+      .eq("id", film.id)
+      .single();
+    expect(applied).toMatchObject({
+      title: `${film.title} Prod Updated`,
+      publication_status: "published",
+      ai_visual_use: "none",
+      ai_policy_version: originalFilm?.ai_policy_version,
+      ai_confirmed_at: originalFilm?.ai_confirmed_at,
+    });
+  });
+
+  it("concurrent approval attempts apply once and do not duplicate reviews, audits or notifications", async () => {
+    const film = await createApprovedPublishedFilm("Concurrent");
+    const { data: revision, error: revisionError } = await filmmaker.client
+      .from("film_revisions")
+      .insert({
+        film_id: film.id,
+        proposed_data: revisionProposedData(film.posterPath, `${film.title} Concurrent Updated`),
+        submitted_by: filmmaker.id,
+      })
+      .select("id")
+      .single();
+    expect(revisionError).toBeNull();
+
+    const results = await Promise.all([
+      moderator.client.rpc("review_film_revision", {
+        p_revision_id: revision!.id,
+        p_decision: "approved",
+        p_feedback: "Concurrent approval A.",
+        p_private_notes: null,
+        p_poster_public_path: null,
+        p_media_public: {},
+      }),
+      moderator.client.rpc("review_film_revision", {
+        p_revision_id: revision!.id,
+        p_decision: "approved",
+        p_feedback: "Concurrent approval B.",
+        p_private_notes: null,
+        p_poster_public_path: null,
+        p_media_public: {},
+      }),
+    ]);
+    expect(results.filter((result) => result.error === null)).toHaveLength(1);
+    expect(results.filter((result) => result.error !== null)).toHaveLength(1);
+
+    const { data: applied } = await admin.from("films").select("title").eq("id", film.id).single();
+    expect(applied?.title).toBe(`${film.title} Concurrent Updated`);
+    const { data: reviews } = await admin
+      .from("moderation_reviews")
+      .select("id, decision, revision_id")
+      .eq("film_id", film.id)
+      .eq("revision_id", revision!.id);
+    expect(reviews).toHaveLength(1);
+    expect(reviews?.[0]?.decision).toBe("approved");
+    const { data: audits } = await admin
+      .from("moderation_audit_logs")
+      .select("id")
+      .eq("film_id", film.id)
+      .eq("action", "revision_approved");
+    expect(audits).toHaveLength(1);
+    const { data: notifications } = await admin
+      .from("notifications")
+      .select("id")
+      .eq("user_id", filmmaker.id)
+      .eq("type", "revision_approved")
+      .contains("metadata", { revision_id: revision!.id });
+    expect(notifications).toHaveLength(1);
+  });
+
+  it("unauthorized users cannot approve revisions and the public film remains unchanged", async () => {
+    const film = await createApprovedPublishedFilm("Unauthorized");
+    const { data: originalFilm } = await admin
+      .from("films")
+      .select("title, publication_status")
+      .eq("id", film.id)
+      .single();
+    const { data: revision, error: revisionError } = await filmmaker.client
+      .from("film_revisions")
+      .insert({
+        film_id: film.id,
+        proposed_data: revisionProposedData(film.posterPath, `${film.title} Unauthorized Updated`),
+        submitted_by: filmmaker.id,
+      })
+      .select("id")
+      .single();
+    expect(revisionError).toBeNull();
+
+    const { error: attackError } = await filmmaker.client.rpc("review_film_revision", {
+      p_revision_id: revision!.id,
+      p_decision: "approved",
+      p_feedback: "Attack.",
+      p_private_notes: null,
+      p_poster_public_path: null,
+      p_media_public: {},
+    });
+    expect(attackError).not.toBeNull();
+    const { data: stillPending } = await admin
+      .from("film_revisions")
+      .select("status")
+      .eq("id", revision!.id)
+      .single();
+    expect(stillPending?.status).toBe("pending");
+    const { data: filmAfter } = await admin
+      .from("films")
+      .select("title, publication_status")
+      .eq("id", film.id)
+      .single();
+    expect(filmAfter).toEqual(originalFilm);
+  });
+
+  it("a failed approval transaction leaves the film and pending revision unchanged", async () => {
+    const film = await createApprovedPublishedFilm("Rollback");
+    const { data: originalFilm } = await admin
+      .from("films")
+      .select("title, poster_path, publication_status")
+      .eq("id", film.id)
+      .single();
+    const newPosterPath = `${filmmaker.id}/${film.id}/new-poster.png`;
+    const { data: revision, error: revisionError } = await filmmaker.client
+      .from("film_revisions")
+      .insert({
+        film_id: film.id,
+        proposed_data: revisionProposedData(newPosterPath, `${film.title} Rollback Updated`),
+        submitted_by: filmmaker.id,
+      })
+      .select("id")
+      .single();
+    expect(revisionError).toBeNull();
+
+    // A published film requires a copied public poster path when the poster changes.
+    const { error: failedApproval } = await moderator.client.rpc("review_film_revision", {
+      p_revision_id: revision!.id,
+      p_decision: "approved",
+      p_feedback: "Should roll back.",
+      p_private_notes: null,
+      p_poster_public_path: null,
+      p_media_public: {},
+    });
+    expect(failedApproval).not.toBeNull();
+    const { data: filmAfter } = await admin
+      .from("films")
+      .select("title, poster_path, publication_status")
+      .eq("id", film.id)
+      .single();
+    expect(filmAfter).toEqual(originalFilm);
+    const { data: revisionAfter } = await admin
+      .from("film_revisions")
+      .select("status, reviewed_at")
+      .eq("id", revision!.id)
+      .single();
+    expect(revisionAfter).toMatchObject({ status: "pending", reviewed_at: null });
+    const { data: reviews } = await admin
+      .from("moderation_reviews")
+      .select("id")
+      .eq("revision_id", revision!.id);
+    expect(reviews ?? []).toHaveLength(0);
+
+    // Once the public copy is provided, the same proposal applies atomically.
+    const { error: retryError } = await moderator.client.rpc("review_film_revision", {
+      p_revision_id: revision!.id,
+      p_decision: "approved",
+      p_feedback: "Approved after public copy was prepared.",
+      p_private_notes: null,
+      p_poster_public_path: `${film.id}/poster-public.png`,
+      p_media_public: {},
+    });
+    expect(retryError).toBeNull();
+    const { data: applied } = await admin
+      .from("films")
+      .select("title, poster_public_path")
+      .eq("id", film.id)
+      .single();
+    expect(applied).toMatchObject({
+      title: `${film.title} Rollback Updated`,
+      poster_public_path: `${film.id}/poster-public.png`,
     });
   });
 });

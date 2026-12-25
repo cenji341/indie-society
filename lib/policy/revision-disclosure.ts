@@ -300,6 +300,23 @@ export function evaluateRevisionDisclosure(
   };
 }
 
+export const REVISION_PROPOSAL_INCOMPLETE_MESSAGE =
+  "This proposal is incomplete and cannot be approved until the required fields are provided. Reject it or ask the filmmaker to resubmit.";
+
+/** Single user-facing blocker message shared by the admin UI and server action. */
+export function revisionApprovalBlocker(
+  proposedPresent: boolean,
+  evaluation: RevisionDisclosureEvaluation | null,
+): string | null {
+  if (!proposedPresent) return REVISION_PROPOSAL_INCOMPLETE_MESSAGE;
+  if (!evaluation || evaluation.valid) return null;
+  const material = evaluation.material;
+  const materialChange = material.aiDisclosureChanged || material.rightsChanged || material.ownershipChanged;
+  return materialChange
+    ? "This revision materially changes the declared AI involvement, rights or ownership and needs an updated current Human-Created Film Policy disclosure. It cannot be approved until the filmmaker resubmits with that confirmation."
+    : "This revision has no documented Human-Created Film Policy disclosure on the approved film or in the proposal, so it cannot be approved. Reject it or ask the filmmaker to confirm a disclosure.";
+}
+
 export function revisionPolicyBaselineFromFilm(film: RevisionPolicyFilmFields & { owner_id?: string | null }): RevisionPolicyBaseline {
   return {
     owner_id: film.owner_id ?? null,

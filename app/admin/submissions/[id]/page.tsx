@@ -22,15 +22,28 @@ import {
   HUMAN_CREATED_FILM_REVIEW_NOTE,
   violationCategoryLabel,
 } from "@/lib/policy/ai-visuals";
-import { evaluateRevisionDisclosure } from "@/lib/policy/revision-disclosure";
+import { evaluateRevisionDisclosure, revisionApprovalBlocker } from "@/lib/policy/revision-disclosure";
 
 export const metadata: Metadata = { title: "Review submission" };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function AdminSubmissionReviewPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AdminSubmissionReviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  const query = await searchParams;
   if (!UUID_RE.test(id)) notFound();
+  const revisionNotice =
+    query.revision === "approved"
+      ? "Proposed changes approved and applied to the film."
+      : query.revision === "rejected"
+        ? "Proposed changes rejected. Feedback has been sent to the filmmaker."
+        : null;
   const { profile } = await requireStaff();
   const detail = await getAdminSubmissionDetail(id);
   if (!detail) notFound();
@@ -85,12 +98,9 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
   const revisionDisclosure = pendingRevision ? evaluateRevisionDisclosure(film, pendingRevision) : null;
   const effectiveRevisionDisclosure = revisionDisclosure?.effective ?? null;
   const effectiveRevisionUse = effectiveRevisionDisclosure?.use ?? proposed?.ai_visual_use ?? null;
-  const revisionRequiresUpdatedDisclosure = Boolean(
-    revisionDisclosure &&
-      (revisionDisclosure.material.aiDisclosureChanged ||
-        revisionDisclosure.material.rightsChanged ||
-        revisionDisclosure.material.ownershipChanged),
-  );
+  const revisionApprovalBlockerMessage = pendingRevision
+    ? revisionApprovalBlocker(Boolean(proposed), revisionDisclosure)
+    : null;
 
   const filmmakerHref =
     film.owner_username ? `/members/${film.owner_username}` : undefined;
@@ -100,6 +110,12 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
       <Link href="/admin/submissions" className="inline-flex items-center gap-2 rounded-sm text-sm text-secondary transition-colors hover:text-foreground">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the queue
       </Link>
+
+      {revisionNotice ? (
+        <Alert tone="success" className="mt-4">
+          {revisionNotice}
+        </Alert>
+      ) : null}
 
       {/* Header */}
       <Card className="p-5 sm:p-6">
@@ -386,11 +402,9 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                 until this proposal is approved.
               </p>
 
-              {proposed && revisionDisclosure && !revisionDisclosure.valid ? (
+              {revisionApprovalBlockerMessage ? (
                 <Alert tone="warning" className="mt-4">
-                  {revisionRequiresUpdatedDisclosure
-                    ? `This proposal materially changes the declared AI involvement, rights or ownership and needs an updated Human-Created Film Policy disclosure under policy v${HUMAN_CREATED_FILM_POLICY_VERSION}. It cannot be approved until the filmmaker resubmits with that confirmation.`
-                    : "This proposal has no documented Human-Created Film Policy disclosure on the approved film or in the proposal, so it cannot be approved. Reject it or ask the filmmaker to confirm a disclosure."}
+                  {revisionApprovalBlockerMessage}
                 </Alert>
               ) : null}
 
@@ -448,7 +462,7 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                                   ? "inherited from approved film"
                                   : "confirmed in this revision"
                               } · policy v${effectiveRevisionDisclosure.policyVersion} · confirmed ${formatDateTime(effectiveRevisionDisclosure.confirmedAt)}`
-                            : "Missing or outdated — approval is blocked until the filmmaker provides a valid disclosure."}
+                            : "Not recorded."}
                         </dd>
                       </div>
                       {effectiveRevisionUse !== "none" && (proposed.ai_visual_use_explanation || effectiveRevisionDisclosure?.explanation) ? (
@@ -492,14 +506,12 @@ export default async function AdminSubmissionReviewPage({ params }: { params: Pr
                     </div>
                   ) : null}
                 </div>
-              ) : (
-                <Alert tone="error" className="mt-4">
-                  This proposal is incomplete and cannot be approved. Reject it or ask the filmmaker to resubmit
-                  with the required fields completed.
-                </Alert>
-              )}
+              ) : null}
 
-              <RevisionReviewForm revisionId={pendingRevision.id} />
+              <RevisionReviewForm
+                revisionId={pendingRevision.id}
+                approvalBlockedReason={revisionApprovalBlockerMessage}
+              />
             </Card>
           ) : null}
         </div>

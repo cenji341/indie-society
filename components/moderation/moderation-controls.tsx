@@ -379,7 +379,15 @@ export function FeaturedControls({
 /* Revision review                                                            */
 /* -------------------------------------------------------------------------- */
 
-export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
+export function RevisionReviewForm({
+  revisionId,
+  approvalBlockedReason = null,
+}: {
+  revisionId: string;
+  /** When set, approval is disabled in the UI; the server action revalidates authoritatively. */
+  approvalBlockedReason?: string | null;
+}) {
+  const approvalBlocked = Boolean(approvalBlockedReason);
   const { state, pending, onSubmit } = useServerForm(reviewRevisionAction);
   const [decision, setDecision] = useState<"" | "approved" | "rejected">("");
   const [violationCategory, setViolationCategory] = useState("");
@@ -396,13 +404,24 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
       <input type="hidden" name="revisionId" value={revisionId} />
       <fieldset className="flex flex-wrap gap-3">
         <legend className="mb-2 w-full text-[13px] font-medium text-foreground">Revision decision</legend>
-        <label className={cn("flex cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-sm", decision === "approved" ? "border-success/60 bg-success/10 text-foreground" : "border-border text-secondary")}>
+        <label
+          className={cn(
+            "flex cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-sm",
+            approvalBlocked
+              ? "cursor-not-allowed border-border/60 text-muted opacity-70"
+              : decision === "approved"
+                ? "border-success/60 bg-success/10 text-foreground"
+                : "border-border text-secondary",
+          )}
+        >
           <input
             type="radio"
             name="decision"
             value="approved"
             checked={decision === "approved"}
+            disabled={approvalBlocked}
             onChange={() => {
+              if (approvalBlocked) return;
               setDecision("approved");
               setViolationCategory("");
             }}
@@ -416,6 +435,12 @@ export function RevisionReviewForm({ revisionId }: { revisionId: string }) {
           Reject proposal
         </label>
       </fieldset>
+      {approvalBlocked ? (
+        <p className="text-xs leading-relaxed text-secondary">
+          Approval is unavailable while the blocker above applies; you can still reject this proposal with
+          feedback.
+        </p>
+      ) : null}
       {state.fieldErrors?.decision?.[0] ? <p role="alert" className="text-xs text-accent-hover">{state.fieldErrors.decision[0]}</p> : null}
       <p className="text-xs leading-relaxed text-muted">
         Approving applies the proposal to the film. Ordinary revisions inherit the approved film&apos;s documented

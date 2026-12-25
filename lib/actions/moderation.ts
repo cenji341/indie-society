@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth/session";
@@ -14,7 +15,7 @@ import {
 } from "@/lib/validation/moderation";
 import { reportUpdateSchema } from "@/lib/validation/community";
 import { revisionProposedDataSchema } from "@/lib/validation/film";
-import { evaluateRevisionDisclosure } from "@/lib/policy/revision-disclosure";
+import { evaluateRevisionDisclosure, revisionApprovalBlocker } from "@/lib/policy/revision-disclosure";
 import { extensionOf } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { FilmRow, FilmRevisionRow } from "@/types/domain";
@@ -429,21 +430,11 @@ export async function reviewRevisionAction(
   if (decision === "approved") {
     const proposed = revisionProposedDataSchema.safeParse(revision.proposed_data);
     if (!proposed.success) {
-      return {
-        error:
-          "This proposal is incomplete, so it cannot be approved. Reject it or ask the filmmaker to resubmit.",
-      };
+      return { error: revisionApprovalBlocker(false, null) ?? "This proposal is incomplete." };
     }
     const disclosure = evaluateRevisionDisclosure(film, revision);
-    if (!disclosure.valid) {
-      const material = disclosure.material;
-      const materialChange = material.aiDisclosureChanged || material.rightsChanged || material.ownershipChanged;
-      return {
-        error: materialChange
-          ? "This revision materially changes AI involvement, rights or ownership and needs an updated current Human-Created Film Policy disclosure. It cannot be approved until the filmmaker resubmits with that confirmation."
-          : "This revision has no documented Human-Created Film Policy disclosure on the approved film or in the proposal, so it cannot be approved. Reject it or ask the filmmaker to confirm a disclosure.",
-      };
-    }
+    const blocker = revisionApprovalBlocker(true, disclosure);
+    if (blocker) return { error: blocker };
     const data = proposed.data;
 
     if (film.publication_status === "published") {
@@ -510,12 +501,9 @@ export async function reviewRevisionAction(
 
   refreshAdmin(film.id);
   refreshPublicCatalogue(film.slug);
-  return {
-    success:
-      decision === "approved"
-        ? "Proposed changes approved and applied to the film."
-        : "Proposed changes rejected. Feedback has been sent to the filmmaker.",
-  };
+  // Redirect with a flash marker so the confirmation remains visible after the
+  // reviewed proposal card unmounts.
+  redirect(`/admin/submissions/${film.id}?revision=${decision}`);
 }
 
 /* -------------------------------------------------------------------------- */

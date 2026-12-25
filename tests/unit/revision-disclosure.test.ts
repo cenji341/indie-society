@@ -4,6 +4,7 @@ import {
   detectRevisionMaterialChanges,
   evaluateRevisionDisclosure,
   extractDocumentedDisclosure,
+  revisionApprovalBlocker,
   revisionNeedsUpdatedDisclosure,
   type RevisionPolicyFilmFields,
 } from "@/lib/policy/revision-disclosure";
@@ -124,6 +125,14 @@ describe("revision disclosure inheritance", () => {
     });
     expect(staleRevision.valid).toBe(false);
     expect(staleRevision.requiresUpdatedDisclosure).toBe(true);
+    expect(revisionApprovalBlocker(true, staleRevision)).toContain("materially changes");
+    expect(revisionApprovalBlocker(false, null)).toBe(
+      "This proposal is incomplete and cannot be approved until the required fields are provided. Reject it or ask the filmmaker to resubmit.",
+    );
+    expect(revisionApprovalBlocker(true, evaluateRevisionDisclosure(publishedFilm, {
+      proposed_data: metadataOnlyProposal,
+      ai_disclosure_source: null,
+    }))).toBeNull();
 
     const currentRevision = evaluateRevisionDisclosure(publishedFilm, {
       proposed_data: materialProposal,
