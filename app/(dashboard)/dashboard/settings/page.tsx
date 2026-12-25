@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
-import { Card } from "@/components/ui/misc";
+import { KeyRound, Link2, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { Alert, Card } from "@/components/ui/misc";
 import { SubmitButton } from "@/components/shared/submit-button";
+import { LinkedAccountsCard } from "@/components/dashboard/linked-accounts";
 import {
   AvatarUploadForm,
   ChangePasswordForm,
@@ -15,14 +16,36 @@ import { getUserDeletionRequest } from "@/lib/queries/engagement";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate } from "@/lib/utils/format";
+import { createClient } from "@/lib/supabase/server";
+import {
+  OAUTH_PROVIDERS,
+  OAUTH_PROVIDER_LABELS,
+  isOAuthProvider,
+} from "@/lib/auth/oauth";
+import { firstParam } from "@/lib/validation/queries";
 
 export const metadata: Metadata = { title: "Account settings" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const linkedParam = firstParam(params.linked);
+  const linkedProvider = isOAuthProvider(linkedParam) ? linkedParam : null;
+  const errorParam = firstParam(params.error);
   const { profile, user } = await requireUser("/dashboard/settings");
   const avatarUrl = publicStorageUrl("avatars", profile.avatar_path);
   const email = user.email ?? "";
   const deletionRequest = await getUserDeletionRequest(user.id);
+  const supabase = await createClient();
+  const { data: identitiesData } = await supabase.auth.getUserIdentities();
+  const identities = identitiesData?.identities ?? [];
+  const linkedProviders = OAUTH_PROVIDERS.filter((provider) =>
+    identities.some((identity) => identity.provider === provider),
+  );
+  const hasEmailIdentity = identities.some((identity) => identity.provider === "email");
 
   return (
     <div className="space-y-7">
@@ -99,6 +122,23 @@ export default async function SettingsPage() {
               Sign out
             </SubmitButton>
           </form>
+        </div>
+      </Card>
+
+      {linkedProvider ? (
+        <Alert tone="success">
+          {OAUTH_PROVIDER_LABELS[linkedProvider]} is connected. You can now sign in with it.
+        </Alert>
+      ) : null}
+      {errorParam ? <Alert tone="error">{errorParam}</Alert> : null}
+
+      <Card className="p-5 sm:p-6">
+        <div className="flex items-center gap-2.5">
+          <Link2 className="h-4 w-4 text-muted" aria-hidden="true" />
+          <h2 className="font-display text-xl text-foreground">Sign-in methods</h2>
+        </div>
+        <div className="mt-4">
+          <LinkedAccountsCard linkedProviders={linkedProviders} hasEmailIdentity={hasEmailIdentity} />
         </div>
       </Card>
 

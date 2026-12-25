@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { AlertTriangle, ExternalLink, Loader2, Play, RotateCcw } from "lucide-react";
 import type { ViewingVideoEmbed } from "@/lib/validation/urls";
 import { shouldResumeFrom } from "@/lib/validation/engagement";
@@ -529,8 +530,8 @@ export function FilmPlayer({
             className="group absolute inset-0 flex h-full w-full flex-col items-center justify-center gap-4 overflow-hidden text-center"
           >
             {posterUrl ? (
-              <Image
-                src={posterUrl}
+              <ResponsiveImage
+                src={toOptimizedImageSrc(posterUrl) ?? posterUrl}
                 alt=""
                 fill
                 sizes="(min-width: 1024px) 900px, 100vw"

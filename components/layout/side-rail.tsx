@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "./wordmark";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { DiscordIcon } from "@/components/icons/discord-icon";
 import { cn } from "@/lib/utils/cn";
 import { isStaff, type Role } from "@/lib/permissions/roles";
@@ -186,8 +187,7 @@ export function SideRail({
               onDashboard ? "border-accent" : "border-border hover:border-accent/60",
             )}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+            <ResponsiveImage src={user.avatarUrl} alt="" width={36} height={36} sizes="36px" priority className="h-full w-full object-cover" />
             {unreadCount > 0 ? (
               <span className="absolute right-0 top-0 h-2 w-2 rounded-full border border-background bg-accent" aria-hidden="true" />
             ) : null}

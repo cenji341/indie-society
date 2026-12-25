@@ -11,6 +11,16 @@ export interface LocalEmailSinkConfig {
 }
 
 /**
+ * Cloudflare Workers (workerd) cannot write the Node filesystem. Development
+ * previews in workerd still exercise the real templates and outbox state
+ * machine; they acknowledge the local send without touching Resend and without
+ * attempting a failing fs write.
+ */
+export function isWorkersRuntime(): boolean {
+  return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+}
+
+/**
  * Local email catcher ("file" transport). Enabled only outside production when
  * EMAIL_DELIVERY_MODE=file. Emails are rendered through the real templates and
  * written as .json/.html previews under EMAIL_CATCHER_DIR (default .local/mail),
@@ -27,7 +37,14 @@ export function readLocalEmailSinkConfig(env: Record<string, string | undefined>
   if (environment === "production") return null;
   if ((env.EMAIL_DELIVERY_MODE ?? "").trim().toLowerCase() !== "file") return null;
   const directory = (env.EMAIL_CATCHER_DIR ?? ".local/mail").trim() || ".local/mail";
-  return { provider: "local-file", directory: path.resolve(/* turbopackIgnore: true */ process.cwd(), directory) };
+  if (isWorkersRuntime()) {
+    return { provider: "local-file", directory };
+  }
+  try {
+    return { provider: "local-file", directory: path.resolve(/* turbopackIgnore: true */ process.cwd(), directory) };
+  } catch {
+    return { provider: "local-file", directory };
+  }
 }
 
 export async function sendEmailToLocalSink(
@@ -39,6 +56,11 @@ export async function sendEmailToLocalSink(
     return { ok: false, retryable: false, error: "local_email_sink_forbidden_in_production" };
   }
   const id = crypto.randomUUID();
+  if (isWorkersRuntime()) {
+    // No filesystem in workerd; outbox state still advances so previews and
+    // staging-like verification can exercise retries/idempotency safely.
+    return { ok: true, providerMessageId: `local-workers-${id}` };
+  }
   const safeStamp = new Date().toISOString().replace(/[:.]/g, "-");
   const base = `${safeStamp}-${id.slice(0, 8)}`;
   try {

@@ -13,6 +13,13 @@ import {
 } from "@/components/submissions/series-submission-wizard";
 import { listGenres } from "@/lib/queries/films";
 
+function savedTimeLabel(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+}
+
 export const metadata: Metadata = { title: "Edit series submission" };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,5 +103,13 @@ export default async function EditSeriesSubmissionPage({ params }: { params: Pro
     }),
     previewUrls: detail.previewUrls,
   };
-  return <SeriesSubmissionWizard mode="edit" initial={initial} genres={genres} userId={user.id} />;
+  return (
+    <SeriesSubmissionWizard
+      mode="edit"
+      initial={initial}
+      genres={genres}
+      userId={user.id}
+      initialSavedAt={savedTimeLabel(detail.series.updated_at)}
+    />
+  );
 }

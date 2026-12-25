@@ -21,6 +21,7 @@ const COLUMNS = [
       { href: "/submission-guidelines", label: "Submission guidelines" },
       { href: "/feedback", label: "Feedback & reporting" },
       { href: "/contact", label: "Contact" },
+      { href: "/support", label: "Support Indie Society" },
     ],
   },
   {

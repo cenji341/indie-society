@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoginForm } from "@/components/auth/login-form";
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Alert } from "@/components/ui/misc";
 import { firstParam } from "@/lib/validation/queries";
 import { safeRedirectPath } from "@/lib/utils/format";
@@ -35,6 +36,7 @@ export default async function LoginPage({
       <div className="space-y-4">
         {message ? <Alert tone="success">{message}</Alert> : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
+        <OAuthButtons next={next || undefined} intent="signin" />
         <LoginForm next={next || undefined} />
       </div>
 

@@ -296,7 +296,19 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
         display_order: index,
       })),
     );
-    if (mediaError) return { ok: false, filmId: id, error: "We couldn't save the stills for this draft. Please try again." };
+    if (mediaError) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          event: "save_draft_stills_failed",
+          code: mediaError.code ?? null,
+          message: mediaError.message ?? null,
+          details: mediaError.details ?? null,
+          hint: mediaError.hint ?? null,
+        }),
+      );
+      return { ok: false, filmId: id, error: "We couldn't save the stills for this draft. Please try again." };
+    }
   }
 
   // Clean up objects that were removed from the draft (and are not referenced elsewhere).

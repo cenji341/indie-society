@@ -53,9 +53,17 @@ export async function verifyUploadedImageAction(
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.storage.from(bucket).download(path);
+  let data: Blob | null = null;
+  let error: unknown = null;
+  try {
+    const download = await supabase.storage.from(bucket).download(path);
+    data = download.data;
+    error = download.error;
+  } catch {
+    error = new Error("download_failed");
+  }
   if (error || !data) {
-    return { ok: false, error: "We couldn't verify the uploaded image. Please try again." };
+    return { ok: false, error: "We couldn't verify the uploaded image right now. Please try again." };
   }
 
   const maxBytes = bucket === "avatars" ? MAX_AVATAR_BYTES : MAX_IMAGE_BYTES;

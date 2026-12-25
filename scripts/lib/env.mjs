@@ -17,6 +17,7 @@ export const ENV_FILES = {
   development: ".env.development.local",
   test: ".env.test.local",
   staging: ".env.staging.local",
+  "staging-cf": ".env.staging-cloudflare.local",
   production: ".env.ops.local",
 };
 
@@ -151,16 +152,17 @@ export function assertEnvironmentSafety(env = process.env) {
  * environment wins over the local .env.ops.local file.
  */
 export function loadEnvironment(kind) {
-  if (!APP_ENVIRONMENTS.includes(kind)) throw new Error(`Unknown environment: ${kind}`);
+  if (!Object.hasOwn(ENV_FILES, kind)) throw new Error(`Unknown environment: ${kind}`);
   const file = path.join(ROOT, ENV_FILES[kind]);
   const fileExists = fs.existsSync(file);
   const fromFile = readEnvFile(file, { required: false });
+  const appEnv = kind === "staging-cf" ? "staging" : kind;
   if (kind !== "production" && Object.keys(fromFile).length === 0) {
     // Local profiles require their env file. CI may provide the same guarded
     // variables directly in process.env with a matching APP_ENV instead.
-    if (process.env.APP_ENV !== kind) {
+    if (process.env.APP_ENV !== appEnv) {
       throw new Error(
-        `Missing ${ENV_FILES[kind]}. Copy the template from .env.example and configure isolated ${kind} values (or set APP_ENV=${kind} with matching environment variables in CI).`,
+        `Missing ${ENV_FILES[kind]}. Copy the template from .env.example and configure isolated ${kind} values (or set APP_ENV=${appEnv} with matching environment variables in CI).`,
       );
     }
   }
@@ -168,7 +170,7 @@ export function loadEnvironment(kind) {
   const env =
     kind === "production"
       ? { ...fromFile, ...process.env, APP_ENV: "production" }
-      : { ...process.env, ...fromFile, APP_ENV: kind };
+      : { ...process.env, ...fromFile, APP_ENV: appEnv };
   assertEnvironmentSafety(env);
   return { env, file, kind, projectRef: extractSupabaseProjectRef(env.NEXT_PUBLIC_SUPABASE_URL) || env.SUPABASE_PROJECT_REF };
 }

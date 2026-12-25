@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CinematicHero, type HeroSlide } from "@/components/home/cinematic-hero";
@@ -305,8 +306,8 @@ export default async function HomePage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-3.5">
                   {spotlightAvatar ? (
-                    <Image
-                      src={spotlightAvatar}
+                    <ResponsiveImage
+                      src={toOptimizedImageSrc(spotlightAvatar) ?? spotlightAvatar}
                       alt=""
                       width={48}
                       height={48}

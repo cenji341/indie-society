@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { cachedPublic } from "@/lib/cache/public-content";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { YOUTUBE_AGREEMENT_VERSION } from "@/lib/policy/youtube-distribution";
@@ -57,7 +57,7 @@ async function fetchPublishedSeries(params: SeriesListParams): Promise<SeriesLis
     };
 }
 
-const listPublishedSeriesCached = unstable_cache(
+const listPublishedSeriesCached = cachedPublic(
   fetchPublishedSeries,
   ["public-series-list"],
   { revalidate: 60, tags: ["public-series"] },
@@ -68,7 +68,7 @@ export async function listPublishedSeries(params: SeriesListParams = {}): Promis
   return listPublishedSeriesCached(params);
 }
 
-const listFeaturedSeriesCached = unstable_cache(
+const listFeaturedSeriesCached = cachedPublic(
   async (limit: number): Promise<PublishedSeries[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -88,7 +88,7 @@ export async function listFeaturedSeries(limit = 8): Promise<PublishedSeries[]> 
   return listFeaturedSeriesCached(limit);
 }
 
-const listRecentSeriesCached = unstable_cache(
+const listRecentSeriesCached = cachedPublic(
   async (limit: number): Promise<PublishedSeries[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -106,7 +106,7 @@ export async function listRecentSeries(limit = 8): Promise<PublishedSeries[]> {
   return listRecentSeriesCached(limit);
 }
 
-const listNewEpisodesCached = unstable_cache(
+const listNewEpisodesCached = cachedPublic(
   async (limit: number): Promise<PublishedEpisode[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -131,7 +131,7 @@ type PublishedSeriesDetail = {
   youtubeUploadIds: string[];
 };
 
-const getPublishedSeriesBySlugCached = unstable_cache(
+const getPublishedSeriesBySlugCached = cachedPublic(
   async (slug: string): Promise<PublishedSeriesDetail | null> => {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return null;
     const supabase = createPublicClient();
@@ -181,7 +181,7 @@ export const getPublishedSeriesBySlug = cache(
   async (slug: string): Promise<PublishedSeriesDetail | null> => getPublishedSeriesBySlugCached(slug),
 );
 
-const getPublishedEpisodeCached = unstable_cache(
+const getPublishedEpisodeCached = cachedPublic(
   async (
     seriesSlug: string,
     seasonNumber: number,
@@ -248,7 +248,7 @@ export const getPublishedEpisode = cache(
   },
 );
 
-const getPublishedYoutubeVideoForFilmCached = unstable_cache(
+const getPublishedYoutubeVideoForFilmCached = cachedPublic(
   async (filmId: string): Promise<string | null> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -332,7 +332,7 @@ export async function listContinueWatchingEpisodes(userId: string, limit = 8): P
   return items;
 }
 
-const listSeriesGenresCached = unstable_cache(
+const listSeriesGenresCached = cachedPublic(
   async (): Promise<Genre[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase.from("genres").select("id, name, slug, display_order").order("display_order", { ascending: true });

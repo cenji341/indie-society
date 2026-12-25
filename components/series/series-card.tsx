@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Play, Star, Tv } from "lucide-react";
 import { FilmPoster } from "@/components/films/film-poster";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { RatingDisplay } from "@/components/ratings/rating-display";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatRuntime } from "@/lib/utils/format";
@@ -105,11 +106,12 @@ export function EpisodeCard({
       <Link href={href ?? seriesEpisodeHref(episode)} className="block rounded-sm focus-visible:outline-offset-4">
         <div className="relative aspect-video overflow-hidden rounded-xs border border-border-subtle bg-elevated">
           {thumbnail || fallbackPoster ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <ResponsiveImage
               src={thumbnail ?? fallbackPoster ?? ""}
               alt={thumbnail ? `${episode.title} thumbnail` : ""}
-              loading={priority ? "eager" : "lazy"}
+              fill
+              sizes="(min-width: 1024px) 320px, (min-width: 640px) 45vw, 100vw"
+              priority={priority}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
             />
           ) : (

@@ -1,4 +1,5 @@
-import Image from "next/image";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { cn } from "@/lib/utils/cn";
 
 function initialsFor(title: string): string {
@@ -56,8 +57,8 @@ export function FilmPoster({
   return (
     <div className={cn("poster-frame rounded-xs transition-colors duration-200 group-hover:border-accent/45", className)}>
       {src ? (
-        <Image
-          src={src}
+        <ResponsiveImage
+          src={toOptimizedImageSrc(src) ?? src}
           alt={alt || `${title} poster`}
           fill
           sizes={sizes}

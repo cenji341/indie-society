@@ -76,6 +76,7 @@ import {
 } from "@/lib/utils/storage";
 import type { Genre } from "@/types/domain";
 import { useUnsavedChangesWarning } from "./use-unsaved-changes";
+import { recordDraftSavedTime, useDraftSavedTime } from "./use-draft-saved-time";
 
 export interface WizardInitial {
   title: string;
@@ -404,6 +405,7 @@ export function SubmissionWizard({
   isPublished = false,
   hasCurrentAuthorization = false,
   revisionBaseline,
+  initialSavedAt = null,
 }: {
   mode: "new" | "edit" | "revision";
   filmId?: string;
@@ -414,6 +416,7 @@ export function SubmissionWizard({
   isPublished?: boolean;
   hasCurrentAuthorization?: boolean;
   revisionBaseline?: RevisionPolicyBaseline;
+  initialSavedAt?: string | null;
 }) {
   const router = useRouter();
   const [state, setState] = useState<WizardState>(() => initialState(initial));
@@ -421,8 +424,12 @@ export function SubmissionWizard({
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState<string[]>([]);
   const [globalError, setGlobalError] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(initialSavedAt);
+  const persistedSavedAt = useDraftSavedTime(
+    mode !== "revision" && (filmId ?? initialFilmId) ? `indie:draft-saved:${filmId ?? initialFilmId}` : null,
+  );
+  const effectiveSavedAt = dirty ? savedAt : (savedAt ?? persistedSavedAt ?? initialSavedAt);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingPoster, setUploadingPoster] = useState(false);
@@ -466,6 +473,7 @@ export function SubmissionWizard({
     : undefined;
 
   useUnsavedChangesWarning(dirty && !submitting);
+
 
   useEffect(() => {
     if (mode === "new") trackClientEvent({ type: "submission_start", path: "/submit" });
@@ -563,7 +571,9 @@ export function SubmissionWizard({
       }
       setFilmId(result.filmId);
       setDirty(false);
-      setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+      const savedTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      setSavedAt(savedTime);
+      recordDraftSavedTime(`indie:draft-saved:${result.filmId}`, savedTime);
       if (!options?.silent) {
         if (!initialFilmId) {
           window.history.replaceState(null, "", `/submit/${result.filmId}`);
@@ -1956,9 +1966,9 @@ export function SubmissionWizard({
                   {saving ? "Saving…" : "Save draft"}
                 </Button>
                 <span className="text-xs text-muted" aria-live="polite">
-                  {savedAt ? (
+                  {effectiveSavedAt ? (
                     <span className="inline-flex items-center gap-1.5 text-success">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Draft saved at {savedAt}
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Draft saved at {effectiveSavedAt}
                     </span>
                   ) : dirty ? (
                     "Unsaved changes"

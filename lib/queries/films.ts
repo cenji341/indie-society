@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { cachedPublic } from "@/lib/cache/public-content";
 import { createPublicClient } from "@/lib/supabase/public";
 import type {
   CuratedFilmMetadata,
@@ -85,7 +85,7 @@ async function fetchPublishedFilms(params: FilmListParams): Promise<FilmListResu
     };
 }
 
-const listPublishedFilmsCached = unstable_cache(
+const listPublishedFilmsCached = cachedPublic(
   fetchPublishedFilms,
   ["public-films-list"],
   { revalidate: 60, tags: PUBLIC_CACHE_TAGS },
@@ -97,7 +97,7 @@ export async function listPublishedFilms(params: FilmListParams): Promise<FilmLi
   return listPublishedFilmsCached(params);
 }
 
-const listPublishedYearsCached = unstable_cache(
+const listPublishedYearsCached = cachedPublic(
   async (): Promise<number[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -120,7 +120,7 @@ export async function listPublishedYears(): Promise<number[]> {
   return listPublishedYearsCached();
 }
 
-const listPublishedCountriesCached = unstable_cache(
+const listPublishedCountriesCached = cachedPublic(
   async (): Promise<string[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -144,7 +144,7 @@ export async function listPublishedCountries(): Promise<string[]> {
   return listPublishedCountriesCached();
 }
 
-const listPublishedLanguagesCached = unstable_cache(
+const listPublishedLanguagesCached = cachedPublic(
   async (): Promise<string[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -168,7 +168,7 @@ export async function listPublishedLanguages(): Promise<string[]> {
   return listPublishedLanguagesCached();
 }
 
-const listGenresCached = unstable_cache(
+const listGenresCached = cachedPublic(
   async (): Promise<Genre[]> => {
     const supabase = createPublicClient();
     const { data, error } = await supabase
@@ -197,7 +197,7 @@ export interface PublishedFilmDetail {
   };
 }
 
-const getPublishedFilmCached = unstable_cache(
+const getPublishedFilmCached = cachedPublic(
   async (slug: string): Promise<PublishedFilmDetail | null> => {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return null;
     const supabase = createPublicClient();
@@ -253,7 +253,7 @@ export const getPublishedFilmBySlug = cache(
   async (slug: string): Promise<PublishedFilmDetail | null> => getPublishedFilmCached(slug),
 );
 
-const getRelatedPublishedFilmsCached = unstable_cache(
+const getRelatedPublishedFilmsCached = cachedPublic(
   async (filmId: string, genreSlugs: string[], limit: number): Promise<PublishedFilm[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -274,7 +274,7 @@ export async function getRelatedPublishedFilms(film: PublishedFilm, limit = 4): 
   return getRelatedPublishedFilmsCached(film.id, film.genre_slugs, limit);
 }
 
-const listFeaturedFilmsCached = unstable_cache(
+const listFeaturedFilmsCached = cachedPublic(
   async (limit: number): Promise<PublishedFilm[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase
@@ -294,7 +294,7 @@ export async function listFeaturedFilms(limit = 6): Promise<PublishedFilm[]> {
   return listFeaturedFilmsCached(limit);
 }
 
-const listRecentFilmsCached = unstable_cache(
+const listRecentFilmsCached = cachedPublic(
   async (limit: number): Promise<PublishedFilm[]> => {
     const supabase = createPublicClient();
     const { data } = await supabase

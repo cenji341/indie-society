@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { cachedPublic } from "@/lib/cache/public-content";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { Profile, PublishedFilm } from "@/types/domain";
 
@@ -9,7 +9,7 @@ export interface PublicMemberData {
   films: PublishedFilm[];
 }
 
-const getPublicMemberCached = unstable_cache(
+const getPublicMemberCached = cachedPublic(
   async (username: string): Promise<PublicMemberData | null> => {
     if (!/^[a-z0-9_]{3,30}$/.test(username)) return null;
     const supabase = createPublicClient();

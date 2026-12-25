@@ -116,7 +116,7 @@ test("Public catalogue — film-first homepage, published curated films and hone
   await expect(page.getByText("Human-Created Film").first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Watch film/i }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /More info/i }).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Recently Added" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recently Added", exact: true })).toBeVisible();
   // With a small all-short catalogue, duplicate "Short Films" and dominant
   // "Animation films" rows are intentionally omitted; distinct genre rows stay.
   await expect(page.getByRole("heading", { name: "Short Films" })).toHaveCount(0);
@@ -914,7 +914,7 @@ test("Phase 1.5 — public discovery UI, badges, notification preference and adm
     publicPage.getByRole("link", { name: "Sign in to save this film to your watchlist" }).first(),
   ).toBeVisible();
   await expect(publicPage.getByRole("heading", { name: "Featured Films" })).toBeVisible();
-  await expect(publicPage.getByRole("heading", { name: "Recently Added" })).toBeVisible();
+  await expect(publicPage.getByRole("heading", { name: "Recently Added", exact: true })).toBeVisible();
   // All published films are short in the small test catalogue, so the duplicate Short Films row is omitted.
   await expect(publicPage.getByRole("heading", { name: "Short Films" })).toHaveCount(0);
   await expect(publicPage.getByRole("heading", { name: "Drama films" })).toBeVisible();

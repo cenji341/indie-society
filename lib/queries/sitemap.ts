@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cachedPublic } from "@/lib/cache/public-content";
 import { createPublicClient } from "@/lib/supabase/public";
 
 export interface SitemapData {
@@ -7,7 +7,7 @@ export interface SitemapData {
   filmmakers: Array<{ username: string; created_at: string }>;
 }
 
-const getSitemapDataCached = unstable_cache(
+const getSitemapDataCached = cachedPublic(
   async (): Promise<SitemapData> => {
     const supabase = createPublicClient();
     const [filmsRes, filmmakersRes, ownersRes] = await Promise.all([
