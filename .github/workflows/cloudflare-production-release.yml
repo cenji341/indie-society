@@ -38,30 +38,6 @@ jobs:
     runs-on: ubuntu-latest
     environment: cloudflare-production
     timeout-minutes: 30
-    env:
-      APP_ENV: production
-      CF_WORKER_NAME: indie-society
-      CF_KV_CACHE_ID: ${{ vars.CLOUDFLARE_PRODUCTION_KV_CACHE_ID }}
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-      NEXT_PUBLIC_SITE_URL: https://indiesociety.online
-      NEXT_PUBLIC_CONTACT_EMAIL: contact@indiesociety.online
-      NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      CRON_SECRET: ${{ secrets.CRON_SECRET }}
-      FEEDBACK_RATE_LIMIT_SALT: ${{ secrets.FEEDBACK_RATE_LIMIT_SALT }}
-      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
-      EMAIL_REPLY_TO: ${{ secrets.EMAIL_REPLY_TO }}
-      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-      YOUTUBE_TOKEN_ENCRYPTION_KEY: ${{ secrets.YOUTUBE_TOKEN_ENCRYPTION_KEY }}
-      YOUTUBE_AUTOMATIC_UPLOADS_ENABLED: "false"
-      EMAIL_SCHEDULER_ENABLED: ${{ inputs.enable_email_scheduler && 'true' || 'false' }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      PRODUCTION_RELEASE_APPROVED: "YES"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -94,6 +70,30 @@ jobs:
         run: node scripts/check-migrations.mjs --base origin/main
 
       - name: Build and deploy production Worker
+        env:
+          APP_ENV: production
+          CF_WORKER_NAME: indie-society
+          CF_KV_CACHE_ID: ${{ vars.CLOUDFLARE_PRODUCTION_KV_CACHE_ID }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SITE_URL: https://indiesociety.online
+          NEXT_PUBLIC_CONTACT_EMAIL: contact@indiesociety.online
+          NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          FEEDBACK_RATE_LIMIT_SALT: ${{ secrets.FEEDBACK_RATE_LIMIT_SALT }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_REPLY_TO: ${{ secrets.EMAIL_REPLY_TO }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_TOKEN_ENCRYPTION_KEY: ${{ secrets.YOUTUBE_TOKEN_ENCRYPTION_KEY }}
+          YOUTUBE_AUTOMATIC_UPLOADS_ENABLED: "false"
+          EMAIL_SCHEDULER_ENABLED: ${{ inputs.enable_email_scheduler && 'true' || 'false' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PRODUCTION_RELEASE_APPROVED: "YES"
         run: |
           if [ "${{ inputs.enable_email_scheduler }}" = "true" ]; then
             node scripts/cloudflare-deploy.mjs production --confirm-production --enable-cron
