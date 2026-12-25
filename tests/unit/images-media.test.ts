@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MEDIA_DEFAULT_QUALITY,
+  MEDIA_DEFAULT_WIDTH,
+  MEDIA_WIDTHS,
   buildMediaSrcSet,
   buildMediaVariantUrl,
   parseMediaSegments,
@@ -33,6 +35,8 @@ describe("image URL helpers", () => {
     const srcSet = buildMediaSrcSet("/media/film-stills/abc/still.png");
     expect(srcSet).toContain("w=320");
     expect(srcSet).toContain("w=1920");
+    expect(srcSet).toContain(`w=${MEDIA_DEFAULT_WIDTH}`);
+    expect(MEDIA_WIDTHS).toContain(MEDIA_DEFAULT_WIDTH);
     expect(buildMediaSrcSet("https://example.com/a.png")).toBeUndefined();
   });
 
@@ -112,6 +116,17 @@ describe("Cloudflare media handler", () => {
       "https://uyjtemlieyigayejfjkh.supabase.co/storage/v1/object/public/film-stills/abc/still.png",
       expect.any(Object),
     );
+  });
+
+  it("accepts the default responsive width used by the image component", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonSourceResponse()));
+    const request = new Request(
+      `https://indiesociety.online/media/film-stills/abc/still.png?w=${MEDIA_DEFAULT_WIDTH}&q=75`,
+      { headers: { Accept: "image/avif,image/webp,*/*" } },
+    );
+    const response = await handleMediaRequest(request, baseEnv(fakeImages("ok")), ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/avif");
   });
 
   it("falls back to original image bytes when the transform fails", async () => {

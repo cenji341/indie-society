@@ -6,7 +6,7 @@ export const MEDIA_BUCKETS = ["avatars", "film-posters", "film-stills", "series-
 export type MediaBucket = (typeof MEDIA_BUCKETS)[number];
 
 /** Responsive widths requested by the browser (not pre-generated). */
-export const MEDIA_WIDTHS = [64, 96, 128, 160, 240, 320, 480, 640, 828, 1080, 1440, 1920] as const;
+export const MEDIA_WIDTHS = [64, 96, 128, 160, 240, 320, 480, 640, 828, 1080, 1200, 1440, 1920] as const;
 export const MEDIA_DEFAULT_WIDTH = 1200;
 export const MEDIA_DEFAULT_QUALITY = 75;
 
