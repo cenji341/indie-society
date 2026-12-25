@@ -15,10 +15,10 @@ on:
         required: true
         default: ""
       enable_email_scheduler:
-        description: "Enable Cloudflare scheduled email processing? Only after Netlify cron is disabled."
+        description: "Keep Cloudflare scheduled email processing enabled? Keep true; set false only to intentionally disable production email scheduling."
         required: true
         type: boolean
-        default: false
+        default: true
       reason:
         description: "Short release note / change window reference"
         required: false
