@@ -26,28 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     environment: cloudflare-staging
     timeout-minutes: 25
-    env:
-      APP_ENV: staging
-      CF_WORKER_NAME: indie-society-staging
-      CF_KV_CACHE_ID: ${{ vars.CLOUDFLARE_STAGING_KV_CACHE_ID }}
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
-      SUPABASE_PROJECT_REF: uyjtemlieyigayejfjkh
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
-      SUPABASE_SECRET_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
-      NEXT_PUBLIC_SITE_URL: https://indie-society-staging.crazzycarter341.workers.dev
-      NEXT_PUBLIC_CONTACT_EMAIL: contact@indiesociety.online
-      NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
-      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
-      EMAIL_DELIVERY_MODE: disabled
-      EMAIL_CATCHER_DIR: .local/mail-staging
-      EMAIL_FROM: "Indie Society Dev <dev@indiesociety.test>"
-      EMAIL_SCHEDULER_ENABLED: "false"
-      YOUTUBE_AUTOMATIC_UPLOADS_ENABLED: "false"
-      CRON_SECRET: ${{ secrets.STAGING_CRON_SECRET }}
-      FEEDBACK_RATE_LIMIT_SALT: ${{ secrets.STAGING_FEEDBACK_RATE_LIMIT_SALT }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -80,6 +58,28 @@ jobs:
         run: node scripts/check-migrations.mjs --base origin/main
 
       - name: Build and deploy staging Worker
+        env:
+          APP_ENV: staging
+          CF_WORKER_NAME: indie-society-staging
+          CF_KV_CACHE_ID: ${{ vars.CLOUDFLARE_STAGING_KV_CACHE_ID }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_PROJECT_REF: uyjtemlieyigayejfjkh
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SITE_URL: https://indie-society-staging.crazzycarter341.workers.dev
+          NEXT_PUBLIC_CONTACT_EMAIL: contact@indiesociety.online
+          NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
+          NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+          EMAIL_DELIVERY_MODE: disabled
+          EMAIL_CATCHER_DIR: .local/mail-staging
+          EMAIL_FROM: "Indie Society Dev <dev@indiesociety.test>"
+          EMAIL_SCHEDULER_ENABLED: "false"
+          YOUTUBE_AUTOMATIC_UPLOADS_ENABLED: "false"
+          CRON_SECRET: ${{ secrets.STAGING_CRON_SECRET }}
+          FEEDBACK_RATE_LIMIT_SALT: ${{ secrets.STAGING_FEEDBACK_RATE_LIMIT_SALT }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/cloudflare-deploy.mjs staging
 
       - name: Smoke check staging
