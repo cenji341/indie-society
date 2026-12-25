@@ -1,6 +1,7 @@
 import handler from "vinext/server/fetch-handler";
 import { runScheduledEmail, type EmailSchedulerEnv } from "@/lib/email/scheduled";
 import { handleMediaRequest, type MediaWorkerEnv } from "./media";
+import { canonicalProductionRedirect } from "./canonical";
 
 type WorkerEnv = EmailSchedulerEnv & MediaWorkerEnv & Record<string, unknown>;
 
@@ -28,6 +29,15 @@ interface ScheduledEvent {
 const worker = {
   async fetch(request: Request, env: WorkerEnv, ctx: WorkerContext): Promise<Response> {
     const url = new URL(request.url);
+    // Canonical HTTPS apex: preserve paths/queries and match the previous host
+    // redirect contract when both apex and www custom domains are attached.
+    const canonicalRedirect = canonicalProductionRedirect(url);
+    if (canonicalRedirect) {
+      return new Response(null, {
+        status: 301,
+        headers: { Location: canonicalRedirect, "Cache-Control": "no-store" },
+      });
+    }
     if (url.pathname === "/media" || url.pathname.startsWith("/media/")) {
       return handleMediaRequest(request, env, ctx);
     }
