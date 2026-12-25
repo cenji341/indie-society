@@ -387,9 +387,10 @@ Budget controls/recommendations:
 4. **Production OAuth**: at cutover, enable Supabase production Google/Discord providers with the stored
    production Google client and Discord secret; add production callback to Discord app. (Not changed now.)
 5. **Revision migration**: explicitly approve the production migration with backup verification when ready.
-6. **Push/PR/review**: commits are local on `feat/cloudflare-migration`; push and open PR when GitHub CLI auth
-   is refreshed (GitHub CLI token in this environment was invalid), review workflows, then approve the final
-   cutover in a later message.
+6. **Open/review PR**: branch `feat/cloudflare-migration` is pushed to `origin` (PR link:
+   https://github.com/cenji341/indie-society/pull/new/feat/cloudflare-migration). GitHub CLI token in this
+   environment was invalid, so the PR was not opened automatically; review the branch CI run, open/merge the
+   PR through the protected workflow, then approve the final cutover in a later message.
 7. **Final cutover**: explicit owner approval before DNS/nameserver change, disabling Netlify or enabling
    production Cloudflare cron.
 
