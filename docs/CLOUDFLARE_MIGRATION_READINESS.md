@@ -1,7 +1,7 @@
 # Indie Society — Cloudflare Migration Readiness Report
 
 Last updated: 24 December 2026
-Integration branch: `feat/cloudflare-migration`
+Integration branch: `feat/cloudflare-migration` — draft PR: https://github.com/cenji341/indie-society/pull/3
 Staging URL: **https://indie-society-staging.crazzycarter341.workers.dev**
 Production website: **https://indiesociety.online** — **still on Netlify. DNS and Netlify were not changed.**
 
@@ -508,9 +508,10 @@ Nothing below has been executed against production. Every item requires owner ap
 5. **Production OAuth**: at cutover, enable Supabase production Google/Discord providers with the stored
    production Google client and Discord secret; add production callback to Discord app. (Not changed now.)
 6. **Revision migration**: explicitly approve the production migration with fresh backup verification when ready.
-7. **Review/merge PR**: draft PR for `feat/cloudflare-migration` is open on GitHub (link will be added after
-   PR creation; see `git log`/branch). Review CI and merge through the protected workflow after owner
-   approval; do not push directly to `main`.
+7. **Review/merge PR**: draft PR **#3** is open at
+   https://github.com/cenji341/indie-society/pull/3 for `feat/cloudflare-migration` (commit `14f0ed3` plus
+   this doc update). Review CI and merge through the protected workflow after owner approval; do not push
+   directly to `main`.
 8. **Final cutover**: explicit owner approval before DNS/nameserver change, disabling Netlify or enabling
    production Cloudflare cron.
 
