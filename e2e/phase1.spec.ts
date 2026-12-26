@@ -462,7 +462,7 @@ test("Workflow D — moderation: request changes, feedback visibility, resubmit,
 
   // Moderator dashboard shows real counts.
   await modPage.goto("/admin");
-  await expect(modPage.getByRole("heading", { name: "Moderation", exact: true })).toBeVisible();
+  await expect(modPage.getByRole("heading", { name: "Staff workspace", exact: true })).toBeVisible();
   await expect(modPage.getByText("Pending submissions").first()).toBeVisible();
 
   // Pending queue contains the new submission.

@@ -64,7 +64,7 @@ test.afterAll(async () => {
   }
 });
 
-test("desktop global sidebar persists across public, dashboard, submission and staff pages", async ({ browser }) => {
+test("desktop global sidebar persists across public, dashboard and submission pages", async ({ browser }) => {
   const { page } = await newContext(browser, filmmaker.email, filmmaker.password);
   const rail = page.locator('aside[aria-label="Desktop navigation"]');
 
@@ -137,13 +137,23 @@ test("staff-only navigation is visible only to authorised staff", async ({ brows
   await expect(rail.getByRole("link", { name: "Moderation", exact: true })).toBeVisible();
   await rail.getByRole("link", { name: "Moderation", exact: true }).click();
   await page.waitForURL(`${BASE}/admin`);
-  await expect(page.getByRole("heading", { name: "Moderation", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Staff workspace", level: 1 })).toBeVisible();
+  const workspaces = page.getByRole("navigation", { name: "Staff workspaces" });
+  await expect(workspaces.getByRole("link")).toHaveCount(5);
+  await expect(workspaces.getByRole("link", { name: "Audience", exact: true })).toHaveCount(0);
   await expect(rail).toBeVisible();
   await expect(rail.getByRole("link", { name: "Moderation", exact: true })).toHaveAttribute("aria-current", "page");
 
   await page.goto("/admin/youtube");
   await expect(rail).toBeVisible();
   await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(workspaces.getByRole("link", { name: "Catalogue" })).toHaveAttribute("aria-current", "location");
+  const tools = page.getByRole("navigation", { name: "Catalogue tools" });
+  await expect(tools.getByRole("link", { name: "YouTube" })).toHaveAttribute("aria-current", "page");
+  await expect(tools.getByRole("link", { name: "Curated films" })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(workspaces.getByRole("link", { name: "Operations" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   // Anonymous visitors get the global sidebar and home/logo but no staff links.
   const anon = await newContext(browser, null, null);

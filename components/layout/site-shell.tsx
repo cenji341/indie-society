@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/server";
  * every main application page so visitors can always return home and move
  * between streaming, creator and staff areas without duplicate headers.
  */
-export async function SiteShell({ children }: { children: React.ReactNode }) {
+export async function SiteShell({ children, staffWorkspace = false }: { children: React.ReactNode; staffWorkspace?: boolean }) {
   const ctx = await getAuthContext();
   const avatarUrl = ctx ? publicStorageUrl("avatars", ctx.profile.avatar_path) : null;
   let unreadCount = 0;
@@ -43,11 +43,11 @@ export async function SiteShell({ children }: { children: React.ReactNode }) {
         discordUrl={getVerifiedDiscordInviteUrl()}
       />
       <div className="flex min-h-dvh flex-col lg:pl-16">
-        <SiteHeader unreadCount={unreadCount} />
+        <SiteHeader unreadCount={unreadCount} staffWorkspace={staffWorkspace} />
         <main id="main" className="flex flex-1 flex-col">
           {children}
         </main>
-        <SiteFooter />
+        {!staffWorkspace && <SiteFooter />}
       </div>
     </div>
   );

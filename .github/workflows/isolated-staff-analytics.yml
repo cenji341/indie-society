@@ -1,7 +1,7 @@
 name: Isolated staff analytics verification
 on:
   push:
-    branches: [feature/staff-traffic-analytics]
+    branches: [feature/staff-traffic-analytics, feature/staff-workspace-redesign]
   workflow_dispatch:
 permissions:
   contents: read
