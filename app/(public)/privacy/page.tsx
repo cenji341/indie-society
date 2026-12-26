@@ -120,10 +120,10 @@ export default function PrivacyPage() {
         <li>
           Indie Society records first-party, cookieless aggregate product events (page views, film page
           views, playback starts/errors/completions, search length and result count, submission starts and
-          completions). Events store an event name, optional public film id, site-relative page path and
+          completions). Events store an event name, optional public film id, public page category (rather than the full page path) and
           small numeric/technical metadata. They do not store IP addresses, account identifiers, raw search
           text, advertising identifiers or cookies, and private areas (dashboard, submission wizard, admin,
-          authentication) are excluded. Third-party video providers are only contacted when you choose to
+          authentication) are excluded from page-view tracking. Submission totals may be recorded without the private path. Third-party video providers are only contacted when you choose to
           play an embedded film or trailer.
         </li>
         <li>

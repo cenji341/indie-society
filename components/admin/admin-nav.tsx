@@ -21,9 +21,9 @@ export function AdminNav({ isAdmin }: { isAdmin: boolean }) {
           { href: "/admin/viewers", label: "Viewers" },
           { href: "/admin/curated", label: "Curated open films" },
           { href: "/admin/emails", label: "Emails" },
-          { href: "/admin/analytics", label: "Analytics" },
         ]
       : []),
+    { href: "/admin/analytics", label: "Analytics" },
     { href: "/admin/audit", label: "Audit log" },
   ];
 

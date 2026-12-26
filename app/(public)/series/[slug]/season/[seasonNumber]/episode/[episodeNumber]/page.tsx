@@ -13,7 +13,6 @@ import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatRuntime, truncate } from "@/lib/utils/format";
 import { parseViewingVideo, type ViewingVideoEmbed } from "@/lib/validation/urls";
 import { getSiteUrl } from "@/lib/supabase/env";
-import { AnalyticsEvent } from "@/components/analytics/analytics";
 
 type PageProps = {
   params: Promise<{ slug: string; seasonNumber: string; episodeNumber: string }>;
@@ -85,7 +84,6 @@ export default async function EpisodePage({ params }: PageProps) {
 
   return (
     <article className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
-      <AnalyticsEvent event={{ type: "page_view", path: seriesEpisodeHref(episode) }} onceKey={`episode_view:${episode.id}`} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href={`/series/${series.slug}?season=${episode.season_number}`} className="inline-flex items-center gap-2 text-xs text-secondary hover:text-foreground">

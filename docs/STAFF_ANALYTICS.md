@@ -1,0 +1,9 @@
+# Staff traffic analytics
+
+Open Staff area → Analytics (`/admin/analytics`). Moderators and administrators can read the existing `platform_events` table via its staff-only RLS policy. No new tables, paid providers, cookies or visitor identifiers are needed. The dashboard performs a bounded, on-demand snapshot (no background polling). At most 5,001 events are retrieved; if the cap is reached, totals and charts are explicitly partial. The five-minute page-view count uses a separate indexed count. This is not a count of visitors.
+
+Page groups are fixed public route categories, not raw URLs. Historic events are grouped without exposing their paths. New app requests omit raw paths, query strings and account slugs. Existing direct RPCs remain unchanged; the route filter is not a guarantee against fabricated event submissions. Existing rate limiting remains enabled and obvious bot user agents are ignored by the app endpoint. Staff browsing public pages can still be counted, and historic series page views may be duplicated. Referrers, unique visitors and devices are not collected.
+
+Retention: the existing privacy notice targets no more than 13 months. No new scheduled job is added. Staff should check analytics table retention monthly and arrange an explicitly approved, bounded deletion of expired rows (older than 13 months), using an operator-reviewed operation with the existing backup policy. Do not run bulk cleanup or use production for tests. This is a manual maintenance responsibility; no automatic retention is claimed.
+
+Release checklist: run the local unit suite, lint, typecheck, isolated DB RLS tests, production-like build and staff/moderator/member/signed-out browser checks in the isolated environment. Verify charts on narrow and wide screens. Check real production traffic after release with authorized staff, without creating synthetic production events.

@@ -18,7 +18,6 @@ import { formatDate, formatRuntime, getInitials, truncate } from "@/lib/utils/fo
 import { parseVideoEmbed } from "@/lib/validation/urls";
 import { getSiteUrl } from "@/lib/supabase/env";
 import { TrailerPlayer } from "@/components/films/trailer-player";
-import { AnalyticsEvent } from "@/components/analytics/analytics";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -119,7 +118,6 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
 
   return (
     <article>
-      <AnalyticsEvent event={{ type: "page_view", path: `/series/${series.slug}` }} onceKey={`series_view:${series.id}`} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <header className="relative overflow-hidden border-b border-border-subtle">
         {backdropUrl ? (
