@@ -36,15 +36,15 @@ describe("staff workspaces", () => {
   it("marks the correct workspace and tab for nested detail routes", () => {
     pathname.mockReturnValue("/admin/submissions/film-id");
     render(<><AdminNav isAdmin/><WorkspaceTabs isAdmin/></>);
-    expect(screen.getByRole("link", { name: "Review", exact: true })).toHaveAttribute("aria-current", "location");
-    expect(screen.getByRole("link", { name: "Film submissions", exact: true })).toHaveAttribute("aria-current", "location");
-    expect(screen.getByRole("link", { name: "Overview", exact: true })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute("aria-current", "location");
+    expect(screen.getByRole("link", { name: "Film submissions" })).toHaveAttribute("aria-current", "location");
+    expect(screen.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 
   it("does not display redundant tabs on overview or analytics", () => {
     pathname.mockReturnValue("/admin/analytics");
     render(<><AdminNav isAdmin/><WorkspaceTabs isAdmin/></>);
     expect(screen.getAllByRole("navigation")).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Analytics", exact: true })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
   });
 });
