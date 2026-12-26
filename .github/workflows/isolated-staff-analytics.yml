@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 25
     env:
       APP_ENV: test
+      ANALYTICS_DISPOSABLE_TEST_DB: "1"
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
       NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
@@ -67,14 +68,14 @@ jobs:
               "\nNEXT_PUBLIC_SITE_URL=http://localhost:3000\nEMAIL_DELIVERY_MODE=disabled\n"
           )
           PY
-      - name: Analytics database RLS and RPC
-        run: node scripts/run-with-env.mjs test -- vitest run tests/db/engagement.test.ts -t "records sanitised analytics events"
       - name: Install Chromium for Playwright
         run: pnpm exec playwright install --with-deps chromium
       - name: Build against disposable database
         run: pnpm build:test
       - name: Staff dashboard browser checks
-        run: node scripts/run-with-env.mjs test -- playwright test e2e/staff-analytics.spec.ts
+        run: pnpm exec node scripts/run-with-env.mjs test -- playwright test e2e/staff-analytics.spec.ts
+      - name: Analytics database RLS and RPC
+        run: pnpm exec node scripts/run-with-env.mjs test -- vitest run tests/db/engagement.test.ts -t "records sanitised analytics events"
       - name: Stop disposable database
         if: always()
         run: supabase stop > /dev/null 2>&1 || true

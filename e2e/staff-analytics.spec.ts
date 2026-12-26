@@ -18,6 +18,7 @@ async function expectViews(page: Page, count: string) {
 }
 
 test("traffic analytics: isolated staff access, graphs, ranges, privacy and mobile", async ({ browser, request }) => {
+  test.skip(process.env.ANALYTICS_DISPOSABLE_TEST_DB !== "1", "Requires an explicitly designated disposable database");
   test.setTimeout(180000);
   // Fixture data is permitted only in a disposable local Supabase instance.
   expect(["localhost", "127.0.0.1"]).toContain(new URL(getTestConfig().url).hostname);
@@ -39,11 +40,6 @@ test("traffic analytics: isolated staff access, graphs, ranges, privacy and mobi
     await mod.page.goto("/admin/analytics?range=24h");
     await expect(mod.page.getByRole("heading", { name: "Traffic analytics" })).toBeVisible();
     await expect(mod.page.getByText("Live visitor data unavailable")).toBeVisible();
-    // The RLS test can leave an unassociated synthetic event; use a known
-    // fixture-only baseline cleared within the disposable database.
-    const { error: clearError } = await db.from("platform_events").delete().gte("id", 0);
-    expect(clearError).toBeNull();
-    await mod.page.reload();
     await expect(mod.page.getByText("No analytics events in this period")).toBeVisible();
     const now = Date.now();
     const dates = [2, 72, 240].map((hours) => new Date(now - hours * 3600000).toISOString());
