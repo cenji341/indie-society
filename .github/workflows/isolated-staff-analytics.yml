@@ -1,0 +1,81 @@
+name: Isolated staff analytics verification
+on:
+  push:
+    branches: [feature/staff-traffic-analytics]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: isolated-staff-analytics-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: Disposable database and browser checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_ENV: test
+      ANALYTICS_DISPOSABLE_TEST_DB: "1"
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+      NEXT_PUBLIC_DISCORD_INVITE_URL: https://discord.gg/qPZKWvzjXE
+      EMAIL_DELIVERY_MODE: disabled
+      EMAIL_SCHEDULER_ENABLED: "false"
+      YOUTUBE_AUTOMATIC_UPLOADS_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.30.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Start disposable Supabase
+        run: |
+          supabase init
+          supabase start > "$RUNNER_TEMP/supabase-start.log" 2>&1 || {
+            echo "::error::Disposable Supabase failed to start."
+            grep -E 'ERROR:|SQLSTATE|Applying migration|failed|Failed' "$RUNNER_TEMP/supabase-start.log" | tail -30 || true
+            exit 1
+          }
+          supabase status -o env > "$RUNNER_TEMP/supabase-local.env"
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          from urllib.parse import urlparse
+          data = {}
+          for line in Path(os.environ["RUNNER_TEMP"], "supabase-local.env").read_text().splitlines():
+              match = re.fullmatch(r'([A-Z_]+)=(?:"([^"]*)"|([^"]*))', line.strip())
+              if match:
+                  data[match[1]] = match[2] if match[2] is not None else match[3]
+          url = data.get("API_URL", "")
+          assert urlparse(url).hostname in ("localhost", "127.0.0.1"), "Expected disposable local Supabase"
+          anon = data.get("ANON_KEY") or data.get("PUBLISHABLE_KEY")
+          service = data.get("SERVICE_ROLE_KEY") or data.get("SECRET_KEY")
+          assert anon and service, "Local Supabase keys not found"
+          print("::add-mask::" + anon)
+          print("::add-mask::" + service)
+          Path(".env.test.local").write_text(
+              "APP_ENV=test\nNEXT_PUBLIC_SUPABASE_URL=" + url +
+              "\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" + anon +
+              "\nSUPABASE_SERVICE_ROLE_KEY=" + service +
+              "\nNEXT_PUBLIC_SITE_URL=http://localhost:3000\nEMAIL_DELIVERY_MODE=disabled\n"
+          )
+          PY
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build against disposable database
+        run: pnpm build:test
+      - name: Staff dashboard browser checks
+        run: pnpm exec node scripts/run-with-env.mjs test -- playwright test e2e/staff-analytics.spec.ts
+      - name: Analytics database RLS and RPC
+        run: pnpm exec node scripts/run-with-env.mjs test -- vitest run tests/db/engagement.test.ts -t "records sanitised analytics events"
+      - name: Stop disposable database
+        if: always()
+        run: supabase stop > /dev/null 2>&1 || true

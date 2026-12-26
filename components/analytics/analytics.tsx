@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { trackClientEvent, type ClientAnalyticsEvent } from "@/lib/analytics/client";
 
-const PRIVATE_PREFIXES = ["/admin", "/dashboard", "/submit", "/auth", "/login", "/signup", "/forgot-password", "/reset-password", "/verify-email"];
+import { safeAnalyticsPath } from "@/lib/analytics/traffic";
 
 /**
  * Cookieless page-view counter mounted once in the root layout. Private areas
@@ -15,8 +15,8 @@ export function SiteAnalytics() {
 
   useEffect(() => {
     if (!pathname) return;
-    if (PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) return;
-    trackClientEvent({ type: "page_view", path: pathname });
+    const path = safeAnalyticsPath(pathname);
+    if (path) trackClientEvent({ type: "page_view", path });
   }, [pathname]);
 
   return null;

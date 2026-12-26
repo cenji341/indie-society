@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { analyticsBatchSchema } from "@/lib/validation/engagement";
+import { safeAnalyticsMetadata, safeAnalyticsPath } from "@/lib/analytics/traffic";
 import { rateLimitKeyForRequest } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
  * rate-limited per hashed client IP (60 requests / 5 minutes) to prevent abuse.
  */
 export async function POST(request: Request) {
+  if (/bot|crawler|spider|headless|preview/i.test(request.headers.get("user-agent") ?? "")) return new NextResponse(null, { status: 204 });
   let body: unknown;
   try {
     body = await request.json();
@@ -23,6 +25,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
 
+  const events = parsed.data.events.filter((event) => event.type !== "page_view" || safeAnalyticsPath(event.path) !== null);
+  if (events.length === 0) return new NextResponse(null, { status: 204 });
+
   // Anonymous cookie-less client: analytics never needs sessions/cookies.
   // One combined RPC enforces the IP-hash rate limit and records the batch,
   // avoiding per-event auth/PostgREST round-trips.
@@ -33,11 +38,11 @@ export async function POST(request: Request) {
       args: Record<string, unknown>,
     ) => PromiseLike<{ error: unknown }>;
     await rpc("record_platform_events_limited", {
-      p_events: parsed.data.events.map((event) => ({
+      p_events: events.map((event) => ({
         event_type: event.type,
         film_id: event.filmId ?? null,
-        path: event.path ?? null,
-        metadata: event.metadata ?? {},
+        path: safeAnalyticsPath(event.path),
+        metadata: safeAnalyticsMetadata(event.metadata),
       })),
       p_rate_bucket: "events",
       p_rate_key_hash: rateLimitKeyForRequest(request.headers),

@@ -1,3 +1,4 @@
+import { safeAnalyticsMetadata, safeAnalyticsPath } from "@/lib/analytics/traffic";
 import type { AnalyticsEventType } from "@/lib/validation/engagement";
 
 export interface ClientAnalyticsEvent {
@@ -78,7 +79,7 @@ function scheduleFlush(): void {
 export function trackClientEvent(event: ClientAnalyticsEvent): void {
   if (!isTrackableHost()) return;
   installFlushListeners();
-  queue.push(event);
+  queue.push({ ...event, path: safeAnalyticsPath(event.path) ?? undefined, metadata: safeAnalyticsMetadata(event.metadata) });
   if (queue.length >= MAX_BATCH_SIZE) flushAnalyticsQueue();
   else scheduleFlush();
 }

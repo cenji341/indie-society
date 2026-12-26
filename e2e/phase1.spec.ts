@@ -1800,7 +1800,7 @@ test("Responsive layout checks across 320–1920px viewports", async ({ page, br
     { name: "admin-dashboard", page: mod.page, url: "/admin", readyText: "Pending submissions" },
     { name: "admin-review", page: mod.page, url: `/admin/submissions/${filmId}`, readyText: FILM_TITLE },
     { name: "admin-feedback", page: mod.page, url: "/admin/feedback", readyText: "Feedback & reports" },
-    { name: "admin-analytics", page: adminCtx.page, url: "/admin/analytics", readyText: "Product analytics" },
+    { name: "admin-analytics", page: adminCtx.page, url: "/admin/analytics", readyText: "Traffic analytics" },
     { name: "admin-emails", page: adminCtx.page, url: "/admin/emails", readyText: "Email delivery" },
   ];
 
@@ -1890,4 +1890,27 @@ test("Responsive layout checks across 320–1920px viewports", async ({ page, br
       await checkOverflow(publicPage, `home-mobile-menu@${viewport.width}`);
     }
   }
+});
+
+test("staff analytics is available to moderators and admins but not members or guests", async ({ browser }) => {
+  const moderator = await newSignedInContext(browser, moderatorUser.email, moderatorUser.password);
+  await moderator.page.goto("/admin/analytics?range=24h");
+  await expect(moderator.page.getByRole("heading", { name: "Traffic analytics" })).toBeVisible();
+  await expect(moderator.page.getByText("Live visitor data unavailable")).toBeVisible();
+  await moderator.page.getByRole("link", { name: "Last 30 days" }).click();
+  await expect(moderator.page).toHaveURL(/range=30d/);
+  await expect(moderator.page.getByRole("link", { name: "Last 30 days" })).toHaveAttribute("aria-current", "page");
+  await moderator.page.setViewportSize({ width: 390, height: 844 });
+  await expect(moderator.page.getByRole("heading", { name: "Traffic analytics" })).toBeVisible();
+  const administrator = await newSignedInContext(browser, adminUser.email, adminUser.password);
+  await administrator.page.goto("/admin/analytics");
+  await expect(administrator.page.getByRole("heading", { name: "Traffic analytics" })).toBeVisible();
+  const member = await newSignedInContext(browser, memberE.email, memberE.password);
+  await member.page.goto("/admin/analytics");
+  await expect(member.page).toHaveURL(/\/dashboard/);
+  const guest = await browser.newContext();
+  contextsToClose.push(guest);
+  const guestPage = await guest.newPage();
+  await guestPage.goto("/admin/analytics");
+  await expect(guestPage).toHaveURL(/\/login/);
 });
