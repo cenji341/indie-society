@@ -51,6 +51,31 @@ function friendlyError(error: { message?: string; code?: string }, fallback: str
   return fallback;
 }
 
+const WEBSITE_ONLY_YOUTUBE_ERROR =
+  "This work has an active website-only exception, so YouTube upload, verification and publication actions are blocked. Existing upload records and history are preserved.";
+
+async function workIsWebsiteOnly(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  workType: "film" | "episode",
+  id: string,
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc("work_is_website_only", {
+    p_work_type: workType,
+    p_film_id: workType === "film" ? id : null,
+    p_episode_id: workType === "episode" ? id : null,
+  });
+  return !error && data === true;
+}
+
+async function uploadIsWebsiteOnly(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  upload: Pick<YoutubeUploadRow, "work_type" | "film_id" | "episode_id">,
+): Promise<boolean> {
+  const workId = upload.work_type === "film" ? upload.film_id : upload.episode_id;
+  if (!workId) return false;
+  return workIsWebsiteOnly(supabase, upload.work_type, workId);
+}
+
 function refreshYoutubeAdmin() {
   revalidatePublicContent();
   revalidatePath("/admin/youtube");
@@ -246,6 +271,7 @@ export async function queueYoutubeUploadAction(_prev: YoutubeActionState, formDa
   }
   const [workType, id] = parsed.data.workSelect.split(":") as ["film" | "episode", string];
   const supabase = await createClient();
+  if (await workIsWebsiteOnly(supabase, workType, id)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   const work = await loadWorkAttribution(supabase, workType, id);
   if (!work) return { error: "Work or creator not found." };
   const description = descriptionFromWork(work);
@@ -274,6 +300,7 @@ export async function queueManualYoutubeUploadAction(_prev: YoutubeActionState, 
   }
   const [workType, id] = parsed.data.workSelect.split(":") as ["film" | "episode", string];
   const supabase = await createClient();
+  if (await workIsWebsiteOnly(supabase, workType, id)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   const work = await loadWorkAttribution(supabase, workType, id);
   if (!work) return { error: "Work or creator not found." };
   if (!work.viewingUrl) {
@@ -305,6 +332,7 @@ export async function prepareManualYoutubeUploadAction(_prev: YoutubeActionState
   if (!parsed.success) return { error: "Choose an approved work to prepare for manual upload." };
   const [workType, id] = parsed.data.workSelect.split(":") as ["film" | "episode", string];
   const supabase = await createClient();
+  if (await workIsWebsiteOnly(supabase, workType, id)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   const work = await loadWorkAttribution(supabase, workType, id);
   if (!work) return { error: "Work or creator not found." };
   if (!work.viewingUrl) {
@@ -339,6 +367,7 @@ export async function confirmManualYoutubeRightsAction(_prev: YoutubeActionState
   const supabase = await createClient();
   const upload = await loadUpload(supabase, parsedId.data);
   if (!upload || upload.upload_method !== "manual") return { error: "Manual upload not found." };
+  if (await uploadIsWebsiteOnly(supabase, upload)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   const { error } = await supabase.rpc("confirm_manual_youtube_rights", { p_upload_id: upload.id });
   if (error) return { error: friendlyError(error, "Could not record staff rights review confirmation.") };
   refreshYoutubeAdmin();
@@ -378,7 +407,8 @@ export async function saveYoutubeMetadataAction(_prev: YoutubeActionState, formD
   if (missing.length > 0) {
     return { error: `The description must retain mandatory creator attribution: ${missing.join(", ")}.` };
   }
-  const updateLiveYoutube = upload.status === "published" && upload.upload_method === "automatic";
+  const websiteOnly = await uploadIsWebsiteOnly(supabase, upload);
+  const updateLiveYoutube = upload.status === "published" && upload.upload_method === "automatic" && !websiteOnly;
   if (updateLiveYoutube) {
     if (!getYoutubeConfig()) return { error: "YouTube OAuth is not configured; cannot update the live YouTube description." };
     try {
@@ -408,7 +438,9 @@ export async function saveYoutubeMetadataAction(_prev: YoutubeActionState, formD
     upload.status === "published"
       ? upload.upload_method === "manual"
         ? "Metadata saved. Copy the updated title/description into YouTube Studio if you want the live video to match."
-        : "Description saved and updated on YouTube."
+        : websiteOnly
+          ? "Metadata saved locally. The website-only exception is active, so the live YouTube video metadata was not changed."
+          : "Description saved and updated on YouTube."
       : "Description preview saved. Use Copy Title and Copy Description for YouTube Studio.";
   return { success: successMessage };
 }
@@ -425,7 +457,8 @@ export async function refreshYoutubeDescriptionAction(_prev: YoutubeActionState,
   const work = await loadWorkAttribution(supabase, upload.work_type, (upload.work_type === "film" ? upload.film_id : upload.episode_id) as string);
   if (!work) return { error: "Work no longer exists." };
   const description = descriptionFromWork(work);
-  if (upload.status === "published" && upload.upload_method === "automatic") {
+  const websiteOnly = await uploadIsWebsiteOnly(supabase, upload);
+  if (upload.status === "published" && upload.upload_method === "automatic" && !websiteOnly) {
     try {
       const { accessToken } = await getYoutubeAccessToken();
       if (!upload.video_id) return { error: "No YouTube video id stored." };
@@ -448,7 +481,9 @@ export async function refreshYoutubeDescriptionAction(_prev: YoutubeActionState,
     success:
       upload.status === "published" && upload.upload_method === "manual"
         ? "Description regenerated. Copy the updated title and description into YouTube Studio if needed."
-        : "Description regenerated from current creator profile, links and credits.",
+        : websiteOnly
+          ? "Description regenerated locally. The website-only exception is active, so the live YouTube description was not changed."
+          : "Description regenerated from current creator profile, links and credits.",
   };
 }
 
@@ -515,6 +550,7 @@ export async function linkManualYoutubeUploadAction(
   if (!upload.rights_approved_by || !upload.rights_approved_at) {
     return { error: "Confirm staff rights review before verifying or linking the official YouTube URL." };
   }
+  if (await uploadIsWebsiteOnly(supabase, upload)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   try {
     const { channelId, metadata } = await verifyVideoWithOfficialChannel(youtubeUrl.videoId);
     const { error } = await supabase.rpc("link_manual_youtube_upload", {
@@ -560,6 +596,7 @@ export async function publishManualYoutubeUploadAction(
     return { error: `A manual upload can only be published from ready_for_publication or unpublished (currently ${upload.status}).` };
   }
   if (!upload.video_id) return { error: "Verify and link the official YouTube video URL first." };
+  if (await uploadIsWebsiteOnly(supabase, upload)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   try {
     const { channelId, metadata } = await verifyVideoWithOfficialChannel(upload.video_id);
     const { error: verifyError } = await supabase.rpc("verify_manual_youtube_upload", {
@@ -657,6 +694,7 @@ export async function initiateYoutubeUploadAction(_prev: YoutubeActionState, for
   if (!upload) return { error: "Upload not found." };
   if (upload.upload_method !== "automatic") return { error: "This upload record uses the manual workflow." };
   if (upload.status !== "queued" && upload.status !== "failed") return { error: `Upload is ${upload.status}; retry is not allowed from this state.` };
+  if (await uploadIsWebsiteOnly(supabase, upload)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   if (!upload.source_url) return { error: "Add a direct https:// video source URL before uploading." };
   const { error: startError } = await supabase.rpc("mark_youtube_upload_state", {
     p_upload_id: upload.id,
@@ -717,6 +755,7 @@ export async function markYoutubeReadyAction(_prev: YoutubeActionState, formData
   const upload = await loadUpload(supabase, id.data);
   if (!upload) return { error: "Upload not found." };
   if (upload.upload_method !== "automatic") return { error: "This upload record uses the manual workflow." };
+  if (await uploadIsWebsiteOnly(supabase, upload)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   const { error } = await supabase.rpc("mark_youtube_upload_state", {
     p_upload_id: upload.id,
     p_expected_status: "private_uploaded",
@@ -741,6 +780,7 @@ export async function publishYoutubeUploadAction(_prev: YoutubeActionState, form
   if (!upload) return { error: "Upload not found." };
   if (upload.upload_method !== "automatic") return { error: "This upload record uses the manual workflow." };
   if (!upload.video_id) return { error: "No private YouTube upload exists." };
+  if (await uploadIsWebsiteOnly(supabase, upload)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
   const { error: startError } = await supabase.rpc("mark_youtube_upload_state", {
     p_upload_id: upload.id,
     p_expected_status: "ready_for_publication",

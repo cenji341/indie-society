@@ -65,6 +65,9 @@ export default async function AdminSeriesPage() {
                       <td className="px-4 py-3.5">
                         <Link href={`/admin/series/${item.id}`} className="font-medium text-foreground hover:text-accent-hover">{item.title}</Link>
                         <p className="mt-0.5 text-xs text-muted">{item.release_year ?? "Year TBA"} · Updated {formatDate(item.updated_at)}</p>
+                        {item.website_only ? (
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">Internal note: {item.website_only_note}</p>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3.5 text-secondary">@{item.owner_username}</td>
                       <td className="px-4 py-3.5 text-secondary">{pluralize(item.season_count, "season")} · {pluralize(item.episode_count, "episode")}{item.pending_episode_count > 0 ? ` · ${item.pending_episode_count} pending` : ""}</td>
@@ -72,6 +75,11 @@ export default async function AdminSeriesPage() {
                         <div className="flex flex-wrap gap-1.5">
                           <ModerationBadge status={item.moderation_status} />
                           {item.moderation_status === "approved" ? <PublicationBadge status={item.publication_status} /> : null}
+                          {item.website_only ? (
+                            <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-accent-hover">
+                              Website only (staff)
+                            </span>
+                          ) : null}
                         </div>
                       </td>
                       <td className="px-4 py-3.5 text-right">

@@ -16,6 +16,8 @@ import type {
   SeriesEpisodeRow,
   SeriesRow,
   SeriesSeasonRow,
+  WebsiteOnlyExceptionRow,
+  WebsiteOnlyExceptionWithActors,
   YoutubeUploadRow,
 } from "@/types/domain";
 
@@ -563,16 +565,34 @@ export interface StaffYoutubeUploadItem extends YoutubeUploadRow {
   removal_open: boolean;
   /** Approved public artwork URL staff can reference in YouTube Studio (never a private upload path). */
   approved_thumbnail_url: string | null;
+  /** True when the upload's film or parent series has an active website-only exception. */
+  website_only: boolean;
 }
 
 export async function listYoutubeUploadsForStaff(): Promise<StaffYoutubeUploadItem[]> {
   const supabase = await createClient();
-  const [uploadsRes, requestsRes] = await Promise.all([
+  const [uploadsRes, requestsRes, exceptionsRes] = await Promise.all([
     supabase.from("youtube_uploads").select("*").order("created_at", { ascending: false }).limit(200),
     supabase.from("distribution_removal_requests").select("work_type, film_id, episode_id, status, scope").in("status", ["open", "under_review"]),
+    supabase.from("website_only_exceptions").select("work_type, film_id, series_id").is("removed_at", null),
   ]);
   const uploads = (uploadsRes.data ?? []) as unknown as YoutubeUploadRow[];
   if (uploads.length === 0) return [];
+  const activeExceptions = (exceptionsRes.data ?? []) as Array<{
+    work_type: string;
+    film_id: string | null;
+    series_id: string | null;
+  }>;
+  const websiteOnlyFilmIds = new Set(
+    activeExceptions
+      .filter((row) => row.work_type === "film" && row.film_id)
+      .map((row) => row.film_id as string),
+  );
+  const websiteOnlySeriesIds = new Set(
+    activeExceptions
+      .filter((row) => row.work_type === "series" && row.series_id)
+      .map((row) => row.series_id as string),
+  );
   const ownerIds = [...new Set(uploads.map((upload) => upload.owner_id).filter((id): id is string => Boolean(id)))];
   const { data: profiles } = ownerIds.length
     ? await supabase.from("profiles").select("id, username, display_name").in("id", ownerIds)
@@ -594,6 +614,7 @@ export async function listYoutubeUploadsForStaff(): Promise<StaffYoutubeUploadIt
     ((filmArtworkRes.data ?? []) as Array<{ id: string; poster_public_path: string | null }>).map((row) => [row.id, row.poster_public_path]),
   );
   const episodeRows = (episodeArtworkRes.data ?? []) as Array<{ id: string; thumbnail_public_path: string | null; series_id: string }>;
+  const episodeSeriesMap = new Map(episodeRows.map((row) => [row.id, row.series_id]));
   const episodeSeriesIds = [...new Set(episodeRows.map((row) => row.series_id))];
   const { data: seriesArtworkRows } = episodeSeriesIds.length > 0
     ? await supabase.from("series").select("id, poster_public_path").in("id", episodeSeriesIds)
@@ -616,6 +637,14 @@ export async function listYoutubeUploadsForStaff(): Promise<StaffYoutubeUploadIt
         : upload.work_type === "episode" && upload.episode_id
           ? (episodeArtwork.get(upload.episode_id) ?? null)
           : null;
+    const uploadSeriesId =
+      upload.work_type === "episode" && upload.episode_id
+        ? (episodeSeriesMap.get(upload.episode_id) ?? upload.series_id)
+        : upload.series_id;
+    const websiteOnly =
+      upload.work_type === "film"
+        ? Boolean(upload.film_id && websiteOnlyFilmIds.has(upload.film_id))
+        : Boolean(uploadSeriesId && websiteOnlySeriesIds.has(uploadSeriesId));
     return {
       ...upload,
       creator_username: upload.owner_id ? (map.get(upload.owner_id)?.username ?? null) : null,
@@ -628,6 +657,7 @@ export async function listYoutubeUploadsForStaff(): Promise<StaffYoutubeUploadIt
             (upload.work_type === "episode" && request.episode_id === upload.episode_id)),
       ),
       approved_thumbnail_url: approvedThumbnail,
+      website_only: websiteOnly,
     };
   });
 }
@@ -643,15 +673,31 @@ export async function listQueueableWorksForStaff(): Promise<
   }>
 > {
   const supabase = await createClient();
-  const [filmsRes, episodesRes, uploadsRes, authRes, disputesRes] = await Promise.all([
+  const [filmsRes, episodesRes, uploadsRes, authRes, disputesRes, exceptionsRes] = await Promise.all([
     supabase.from("films").select("id, title, owner_id, approved_at, viewing_url").eq("moderation_status", "approved").not("owner_id", "is", null).order("approved_at", { ascending: false }).limit(100),
     supabase.from("series_episodes").select("id, title, series_id, approved_at, viewing_url").eq("moderation_status", "approved").order("approved_at", { ascending: false }).limit(100),
     supabase.from("youtube_uploads").select("work_type, film_id, episode_id, status").in("status", ["queued", "uploading", "private_uploaded", "ready_for_publication", "publishing", "published"]),
     supabase.from("distribution_authorizations").select("work_type, film_id, episode_id").eq("status", "active").eq("agreement_version", YOUTUBE_AGREEMENT_VERSION).eq("checkbox_1_accepted", true).eq("checkbox_2_accepted", true),
     supabase.from("distribution_removal_requests").select("work_type, film_id, episode_id").in("status", ["open", "under_review"]).in("scope", ["youtube_only", "both"]),
+    supabase.from("website_only_exceptions").select("work_type, film_id, series_id").is("removed_at", null),
   ]);
   const filmRows = (filmsRes.data ?? []) as Array<{ id: string; title: string; owner_id: string; approved_at: string | null; viewing_url: string | null }>;
   const episodeRows = (episodesRes.data ?? []) as Array<{ id: string; title: string; series_id: string; approved_at: string | null; viewing_url: string | null }>;
+  const activeExceptions = (exceptionsRes.data ?? []) as Array<{
+    work_type: string;
+    film_id: string | null;
+    series_id: string | null;
+  }>;
+  const websiteOnlyFilmIds = new Set(
+    activeExceptions
+      .filter((row) => row.work_type === "film" && row.film_id)
+      .map((row) => row.film_id as string),
+  );
+  const websiteOnlySeriesIds = new Set(
+    activeExceptions
+      .filter((row) => row.work_type === "series" && row.series_id)
+      .map((row) => row.series_id as string),
+  );
   const ownerIds = new Set<string>(filmRows.map((film) => film.owner_id));
   const seriesIds = [...new Set(episodeRows.map((episode) => episode.series_id))];
   const seriesOwnerMap = new Map<string, string>();
@@ -689,7 +735,7 @@ export async function listQueueableWorksForStaff(): Promise<
     sourceUrl: string | null;
   }> = [];
   for (const film of filmRows) {
-    if (isQueued("film", film.id) || !isAuthorized("film", film.id)) continue;
+    if (websiteOnlyFilmIds.has(film.id) || isQueued("film", film.id) || !isAuthorized("film", film.id)) continue;
     out.push({
       workType: "film",
       id: film.id,
@@ -700,7 +746,13 @@ export async function listQueueableWorksForStaff(): Promise<
     });
   }
   for (const episode of episodeRows) {
-    if (isQueued("episode", episode.id) || !isAuthorized("episode", episode.id)) continue;
+    if (
+      websiteOnlySeriesIds.has(episode.series_id) ||
+      isQueued("episode", episode.id) ||
+      !isAuthorized("episode", episode.id)
+    ) {
+      continue;
+    }
     const ownerId = seriesOwnerMap.get(episode.series_id);
     out.push({
       workType: "episode",
@@ -740,14 +792,17 @@ export interface StaffSeriesListItem extends SeriesRow {
   season_count: number;
   episode_count: number;
   pending_episode_count: number;
+  website_only: boolean;
+  website_only_note: string | null;
 }
 
 export async function listStaffSeries(): Promise<StaffSeriesListItem[]> {
   const supabase = await createClient();
-  const [seriesRes, episodesRes, seasonsRes] = await Promise.all([
+  const [seriesRes, episodesRes, seasonsRes, exceptionsRes] = await Promise.all([
     supabase.from("series").select("*").order("submitted_at", { ascending: false, nullsFirst: false }).order("updated_at", { ascending: false }).limit(200),
     supabase.from("series_episodes").select("id, series_id, season_id, moderation_status"),
     supabase.from("series_seasons").select("id, series_id"),
+    supabase.from("website_only_exceptions").select("series_id, internal_note").eq("work_type", "series").is("removed_at", null),
   ]);
   const rows = (seriesRes.data ?? []) as unknown as SeriesRow[];
   if (rows.length === 0) return [];
@@ -756,6 +811,11 @@ export async function listStaffSeries(): Promise<StaffSeriesListItem[]> {
   const profileMap = new Map(((profiles ?? []) as Array<{ id: string; username: string; display_name: string }>).map((p) => [p.id, p]));
   const episodes = (episodesRes.data ?? []) as Array<{ id: string; series_id: string; season_id: string; moderation_status: string }>;
   const seasons = (seasonsRes.data ?? []) as Array<{ id: string; series_id: string }>;
+  const exceptionMap = new Map(
+    ((exceptionsRes.data ?? []) as Array<{ series_id: string | null; internal_note: string }>)
+      .filter((row): row is { series_id: string; internal_note: string } => Boolean(row.series_id))
+      .map((row) => [row.series_id, row.internal_note]),
+  );
   return rows.map((series) => {
     const eps = episodes.filter((ep) => ep.series_id === series.id);
     return {
@@ -765,13 +825,30 @@ export async function listStaffSeries(): Promise<StaffSeriesListItem[]> {
       season_count: seasons.filter((s) => s.series_id === series.id).length,
       episode_count: eps.length,
       pending_episode_count: eps.filter((e) => e.moderation_status === "pending_review").length,
+      website_only: exceptionMap.has(series.id),
+      website_only_note: exceptionMap.get(series.id) ?? null,
     };
   });
+}
+
+export interface StaffSeriesUploadSummary {
+  id: string;
+  work_type: "film" | "episode";
+  episode_id: string | null;
+  series_id: string | null;
+  title: string;
+  status: string;
+  upload_method: "manual" | "automatic";
+  video_id: string | null;
+  created_at: string;
+  published_at: string | null;
 }
 
 export interface StaffSeriesDetail extends OwnerSeriesDetailData {
   owner_username: string;
   owner_display_name: string;
+  websiteOnlyException: WebsiteOnlyExceptionWithActors | null;
+  websiteOnlyUploads: StaffSeriesUploadSummary[];
 }
 
 export async function getStaffSeriesDetail(seriesId: string): Promise<StaffSeriesDetail | null> {
@@ -781,12 +858,145 @@ export async function getStaffSeriesDetail(seriesId: string): Promise<StaffSerie
   const typed = series as unknown as SeriesRow;
   const detail = await getOwnerSeriesDetail(seriesId, typed.owner_id);
   if (!detail) return null;
-  const { data: profile } = await supabase.from("profiles").select("username, display_name").eq("id", typed.owner_id).maybeSingle();
+  const episodeIds = detail.episodes.map((episode) => episode.id);
+  const uploadFilter = `series_id.eq.${seriesId}${
+    episodeIds.length > 0 ? `,episode_id.in.(${episodeIds.join(",")})` : ""
+  }`;
+  const [profileRes, exceptionRes, uploadsRes] = await Promise.all([
+    supabase.from("profiles").select("username, display_name").eq("id", typed.owner_id).maybeSingle(),
+    supabase
+      .from("website_only_exceptions")
+      .select("*")
+      .eq("work_type", "series")
+      .eq("series_id", seriesId)
+      .is("removed_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("youtube_uploads")
+      .select("id, work_type, episode_id, series_id, title, status, upload_method, video_id, created_at, published_at")
+      .or(uploadFilter)
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
+  const exceptionRow = (exceptionRes.data ?? null) as unknown as WebsiteOnlyExceptionRow | null;
+  let websiteOnlyException: WebsiteOnlyExceptionWithActors | null = null;
+  if (exceptionRow) {
+    const actorIds = [exceptionRow.created_by, exceptionRow.updated_by].filter(
+      (id): id is string => Boolean(id),
+    );
+    const { data: actors } =
+      actorIds.length > 0
+        ? await supabase.from("profiles").select("id, display_name").in("id", [...new Set(actorIds)])
+        : { data: [] as Array<{ id: string; display_name: string }> };
+    const actorMap = new Map(
+      ((actors ?? []) as Array<{ id: string; display_name: string }>).map((actor) => [actor.id, actor.display_name]),
+    );
+    websiteOnlyException = {
+      ...exceptionRow,
+      created_by_name: exceptionRow.created_by ? (actorMap.get(exceptionRow.created_by) ?? null) : null,
+      updated_by_name: exceptionRow.updated_by ? (actorMap.get(exceptionRow.updated_by) ?? null) : null,
+    };
+  }
   return {
     ...detail,
-    owner_username: (profile as { username?: string } | null)?.username ?? "unknown",
-    owner_display_name: (profile as { display_name?: string } | null)?.display_name ?? "Unknown creator",
+    owner_username: (profileRes.data as { username?: string } | null)?.username ?? "unknown",
+    owner_display_name: (profileRes.data as { display_name?: string } | null)?.display_name ?? "Unknown creator",
+    websiteOnlyException,
+    websiteOnlyUploads: (uploadsRes.data ?? []) as unknown as StaffSeriesUploadSummary[],
   };
+}
+
+export interface StaffWebsiteOnlyExceptionItem {
+  id: string;
+  workType: "film" | "series";
+  workId: string;
+  title: string;
+  slug: string | null;
+  internalNote: string;
+  permissionReference: string | null;
+  websitePermissionDetails: string;
+  updatedAt: string;
+  updatedByName: string | null;
+}
+
+export async function listWebsiteOnlyExceptionsForStaff(): Promise<StaffWebsiteOnlyExceptionItem[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("website_only_exceptions")
+    .select("*")
+    .is("removed_at", null)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const rows = (data ?? []) as unknown as WebsiteOnlyExceptionRow[];
+  if (rows.length === 0) return [];
+  const filmIds = [
+    ...new Set(
+      rows
+        .filter((row) => row.work_type === "film" && row.film_id)
+        .map((row) => row.film_id as string),
+    ),
+  ];
+  const seriesIds = [
+    ...new Set(
+      rows
+        .filter((row) => row.work_type === "series" && row.series_id)
+        .map((row) => row.series_id as string),
+    ),
+  ];
+  const actorIds = [
+    ...new Set(rows.map((row) => row.updated_by).filter((id): id is string => Boolean(id))),
+  ];
+  const [filmsRes, seriesRes, profilesRes] = await Promise.all([
+    filmIds.length > 0
+      ? supabase.from("films").select("id, title, slug").in("id", filmIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; title: string; slug: string | null }> }),
+    seriesIds.length > 0
+      ? supabase.from("series").select("id, title, slug").in("id", seriesIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; title: string; slug: string | null }> }),
+    actorIds.length > 0
+      ? supabase.from("profiles").select("id, display_name").in("id", actorIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; display_name: string }> }),
+  ]);
+  const filmMap = new Map(
+    ((filmsRes.data ?? []) as Array<{ id: string; title: string; slug: string | null }>).map((film) => [
+      film.id,
+      film,
+    ]),
+  );
+  const seriesMap = new Map(
+    ((seriesRes.data ?? []) as Array<{ id: string; title: string; slug: string | null }>).map((series) => [
+      series.id,
+      series,
+    ]),
+  );
+  const actorMap = new Map(
+    ((profilesRes.data ?? []) as Array<{ id: string; display_name: string }>).map((actor) => [
+      actor.id,
+      actor.display_name,
+    ]),
+  );
+  return rows.flatMap((row) => {
+    const workId = row.work_type === "film" ? row.film_id : row.series_id;
+    if (!workId) return [];
+    const target = row.work_type === "film" ? filmMap.get(workId) : seriesMap.get(workId);
+    if (!target) return [];
+    return [
+      {
+        id: row.id,
+        workType: row.work_type,
+        workId,
+        title: target.title,
+        slug: target.slug,
+        internalNote: row.internal_note,
+        permissionReference: row.permission_reference,
+        websitePermissionDetails: row.website_permission_details,
+        updatedAt: row.updated_at,
+        updatedByName: row.updated_by ? (actorMap.get(row.updated_by) ?? null) : null,
+      },
+    ];
+  });
 }
 
 export interface StaffPendingEpisodeItem {

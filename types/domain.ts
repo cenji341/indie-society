@@ -440,6 +440,28 @@ export interface YoutubeUploadRow {
   updated_at: string;
 }
 
+export interface WebsiteOnlyExceptionRow {
+  id: string;
+  work_type: "film" | "series";
+  film_id: string | null;
+  series_id: string | null;
+  internal_note: string;
+  permission_reference: string | null;
+  website_permission_documented: boolean;
+  website_permission_details: string;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+  removed_by: string | null;
+  removed_at: string | null;
+}
+
+export interface WebsiteOnlyExceptionWithActors extends WebsiteOnlyExceptionRow {
+  created_by_name: string | null;
+  updated_by_name: string | null;
+}
+
 export interface FilmCredit {
   id: string;
   film_id: string;

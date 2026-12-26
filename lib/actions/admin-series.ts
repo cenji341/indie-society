@@ -9,8 +9,13 @@ import {
   episodeModerationSchema,
   seriesModerationSchema,
 } from "@/lib/validation/series";
+import {
+  checkEmbedAvailability,
+  validateWebsiteOnlySource,
+} from "@/lib/policy/website-only";
 import { extensionOf } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
+import type { WebsiteOnlyExceptionRow } from "@/types/domain";
 
 export interface AdminSeriesFormState {
   success?: string;
@@ -60,6 +65,59 @@ async function copyPrivateToSeriesMedia(
   const dest = `${seriesId}/${label}-${Date.now().toString(36)}.${extensionOf(fromPath) || "jpg"}`;
   const { error } = await supabase.storage.from("submission-media").copy(fromPath, dest, { destinationBucket: "series-media" });
   return error ? null : dest;
+}
+
+async function getSeriesWebsiteOnlyException(
+  supabase: ServerSupabase,
+  seriesId: string,
+): Promise<WebsiteOnlyExceptionRow | null> {
+  const { data } = await supabase
+    .from("website_only_exceptions")
+    .select("*")
+    .eq("work_type", "series")
+    .eq("series_id", seriesId)
+    .is("removed_at", null)
+    .maybeSingle();
+  return (data as unknown as WebsiteOnlyExceptionRow | null) ?? null;
+}
+
+function websiteOnlyPermissionMissing(exception: WebsiteOnlyExceptionRow): boolean {
+  return !exception.website_permission_documented || exception.website_permission_details.trim().length < 5;
+}
+
+async function evaluateWebsiteOnlyEpisodes(
+  episodes: Array<{ id: string; title: string; viewing_url: string | null }>,
+): Promise<{ error?: string; notice?: string }> {
+  const results = await Promise.all(
+    episodes.map(async (episode) => {
+      const sourceCheck = validateWebsiteOnlySource(episode.viewing_url);
+      if (!sourceCheck.ok || !sourceCheck.embed) {
+        return { episode, sourceError: sourceCheck.error ?? "Invalid or missing external video source.", availability: null };
+      }
+      const availability = await checkEmbedAvailability(sourceCheck.embed);
+      return { episode, sourceError: null, availability };
+    }),
+  );
+  const missing = results.filter((item) => item.sourceError);
+  if (missing.length > 0) {
+    return {
+      error: `Website-only publishing requires a valid external video source for every episode being published. Missing/invalid source: ${missing
+        .map((item) => `"${item.episode.title}"`)
+        .join(", ")}.`,
+    };
+  }
+  const unavailable = results.filter((item) => item.availability?.status === "unavailable");
+  if (unavailable.length > 0) {
+    return {
+      error: `Website-only publishing is blocked because an external video source cannot be embedded: ${unavailable
+        .map((item) => `"${item.episode.title}" (${item.availability?.reason ?? "provider reports the video is unavailable"})`)
+        .join("; ")}. Update the viewing source or resolve the provider issue first.`,
+    };
+  }
+  const notices = results
+    .filter((item) => item.availability?.status === "unknown" && item.availability.reason)
+    .map((item) => `"${item.episode.title}": ${item.availability?.reason}`);
+  return { notice: notices.length > 0 ? ` Note: ${notices.join(" ")}` : undefined };
 }
 
 async function cleanupSeriesMedia(supabase: ServerSupabase, paths: string[]) {
@@ -147,11 +205,29 @@ export async function publishSeriesAction(_prev: AdminSeriesFormState, formData:
   if (!series.poster_path) return { error: "This series needs a poster before publication." };
   const { data: episodes } = await supabase
     .from("series_episodes")
-    .select("id, thumbnail_path, moderation_status")
+    .select("id, title, thumbnail_path, moderation_status, viewing_url")
     .eq("series_id", id.data)
     .eq("moderation_status", "approved");
-  const approvedEpisodes = (episodes ?? []) as Array<{ id: string; thumbnail_path: string | null }>;
+  const approvedEpisodes = (episodes ?? []) as Array<{
+    id: string;
+    title: string;
+    thumbnail_path: string | null;
+    viewing_url: string | null;
+  }>;
   if (approvedEpisodes.length === 0) return { error: "At least one approved episode is required before publishing." };
+  let websiteOnlyNotice = "";
+  const websiteOnlyException = await getSeriesWebsiteOnlyException(supabase, id.data);
+  if (websiteOnlyException) {
+    if (websiteOnlyPermissionMissing(websiteOnlyException)) {
+      return {
+        error:
+          "Website-only publishing requires documented website-feature permission. Update the website-only exception record first.",
+      };
+    }
+    const evaluation = await evaluateWebsiteOnlyEpisodes(approvedEpisodes);
+    if (evaluation.error) return { error: evaluation.error };
+    websiteOnlyNotice = evaluation.notice ?? "";
+  }
   const copied: string[] = [];
   const rollback = async () => cleanupSeriesMedia(supabase, copied);
   const posterDest = await copyPrivateToSeriesMedia(supabase, series.poster_path, id.data, "poster");
@@ -192,7 +268,7 @@ export async function publishSeriesAction(_prev: AdminSeriesFormState, formData:
     return { error: friendlyError(error, "We couldn't publish the series right now.") };
   }
   refreshSeriesPaths(id.data, series.slug);
-  return { success: `“${series.title}” is now published with its approved episodes.` };
+  return { success: `“${series.title}” is now published with its approved episodes.${websiteOnlyNotice}` };
 }
 
 export async function unpublishSeriesAction(_prev: AdminSeriesFormState, formData: FormData): Promise<AdminSeriesFormState> {
@@ -228,7 +304,7 @@ export async function publishEpisodeAction(_prev: AdminSeriesFormState, formData
   const supabase = await createClient();
   const { data: episode } = await supabase
     .from("series_episodes")
-    .select("id, title, thumbnail_path, moderation_status, publication_status, series_id, series:series!inner(slug, moderation_status, publication_status)")
+    .select("id, title, thumbnail_path, moderation_status, publication_status, series_id, viewing_url, series:series!inner(slug, moderation_status, publication_status)")
     .eq("id", id.data)
     .maybeSingle();
   if (!episode) return { error: "Episode not found." };
@@ -238,6 +314,25 @@ export async function publishEpisodeAction(_prev: AdminSeriesFormState, formData
     return { error: "Publish the approved series before publishing additional episodes." };
   }
   if (!episode.thumbnail_path) return { error: "This episode needs a thumbnail before publication." };
+  let websiteOnlyNotice = "";
+  const websiteOnlyException = await getSeriesWebsiteOnlyException(supabase, episode.series_id);
+  if (websiteOnlyException) {
+    if (websiteOnlyPermissionMissing(websiteOnlyException)) {
+      return {
+        error:
+          "Website-only publishing requires documented website-feature permission for the series. Update the website-only exception record first.",
+      };
+    }
+    const evaluation = await evaluateWebsiteOnlyEpisodes([
+      {
+        id: episode.id,
+        title: episode.title,
+        viewing_url: (episode.viewing_url as string | null) ?? null,
+      },
+    ]);
+    if (evaluation.error) return { error: evaluation.error };
+    websiteOnlyNotice = evaluation.notice ?? "";
+  }
   const thumbDest = await copyPrivateToSeriesMedia(supabase, episode.thumbnail_path, episode.series_id, `episode-${episode.id}`);
   if (!thumbDest) return { error: "We couldn't prepare the public episode thumbnail." };
   const { error } = await supabase.rpc("set_episode_publication", {
@@ -250,7 +345,7 @@ export async function publishEpisodeAction(_prev: AdminSeriesFormState, formData
     return { error: friendlyError(error, "We couldn't publish this episode right now.") };
   }
   refreshSeriesPaths(episode.series_id, series.slug);
-  return { success: `Episode “${episode.title}” is now published.` };
+  return { success: `Episode “${episode.title}” is now published.${websiteOnlyNotice}` };
 }
 
 export async function unpublishEpisodeAction(_prev: AdminSeriesFormState, formData: FormData): Promise<AdminSeriesFormState> {

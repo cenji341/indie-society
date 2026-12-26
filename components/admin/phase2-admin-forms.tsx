@@ -206,7 +206,8 @@ export function QueueYoutubeUploadForm({
   if (works.length === 0) {
     return (
       <p className="text-sm text-secondary">
-        No approved works with current active YouTube authorization and no open dispute are waiting to be queued.
+        No approved works with current active YouTube authorization and no open dispute are waiting to be queued. Works
+        with an active website-only exception are excluded from YouTube queueing.
       </p>
     );
   }
@@ -379,14 +380,22 @@ export function ManualYoutubeRightsForm({ uploadId }: { uploadId: string }) {
   );
 }
 
-export function ManualYoutubeWorkflowButtons({ uploadId, status }: { uploadId: string; status: string }) {
+export function ManualYoutubeWorkflowButtons({
+  uploadId,
+  status,
+  websiteOnly = false,
+}: {
+  uploadId: string;
+  status: string;
+  websiteOnly?: boolean;
+}) {
   const publish = useActionSubmission(publishManualYoutubeUploadAction);
   const unpublish = useActionSubmission(unpublishManualYoutubeUploadAction);
   const removal = useActionSubmission(completeManualYoutubeRemovalAction);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {status === "ready_for_publication" || status === "unpublished" ? (
+        {!websiteOnly && (status === "ready_for_publication" || status === "unpublished") ? (
           <Button
             type="button"
             size="sm"
@@ -465,7 +474,15 @@ export function YoutubeMetadataForm({ uploadId, title, description }: { uploadId
   );
 }
 
-export function YoutubeWorkflowButtons({ uploadId, status }: { uploadId: string; status: string }) {
+export function YoutubeWorkflowButtons({
+  uploadId,
+  status,
+  websiteOnly = false,
+}: {
+  uploadId: string;
+  status: string;
+  websiteOnly?: boolean;
+}) {
   const initiate = useActionSubmission(initiateYoutubeUploadAction);
   const ready = useActionSubmission(markYoutubeReadyAction);
   const publish = useActionSubmission(publishYoutubeUploadAction);
@@ -479,9 +496,9 @@ export function YoutubeWorkflowButtons({ uploadId, status }: { uploadId: string;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {(status === "queued" || status === "failed") ? button(status === "failed" ? "Retry private upload" : "Start private upload", "primary", initiate.pending, () => { const fd = new FormData(); fd.set("uploadId", uploadId); initiate.submit(fd); }) : null}
-        {status === "private_uploaded" ? button("Mark ready for publication", "primary", ready.pending, () => { const fd = new FormData(); fd.set("uploadId", uploadId); ready.submit(fd); }) : null}
-        {status === "ready_for_publication" ? button("Publish on YouTube", "primary", publish.pending, () => { const fd = new FormData(); fd.set("uploadId", uploadId); publish.submit(fd); }) : null}
+        {!websiteOnly && (status === "queued" || status === "failed") ? button(status === "failed" ? "Retry private upload" : "Start private upload", "primary", initiate.pending, () => { const fd = new FormData(); fd.set("uploadId", uploadId); initiate.submit(fd); }) : null}
+        {!websiteOnly && status === "private_uploaded" ? button("Mark ready for publication", "primary", ready.pending, () => { const fd = new FormData(); fd.set("uploadId", uploadId); ready.submit(fd); }) : null}
+        {!websiteOnly && status === "ready_for_publication" ? button("Publish on YouTube", "primary", publish.pending, () => { const fd = new FormData(); fd.set("uploadId", uploadId); publish.submit(fd); }) : null}
         {status === "published" ? button("Unpublish / make private", "secondary", unpublish.pending, () => { const fd = new FormData(); fd.set("uploadId", uploadId); unpublish.submit(fd); }) : null}
         {status === "removal_requested" ? button("Confirm YouTube removal (make private)", "primary", removal.pending, () => { const fd = new FormData(); fd.set("uploadId", uploadId); removal.submit(fd); }) : null}
       </div>
