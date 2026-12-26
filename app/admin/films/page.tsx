@@ -98,7 +98,17 @@ export default async function AdminFilmsPage() {
                                 Featured{film.featured_order !== null ? ` · order ${film.featured_order}` : ""}
                               </span>
                             ) : null}
+                            {film.website_only ? (
+                              <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-accent-hover">
+                                Website only (staff)
+                              </span>
+                            ) : null}
                           </div>
+                          {film.website_only ? (
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+                              Internal note: {film.website_only_note}
+                            </p>
+                          ) : null}
                         </div>
                         {published && film.slug ? (
                           <Link href={`/films/${film.slug}`} target="_blank" className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm border border-border px-3.5 text-[13px] text-foreground transition-colors hover:bg-elevated">

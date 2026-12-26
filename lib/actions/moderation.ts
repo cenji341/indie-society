@@ -16,9 +16,13 @@ import {
 import { reportUpdateSchema } from "@/lib/validation/community";
 import { revisionProposedDataSchema } from "@/lib/validation/film";
 import { evaluateRevisionDisclosure, revisionApprovalBlocker } from "@/lib/policy/revision-disclosure";
+import {
+  checkEmbedAvailability,
+  validateWebsiteOnlySource,
+} from "@/lib/policy/website-only";
 import { extensionOf } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
-import type { FilmRow, FilmRevisionRow } from "@/types/domain";
+import type { FilmRow, FilmRevisionRow, WebsiteOnlyExceptionRow } from "@/types/domain";
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -161,19 +165,63 @@ export async function setPublicationAction(
   const supabase = await createClient();
   const { data: row } = await supabase
     .from("films")
-    .select("id, slug, title, moderation_status, publication_status, poster_path, poster_public_path")
+    .select("id, slug, title, moderation_status, publication_status, poster_path, poster_public_path, viewing_url")
     .eq("id", parsed.data)
     .maybeSingle();
   const film = row as unknown as Pick<
     FilmRow,
-    "id" | "slug" | "title" | "moderation_status" | "publication_status" | "poster_path" | "poster_public_path"
+    | "id"
+    | "slug"
+    | "title"
+    | "moderation_status"
+    | "publication_status"
+    | "poster_path"
+    | "poster_public_path"
+    | "viewing_url"
   > | null;
   if (!film) return { ok: false, message: "Film not found." };
+
+  const { data: exceptionRow } = await supabase
+    .from("website_only_exceptions")
+    .select("*")
+    .eq("work_type", "film")
+    .eq("film_id", film.id)
+    .is("removed_at", null)
+    .maybeSingle();
+  const websiteOnlyException = (exceptionRow as unknown as WebsiteOnlyExceptionRow | null) ?? null;
 
   if (publish) {
     if (film.moderation_status !== "approved") return { ok: false, message: "Only approved films can be published." };
     if (film.publication_status === "published") return { ok: false, message: "This film is already published." };
     if (!film.poster_path) return { ok: false, message: "This film needs a poster before it can be published." };
+
+    let websiteOnlyNotice = "";
+    if (websiteOnlyException) {
+      if (
+        !websiteOnlyException.website_permission_documented ||
+        websiteOnlyException.website_permission_details.trim().length < 5
+      ) {
+        return {
+          ok: false,
+          message:
+            "Website-only publishing requires documented website-feature permission. Update the website-only exception record first.",
+        };
+      }
+      const sourceCheck = validateWebsiteOnlySource(film.viewing_url);
+      if (!sourceCheck.ok || !sourceCheck.embed) {
+        return { ok: false, message: sourceCheck.error ?? "Website-only publishing requires a valid external video source." };
+      }
+      const availability = await checkEmbedAvailability(sourceCheck.embed);
+      if (availability.status === "unavailable") {
+        return {
+          ok: false,
+          message: `The external video source cannot be embedded: ${availability.reason ?? "The provider reports that the video is unavailable."} Update the viewing source or resolve the provider issue before publishing.`,
+        };
+      }
+      if (availability.status === "unknown" && availability.reason) {
+        websiteOnlyNotice = ` Note: ${availability.reason}`;
+      }
+    }
 
     const { data: mediaRows } = await supabase
       .from("film_media")
@@ -217,7 +265,7 @@ export async function setPublicationAction(
 
     refreshAdmin(film.id);
     refreshPublicCatalogue(film.slug);
-    return { ok: true, message: `"${film.title}" is now live in the public catalogue.` };
+    return { ok: true, message: `"${film.title}" is now live in the public catalogue.${websiteOnlyNotice}` };
   }
 
   // Unpublish
@@ -436,6 +484,32 @@ export async function reviewRevisionAction(
     const blocker = revisionApprovalBlocker(true, disclosure);
     if (blocker) return { error: blocker };
     const data = proposed.data;
+
+    if (film.publication_status === "published") {
+      const { data: websiteOnlyRow } = await supabase
+        .from("website_only_exceptions")
+        .select("id")
+        .eq("work_type", "film")
+        .eq("film_id", film.id)
+        .is("removed_at", null)
+        .maybeSingle();
+      if (websiteOnlyRow) {
+        const sourceCheck = validateWebsiteOnlySource(data.viewing_url);
+        if (!sourceCheck.ok || !sourceCheck.embed) {
+          return {
+            error:
+              sourceCheck.error ??
+              "Website-only publishing requires a valid external video source before approving this revision.",
+          };
+        }
+        const availability = await checkEmbedAvailability(sourceCheck.embed);
+        if (availability.status === "unavailable") {
+          return {
+            error: `This revision cannot be approved while the website-only work's external video source is unavailable: ${availability.reason ?? "The provider reports that the video is unavailable."}`,
+          };
+        }
+      }
+    }
 
     if (film.publication_status === "published") {
       const { data: existingMedia } = await supabase

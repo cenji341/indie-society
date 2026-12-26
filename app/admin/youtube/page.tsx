@@ -20,6 +20,7 @@ import { automaticYoutubeUploadsEnabled, youtubeConfigMissing } from "@/lib/yout
 import {
   listQueueableWorksForStaff,
   listRemovalRequestsForStaff,
+  listWebsiteOnlyExceptionsForStaff,
   listYoutubeUploadsForStaff,
 } from "@/lib/queries/series";
 import { formatDateTime } from "@/lib/utils/format";
@@ -35,12 +36,14 @@ export default async function AdminYoutubePage({
   const sp = await searchParams;
   const connected = sp.connected === "1";
   const error = typeof sp.error === "string" ? sp.error : null;
-  const [summary, uploads, queueable, removalRequests] = await Promise.all([
+  const [summary, uploads, queueable, removalRequests, websiteOnlyExceptions] = await Promise.all([
     getYoutubeConnectionSummary(),
     listYoutubeUploadsForStaff(),
     listQueueableWorksForStaff(),
     listRemovalRequestsForStaff(),
+    listWebsiteOnlyExceptionsForStaff(),
   ]);
+  const websiteOnlyUploads = uploads.filter((upload) => upload.website_only);
   const missingConfig = youtubeConfigMissing();
   const automaticEnabled = automaticYoutubeUploadsEnabled();
   const successfulPrivateUploads = uploads.filter(
@@ -231,12 +234,84 @@ export default async function AdminYoutubePage({
         </p>
       </Card>
 
+      <Alert tone="warning">
+        <strong className="font-medium">Manual upload quality checklist (required before publishing):</strong>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed">
+          <li>Confirm active creator YouTube upload authorization for this exact work and no open dispute/removal request before downloading or uploading.</li>
+          <li>Use the filmmaker&rsquo;s original file when available; otherwise download the creator-approved source at the highest available resolution/frame rate/quality (do not accept a downloader&rsquo;s low default). Merge high-quality video/audio correctly without unnecessary re-encoding.</li>
+          <li>Verify the local file&rsquo;s actual width/height, frame rate, duration, video/audio tracks, playback and synchronization before uploading; do not upscale or claim an unverified resolution.</li>
+          <li>Wait for YouTube HD/4K processing to finish, check the actual highest playback quality available, copyright checks/claims and other restrictions (never file a false dispute or bypass a restriction), and verify the public URL and matching Indie Society film page.</li>
+          <li>Record any genuine source-quality limitation. For replacements, keep the old upload public until the new upload and page link are verified, then make the old duplicate unlisted (never delete it) and record the old and new URLs.</li>
+        </ul>
+      </Alert>
+
+      {websiteOnlyExceptions.length > 0 ? (
+        <Card className="p-5">
+          <h3 className="font-display text-xl text-foreground">Website-only exceptions (admin-managed)</h3>
+          <p className="mt-1 max-w-4xl text-xs leading-relaxed text-secondary">
+            Works with an active website-only exception are excluded from both manual and automatic YouTube queueing.
+            YouTube queue, prepare, rights-confirm, link, verify, publish and automatic upload paths are blocked
+            server-side for these works (episodes inherit their series restriction). Existing upload records and
+            publication history are preserved and are never changed or unpublished automatically.
+          </p>
+          {websiteOnlyUploads.length > 0 ? (
+            <Alert tone="warning" className="mt-4">
+              <strong className="font-medium">
+                Existing YouTube channel upload record{websiteOnlyUploads.length === 1 ? "" : "s"} for website-only
+                work{websiteOnlyUploads.length === 1 ? "" : "s"}:
+              </strong>{" "}
+              These records were not modified or unpublished automatically. Further upload/verify/publish actions are
+              blocked. If a published official YouTube embed should be hidden from the public work page, manually
+              unpublish it using the workflow controls below (where available) or in YouTube Studio.
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed">
+                {websiteOnlyUploads.slice(0, 20).map((upload) => (
+                  <li key={upload.id}>
+                    {upload.work_type === "film" ? "Film" : "Episode"}: {upload.title} ·{" "}
+                    {upload.upload_method === "manual" ? "manual" : "automatic"} · status{" "}
+                    <span className="font-medium">{upload.status}</span>
+                    {upload.video_id ? ` · video ${upload.video_id}` : ""}
+                    {upload.published_at ? ` · published ${formatDateTime(upload.published_at)}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          ) : null}
+          <ul className="mt-4 space-y-3">
+            {websiteOnlyExceptions.map((item) => (
+              <li key={item.id} className="rounded-sm border border-border-subtle bg-surface/50 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium text-foreground">
+                    {item.workType === "film" ? "Film" : "Series"}: {item.title}
+                  </p>
+                  <Link
+                    href={item.workType === "film" ? `/admin/submissions/${item.workId}` : `/admin/series/${item.workId}`}
+                    className="text-secondary underline underline-offset-2 hover:text-foreground"
+                  >
+                    Open admin work page
+                  </Link>
+                </div>
+                <p className="mt-1 text-secondary">Internal note: {item.internalNote}</p>
+                <p className="mt-1 text-muted">
+                  Permission documented: {item.websitePermissionDetails}
+                  {item.permissionReference ? ` · Reference: ${item.permissionReference}` : ""}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">
+                  Updated {formatDateTime(item.updatedAt)}
+                  {item.updatedByName ? ` · ${item.updatedByName}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
       <section aria-labelledby="queue-heading" className="grid min-w-0 gap-6 lg:grid-cols-2">
         <Card className="min-w-0 p-5">
           <h3 id="queue-heading" className="font-display text-xl text-foreground">Manual YouTube Studio upload (default)</h3>
           <p className="mt-1 text-xs leading-relaxed text-secondary">
-            Queue an approved, authorized work, access/download its authorized source, upload it in YouTube Studio
-            using the generated title, description, credits and creator links, then paste the official YouTube URL
+            Queue an approved, authorized work, access/download its authorized source at the highest available quality,
+            verify the local file, upload it in YouTube Studio using the generated title, description, credits and
+            creator links, wait for HD/4K processing, check quality/restrictions, then paste the official YouTube URL
             below to verify official channel ownership and link it for Indie Society playback.
           </p>
           <div className="mt-4"><QueueYoutubeUploadForm works={queueable} mode="manual" /></div>
@@ -308,6 +383,11 @@ export default async function AdminYoutubePage({
                       </span>
                     ) : null}
                     {upload.removal_open ? <span className="rounded-xs border border-warning/40 bg-warning/10 px-2 py-0.5 text-warning">Open dispute/removal request</span> : null}
+                    {upload.website_only ? (
+                      <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-accent-hover">
+                        Website-only exception — YouTube actions blocked; history preserved
+                      </span>
+                    ) : null}
                     {upload.video_id ? (
                       <a href={upload.video_url ?? `https://www.youtube.com/watch?v=${upload.video_id}`} target="_blank" rel="noopener noreferrer" className="text-secondary underline underline-offset-2 hover:text-foreground">YouTube video {upload.video_id}</a>
                     ) : null}
@@ -364,20 +444,30 @@ export default async function AdminYoutubePage({
                 </div>
                 {upload.upload_method === "automatic" ? (
                   automaticEnabled ? (
-                    <YoutubeWorkflowButtons uploadId={upload.id} status={upload.status} />
+                    <YoutubeWorkflowButtons uploadId={upload.id} status={upload.status} websiteOnly={upload.website_only} />
                   ) : (
                     <p className="max-w-xs text-xs text-muted">
                       Automatic upload actions are hidden because <code>YOUTUBE_AUTOMATIC_UPLOADS_ENABLED=false</code>.
                     </p>
                   )
                 ) : (
-                  <ManualYoutubeWorkflowButtons uploadId={upload.id} status={upload.status} />
+                  <ManualYoutubeWorkflowButtons uploadId={upload.id} status={upload.status} websiteOnly={upload.website_only} />
                 )}
               </div>
-              {upload.upload_method === "manual" && upload.status === "queued" && !rightsApproved ? (
+              {upload.website_only ? (
+                <Alert tone="warning" className="mt-4 text-xs">
+                  This work has an active website-only exception. The upload record and publication history are
+                  preserved and were not changed automatically. New upload, preparation, rights confirmation, linking,
+                  verification and publication actions are blocked server-side; only existing unpublish/removal
+                  controls remain available. If the official embed is still published on the public page, manually
+                  unpublish it below where available.
+                </Alert>
+              ) : null}
+              {!upload.website_only && upload.upload_method === "manual" && upload.status === "queued" && !rightsApproved ? (
                 <ManualYoutubeRightsForm uploadId={upload.id} />
               ) : null}
-              {upload.upload_method === "manual" &&
+              {!upload.website_only &&
+              upload.upload_method === "manual" &&
               rightsApproved &&
               ["queued", "failed", "ready_for_publication", "unpublished"].includes(upload.status) ? (
                 <div className="mt-5 rounded-sm border border-border-subtle bg-surface/50 p-4">

@@ -99,6 +99,9 @@ export default async function AdminSubmissionsPage({
                       {item.pending_revision ? (
                         <span className="ml-2 rounded-xs border border-info/40 bg-info/10 px-1.5 py-0.5 text-[10px] font-medium text-info">Revision pending</span>
                       ) : null}
+                      {item.website_only ? (
+                        <span className="ml-2 rounded-xs border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent-hover">Website only</span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3.5 text-secondary">@{item.owner_username || "unknown"}</td>
                     <td className="px-4 py-3.5 text-secondary">{item.submitted_at ? formatDate(item.submitted_at) : "Not submitted"}</td>
@@ -144,6 +147,9 @@ export default async function AdminSubmissionsPage({
                   {item.moderation_status === "approved" ? <PublicationBadge status={item.publication_status} /> : null}
                   {item.pending_revision ? (
                     <span className="rounded-xs border border-info/40 bg-info/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-info">Revision pending</span>
+                  ) : null}
+                  {item.website_only ? (
+                    <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-accent-hover">Website only</span>
                   ) : null}
                 </div>
               </li>

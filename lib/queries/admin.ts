@@ -12,6 +12,8 @@ import type {
   ModerationReviewRow,
   Profile,
   ReportRow,
+  WebsiteOnlyExceptionRow,
+  WebsiteOnlyExceptionWithActors,
 } from "@/types/domain";
 
 export interface AdminFilmCounts {
@@ -77,6 +79,7 @@ export interface AdminQueueItem {
   owner_username: string;
   genre_name: string | null;
   pending_revision: boolean;
+  website_only: boolean;
 }
 
 interface RawQueueRow {
@@ -142,6 +145,21 @@ export async function listAdminSubmissions(
   if (error) throw new Error("Unable to load the moderation queue.");
 
   const rows = (data ?? []) as unknown as RawQueueRow[];
+  const rowIds = rows.map((row) => row.id);
+  const { data: exceptionRows } =
+    rowIds.length > 0
+      ? await supabase
+          .from("website_only_exceptions")
+          .select("film_id")
+          .eq("work_type", "film")
+          .is("removed_at", null)
+          .in("film_id", rowIds)
+      : { data: [] };
+  const websiteOnlyFilms = new Set(
+    ((exceptionRows ?? []) as Array<{ film_id: string | null }>)
+      .map((row) => row.film_id)
+      .filter((id): id is string => Boolean(id)),
+  );
 
   const total = count ?? 0;
   return {
@@ -165,6 +183,7 @@ export async function listAdminSubmissions(
         owner_username: owner?.username ?? "",
         genre_name: genre?.name ?? null,
         pending_revision: pendingRevisionFilms.has(row.id),
+        website_only: websiteOnlyFilms.has(row.id),
       };
     }),
     total,
@@ -184,6 +203,17 @@ export interface AdminSubmissionDetail {
   pendingRevision: FilmRevisionRow | null;
   signedUrls: Record<string, string>;
   curated: CuratedFilmMetadata | null;
+  websiteOnlyException: WebsiteOnlyExceptionWithActors | null;
+  websiteOnlyUploads: Array<{
+    id: string;
+    work_type: "film" | "episode";
+    status: string;
+    upload_method: "manual" | "automatic";
+    video_id: string | null;
+    title: string;
+    created_at: string;
+    published_at: string | null;
+  }>;
 }
 
 export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSubmissionDetail | null> {
@@ -192,8 +222,19 @@ export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSub
   if (!filmRow) return null;
   const film = filmRow as unknown as FilmRow;
 
-  const [ownerRes, creditsRes, mediaRes, genresRes, filmGenresRes, reviewsRes, logsRes, revisionRes, curatedRes] =
-    await Promise.all([
+  const [
+    ownerRes,
+    creditsRes,
+    mediaRes,
+    genresRes,
+    filmGenresRes,
+    reviewsRes,
+    logsRes,
+    revisionRes,
+    curatedRes,
+    exceptionRes,
+    uploadsRes,
+  ] = await Promise.all([
       film.owner_id
         ? supabase.from("profiles").select("username, display_name").eq("id", film.owner_id).maybeSingle()
         : Promise.resolve({ data: null }),
@@ -232,15 +273,34 @@ export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSub
       film.source_type === "curated_open_license"
         ? supabase.from("curated_film_metadata").select("*").eq("film_id", filmId).maybeSingle()
         : Promise.resolve({ data: null }),
+      supabase
+        .from("website_only_exceptions")
+        .select("*")
+        .eq("work_type", "film")
+        .eq("film_id", filmId)
+        .is("removed_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("youtube_uploads")
+        .select("id, work_type, status, upload_method, video_id, title, created_at, published_at")
+        .eq("work_type", "film")
+        .eq("film_id", filmId)
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
 
   const media = (mediaRes.data ?? []) as unknown as FilmMediaRow[];
   const pendingRevision = (revisionRes.data ?? null) as unknown as FilmRevisionRow | null;
+  const websiteOnlyRow = (exceptionRes.data ?? null) as unknown as WebsiteOnlyExceptionRow | null;
 
   // Resolve moderator names for reviews and audit logs.
   const moderatorIds = new Set<string>();
   for (const review of (reviewsRes.data ?? []) as Array<{ moderator_id: string }>) moderatorIds.add(review.moderator_id);
   for (const log of (logsRes.data ?? []) as Array<{ actor_id: string | null }>) if (log.actor_id) moderatorIds.add(log.actor_id);
+  if (websiteOnlyRow?.created_by) moderatorIds.add(websiteOnlyRow.created_by);
+  if (websiteOnlyRow?.updated_by) moderatorIds.add(websiteOnlyRow.updated_by);
   const nameMap = new Map<string, string>();
   if (moderatorIds.size > 0) {
     const { data: profs } = await supabase
@@ -298,6 +358,14 @@ export async function getAdminSubmissionDetail(filmId: string): Promise<AdminSub
     pendingRevision,
     signedUrls,
     curated,
+    websiteOnlyException: websiteOnlyRow
+      ? {
+          ...websiteOnlyRow,
+          created_by_name: websiteOnlyRow.created_by ? (nameMap.get(websiteOnlyRow.created_by) ?? null) : null,
+          updated_by_name: websiteOnlyRow.updated_by ? (nameMap.get(websiteOnlyRow.updated_by) ?? null) : null,
+        }
+      : null,
+    websiteOnlyUploads: (uploadsRes.data ?? []) as unknown as AdminSubmissionDetail["websiteOnlyUploads"],
   };
 }
 
@@ -315,6 +383,8 @@ export interface AdminFilmItem {
   updated_at: string;
   owner_name: string;
   owner_username: string;
+  website_only: boolean;
+  website_only_note: string | null;
 }
 
 export async function listAdminApprovedFilms(): Promise<AdminFilmItem[]> {
@@ -327,7 +397,7 @@ export async function listAdminApprovedFilms(): Promise<AdminFilmItem[]> {
     .eq("moderation_status", "approved")
     .order("updated_at", { ascending: false })
     .limit(200);
-  return ((data ?? []) as unknown as Array<{
+  const rawRows = (data ?? []) as unknown as Array<{
     id: string;
     title: string;
     slug: string | null;
@@ -340,7 +410,23 @@ export async function listAdminApprovedFilms(): Promise<AdminFilmItem[]> {
     published_at: string | null;
     updated_at: string;
     owner: { display_name: string; username: string } | { display_name: string; username: string }[] | null;
-  }>).map((row) => {
+  }>;
+  const filmIds = rawRows.map((row) => row.id);
+  const { data: exceptionRows } =
+    filmIds.length > 0
+      ? await supabase
+          .from("website_only_exceptions")
+          .select("film_id, internal_note")
+          .eq("work_type", "film")
+          .is("removed_at", null)
+          .in("film_id", filmIds)
+      : { data: [] };
+  const exceptionMap = new Map(
+    ((exceptionRows ?? []) as Array<{ film_id: string | null; internal_note: string }>)
+      .filter((row): row is { film_id: string; internal_note: string } => Boolean(row.film_id))
+      .map((row) => [row.film_id, row.internal_note]),
+  );
+  return rawRows.map((row) => {
     const owner = firstEmbed(row.owner);
     return {
       id: row.id,
@@ -356,6 +442,8 @@ export async function listAdminApprovedFilms(): Promise<AdminFilmItem[]> {
       updated_at: row.updated_at,
       owner_name: owner?.display_name ?? "Unknown",
       owner_username: owner?.username ?? "",
+      website_only: exceptionMap.has(row.id),
+      website_only_note: exceptionMap.get(row.id) ?? null,
     };
   });
 }

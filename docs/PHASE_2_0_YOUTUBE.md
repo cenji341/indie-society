@@ -47,24 +47,27 @@ The **Indie Society YouTube Distribution Agreement** is flagged for review by a 
 
 ### 2.3 Manual YouTube Studio workflow (launch default)
 
-Staff path at `/admin/youtube`:
+Staff path at `/admin/youtube`. Follow the mandatory **[YouTube film upload quality checklist](YOUTUBE_UPLOAD_QUALITY_CHECKLIST.md)** for every upload and replacement:
 
 1. **Queue an approved, authorized work** from the manual upload card. The server requires:
    - staff account (`moderator`/`admin`),
    - approved work with current active authorization and no open YouTube dispute,
    - explicit staff confirmation that authorization evidence and rights declarations were reviewed (recorded as `rights_approved_by` / `rights_approved_at`),
    - an authorized `https://` video source URL.
-2. **Securely access/download the authorized source** from the staff-only queue list and upload record (`Open authorized source`, copy source URL). The source URL is never placed in public pages beyond the creator-provided work viewing link.
-3. **Generate complete YouTube title/description** automatically from work metadata, creator/filmmaker profile, principal credits, production company, Indie Society work/profile links and approved public website/social links. Description validation prevents removing mandatory creator attribution/profile/work links.
-4. **Copy Title** and **Copy Description** buttons for pasting into YouTube Studio; staff can edit and save the preview in the dashboard before or after upload.
-5. Upload the video to the official Indie Society YouTube channel in YouTube Studio using the generated metadata, then paste the resulting official URL into the dashboard. Supported URL formats: `https://www.youtube.com/watch?v=…`, `https://youtu.be/…`, `/shorts/…`, `/live/…`, `/embed/…`.
-6. **Validate URL/video ID and verify official channel ownership** using the connected official channel OAuth token and YouTube Data API `videos.list` (`snippet.channelId`, `snippet.channelTitle`, `status.privacyStatus`). The database additionally verifies the returned channel ID matches the stored official channel ID. A video from any other channel or a missing/unverifiable video is rejected.
-7. **Link & publish**
+2. **Securely access/download the authorized source** from the staff-only queue list and upload record (`Open authorized source`, copy source URL). The source URL is never placed in public pages beyond the creator-provided work viewing link. Prefer the filmmaker's original file when available; otherwise download the creator-approved source at the **highest available resolution, frame rate and quality** (never accept a downloader's low default), merge separate high-quality video/audio with stream copy when needed, and do not upscale or claim unverified resolution. If the best authorized source is genuinely limited (for example 360p/720p only), keep the best available version and record the limitation for the operator/filmmaker.
+3. **Verify the downloaded file before upload** — check actual width/height, frame rate, duration, video and audio tracks, playback at start/middle/end and audio/video synchronization; confirm it is the correct full film and not an error page or partial download. Keep the source file until the replacement/upload is verified.
+4. **Generate complete YouTube title/description** automatically from work metadata, creator/filmmaker profile, principal credits, production company, Indie Society work/profile links and approved public website/social links. Description validation prevents removing mandatory creator attribution/profile/work links.
+5. **Copy Title** and **Copy Description** buttons for pasting into YouTube Studio; staff can edit and save the preview in the dashboard before or after upload. Preserve creator credits, required attribution, title, description, thumbnail and Indie Society page link on any replacement upload.
+6. Upload the video to the official Indie Society YouTube channel in YouTube Studio using the generated metadata, then paste the resulting official URL into the dashboard. Supported URL formats: `https://www.youtube.com/watch?v=…`, `https://youtu.be/…`, `/shorts/…`, `/live/…`, `/embed/…`.
+7. **Wait for processing and check quality/restrictions** — allow YouTube HD/4K processing to finish before judging playback quality; verify the actual uploaded file details and the highest playable quality offered on the official upload (for example with YouTube Studio / YouTube Data API `fileDetails` and playback format checks). Check copyright claims/restrictions; never file a false dispute or bypass a restriction. If an issue prevents normal release, leave the replacement unpublished and report it. Verify title, description, credits, thumbnail, audience/settings and public URL.
+8. **Validate URL/video ID and verify official channel ownership** using the connected official channel OAuth token and YouTube Data API `videos.list` (`snippet.channelId`, `snippet.channelTitle`, `status.privacyStatus`). The database additionally verifies the returned channel ID matches the stored official channel ID. A video from any other channel or a missing/unverifiable video is rejected.
+9. **Link & publish**
    - Linking stores video ID, canonical URL, verified channel ID, verification timestamp and YouTube privacy status; upload status becomes `ready_for_publication`.
    - If the YouTube video is not Public, publication is blocked with an instruction to change visibility in YouTube Studio and re-verify.
    - **Publish official embed** re-verifies ownership and `public` privacy through the API, then marks the upload `published` in `youtube_uploads`. The public view `published_youtube_uploads` is used by film and episode pages as the preferred official playback source (falling back to the creator source when no official upload is published).
-8. **Tracking** — `youtube_uploads`, `youtube_publication_events` and `moderation_audit_logs` track upload method (`manual`/`automatic`), staff rights approval, verification, status, visibility, video metadata, and publication/unpublication/removal actions.
-9. **Unpublish / removal** — staff can hide the official embed (`Unpublish official embed`). For approved removal requests, staff remove/private the video in YouTube Studio and confirm **Mark removed after YouTube Studio removal**, which moves status to `removed` and records audit/events.
+   - Verify the public YouTube link and the matching Indie Society film page before reporting completion. For replacements, keep the old upload public and the page working until the verified replacement is public and linked; then set the old duplicate to **Unlisted** in YouTube Studio (never delete it) and record the old and new URLs.
+10. **Tracking** — `youtube_uploads`, `youtube_publication_events` and `moderation_audit_logs` track upload method (`manual`/`automatic`), staff rights approval, verification, status, visibility, video metadata, and publication/unpublication/removal actions.
+11. **Unpublish / removal** — staff can hide the official embed (`Unpublish official embed`). For approved removal requests, staff remove/private the video in YouTube Studio and confirm **Mark removed after YouTube Studio removal**, which moves status to `removed` and records audit/events.
 
 ### 2.3.1 Rights-review-pending preparation and official channel metadata
 

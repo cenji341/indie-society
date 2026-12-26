@@ -23,6 +23,11 @@ import {
   violationCategoryLabel,
 } from "@/lib/policy/ai-visuals";
 import { evaluateRevisionDisclosure, revisionApprovalBlocker } from "@/lib/policy/revision-disclosure";
+import {
+  validateWebsiteOnlySource,
+  websiteOnlySourceLabel,
+} from "@/lib/policy/website-only";
+import { WebsiteOnlyPanel } from "@/components/admin/website-only-panel";
 
 export const metadata: Metadata = { title: "Review submission" };
 
@@ -48,8 +53,30 @@ export default async function AdminSubmissionReviewPage({
   const detail = await getAdminSubmissionDetail(id);
   if (!detail) notFound();
 
-  const { film, credits, media, genres, genreIds, reviews, auditLogs, pendingRevision, signedUrls, curated } = detail;
+  const {
+    film,
+    credits,
+    media,
+    genres,
+    genreIds,
+    reviews,
+    auditLogs,
+    pendingRevision,
+    signedUrls,
+    curated,
+    websiteOnlyException,
+    websiteOnlyUploads,
+  } = detail;
   const isCurated = film.source_type === "curated_open_license";
+  const websiteOnlySourceCheck = websiteOnlyException ? validateWebsiteOnlySource(film.viewing_url) : null;
+  const websiteOnlySourceIssues =
+    websiteOnlyException && websiteOnlySourceCheck && !websiteOnlySourceCheck.ok
+      ? [websiteOnlySourceCheck.error ?? "Invalid or missing external video source."]
+      : [];
+  const websiteOnlySourceSummary =
+    websiteOnlyException && websiteOnlySourceCheck?.ok && websiteOnlySourceCheck.embed
+      ? `${websiteOnlySourceLabel(websiteOnlySourceCheck.embed)} — accepted by the viewing-video security rules.`
+      : null;
   const proposedParsed = pendingRevision ? revisionProposedDataSchema.safeParse(pendingRevision.proposed_data) : null;
   const proposed = proposedParsed?.success ? proposedParsed.data : null;
 
@@ -130,6 +157,9 @@ export default async function AdminSubmissionReviewPage({
               {pendingRevision ? (
                 <span className="rounded-xs border border-info/40 bg-info/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-info">Revision pending</span>
               ) : null}
+              {websiteOnlyException ? (
+                <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-accent-hover">Website only (staff)</span>
+              ) : null}
             </div>
             <h2 className="mt-3 font-display text-3xl leading-tight text-foreground sm:text-4xl">{film.title}</h2>
             {film.tagline ? <p className="mt-1.5 text-sm italic text-secondary">{film.tagline}</p> : null}
@@ -181,6 +211,23 @@ export default async function AdminSubmissionReviewPage({
           </div>
         </div>
       </Card>
+
+      <WebsiteOnlyPanel
+        workType="film"
+        targetId={film.id}
+        isAdmin={canAdminister(profile.role)}
+        exception={websiteOnlyException}
+        existingUploads={websiteOnlyUploads.map((upload) => ({
+          id: upload.id,
+          title: upload.title,
+          status: upload.status,
+          upload_method: upload.upload_method,
+          video_id: upload.video_id,
+          published_at: upload.published_at,
+        }))}
+        sourceIssues={websiteOnlySourceIssues}
+        sourceSummary={websiteOnlySourceSummary}
+      />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         {/* Left column: submission content */}

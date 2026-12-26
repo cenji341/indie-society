@@ -14,6 +14,9 @@ import { requireStaff } from "@/lib/auth/session";
 import { getStaffSeriesDetail } from "@/lib/queries/series";
 import { formatDateTime, formatRuntime } from "@/lib/utils/format";
 import { YOUTUBE_AGREEMENT_SHA256, YOUTUBE_AGREEMENT_VERSION } from "@/lib/policy/youtube-distribution";
+import { validateWebsiteOnlySource } from "@/lib/policy/website-only";
+import { canAdminister } from "@/lib/permissions/roles";
+import { WebsiteOnlyPanel } from "@/components/admin/website-only-panel";
 
 export const metadata: Metadata = { title: "Review series" };
 
@@ -22,15 +25,48 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export default async function AdminSeriesDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
-  await requireStaff();
+  const { profile } = await requireStaff();
   const detail = await getStaffSeriesDetail(id);
   if (!detail) notFound();
-  const { series, seasons, episodes, authorizations, owner_username, owner_display_name, previewUrls } = detail;
+  const {
+    series,
+    seasons,
+    episodes,
+    authorizations,
+    owner_username,
+    owner_display_name,
+    previewUrls,
+    websiteOnlyException,
+    websiteOnlyUploads,
+  } = detail;
   const latestAuthByEpisode = new Map<string, (typeof authorizations)[number]>();
   for (const auth of authorizations) {
     if (auth.episode_id && !latestAuthByEpisode.has(auth.episode_id)) latestAuthByEpisode.set(auth.episode_id, auth);
   }
   const approvedEpisodes = episodes.filter((episode) => episode.moderation_status === "approved");
+  const episodeById = new Map(episodes.map((episode) => [episode.id, episode]));
+  const seasonNumberById = new Map(seasons.map((season) => [season.id, season.season_number]));
+  const episodeSourceChecks = new Map(
+    episodes.map((episode) => [episode.id, validateWebsiteOnlySource(episode.viewing_url)]),
+  );
+  const websiteOnlySourceIssues = websiteOnlyException
+    ? episodes
+        .filter((episode) => !episodeSourceChecks.get(episode.id)?.ok)
+        .map(
+          (episode) =>
+            `Episode S${seasonNumberById.get(episode.season_id) ?? 1}E${episode.episode_number} “${episode.title}” has no valid external video source (YouTube, Vimeo or direct MP4/WebM/OGV https link).`,
+        )
+    : [];
+  const websiteOnlySourceSummary =
+    websiteOnlyException && episodes.length > 0 && websiteOnlySourceIssues.length === 0
+      ? `All ${episodes.length} episode source${episodes.length === 1 ? "" : "s"} pass the viewing-video security rules.`
+      : null;
+  const episodeLabelForUpload = (episodeId: string | null) => {
+    if (!episodeId) return null;
+    const episode = episodeById.get(episodeId);
+    if (!episode) return null;
+    return `S${seasonNumberById.get(episode.season_id) ?? 1}E${episode.episode_number} ${episode.title}`;
+  };
 
   return (
     <div className="space-y-7">
@@ -45,10 +81,32 @@ export default async function AdminSeriesDetailPage({ params }: { params: Promis
           <div className="mt-2 flex flex-wrap gap-1.5">
             <ModerationBadge status={series.moderation_status} />
             {series.moderation_status === "approved" ? <PublicationBadge status={series.publication_status} /> : null}
+            {websiteOnlyException ? (
+              <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-accent-hover">Website only (staff)</span>
+            ) : null}
           </div>
         </div>
         <SeriesPublishButtons seriesId={series.id} moderationStatus={series.moderation_status} publicationStatus={series.publication_status} />
       </header>
+
+      <WebsiteOnlyPanel
+        workType="series"
+        targetId={series.id}
+        isAdmin={canAdminister(profile.role)}
+        exception={websiteOnlyException}
+        existingUploads={websiteOnlyUploads.map((upload) => ({
+          id: upload.id,
+          title: upload.title,
+          status: upload.status,
+          upload_method: upload.upload_method,
+          video_id: upload.video_id,
+          published_at: upload.published_at,
+          episodeLabel: episodeLabelForUpload(upload.episode_id),
+        }))}
+        sourceIssues={websiteOnlySourceIssues}
+        sourceSummary={websiteOnlySourceSummary}
+        inheritanceNote="All episodes inherit this series-level website-only restriction and cannot bypass it. Per-episode rights declarations, viewing-source validation, moderation and publication checks remain in force."
+      />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <div className="space-y-6">
@@ -77,6 +135,8 @@ export default async function AdminSeriesDetailPage({ params }: { params: Promis
               const season = seasons.find((item) => item.id === episode.season_id);
               const auth = latestAuthByEpisode.get(episode.id);
               const authValid = auth && auth.status === "active" && auth.agreement_version === YOUTUBE_AGREEMENT_VERSION;
+              const sourceCheck = episodeSourceChecks.get(episode.id);
+              const episodeUploads = websiteOnlyUploads.filter((upload) => upload.episode_id === episode.id);
               return (
                 <Card key={episode.id} className="p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -89,15 +149,45 @@ export default async function AdminSeriesDetailPage({ params }: { params: Promis
                     <div className="flex flex-wrap gap-1.5">
                       <ModerationBadge status={episode.moderation_status} />
                       {episode.moderation_status === "approved" ? <PublicationBadge status={episode.publication_status} /> : null}
+                      {websiteOnlyException ? (
+                        <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium leading-5 text-accent-hover">
+                          Website only — inherited
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <span className={`rounded-xs border px-2 py-1 text-[11px] ${authValid ? "border-success/40 bg-success/10 text-success" : "border-warning/40 bg-warning/10 text-warning"}`}>
                       YouTube authorization: {authValid ? `current active (v${auth?.agreement_version})` : auth ? `${auth.status} (v${auth.agreement_version})` : "missing"}
                     </span>
+                    {websiteOnlyException ? (
+                      <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-1 text-[11px] text-accent-hover">
+                        Effective distribution: Website only (inherited; YouTube upload blocked) · Website permission documented
+                      </span>
+                    ) : null}
                     {auth ? <Link href={`/admin/authorizations/${auth.id}`} className="text-xs text-secondary underline underline-offset-2 hover:text-foreground">View evidence</Link> : null}
                     <span className="text-[11px] text-muted">AI disclosure: {episode.ai_visual_use ?? "none recorded"}{episode.ai_policy_version ? ` (v${episode.ai_policy_version})` : ""}</span>
                   </div>
+                  {websiteOnlyException && sourceCheck && !sourceCheck.ok ? (
+                    <Alert tone="warning" className="mt-3 text-xs">
+                      Website-only episode publication is blocked: {sourceCheck.error ?? "Missing valid external video source."}
+                    </Alert>
+                  ) : null}
+                  {episodeUploads.length > 0 ? (
+                    <Alert tone="warning" className="mt-3 text-xs">
+                      Existing YouTube upload record{episodeUploads.length === 1 ? "" : "s"} preserved and not changed or
+                      unpublished automatically:{" "}
+                      {episodeUploads
+                        .map(
+                          (upload) =>
+                            `${upload.upload_method === "manual" ? "manual" : "automatic"} status ${upload.status}${
+                              upload.video_id ? ` (video ${upload.video_id})` : ""
+                            }`,
+                        )
+                        .join("; ")}
+                      . Further YouTube actions are blocked while website-only is active.
+                    </Alert>
+                  ) : null}
                   {previewUrls[episode.thumbnail_path ?? ""] ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={previewUrls[episode.thumbnail_path ?? ""]} alt="" className="mt-3 h-28 rounded-xs object-cover" />
