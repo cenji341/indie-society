@@ -80,6 +80,28 @@ test("traffic analytics: isolated staff access, graphs, ranges, privacy and mobi
     await expectViews(mod.page, "4");
     await owner.page.goto("/admin/analytics?range=7d");
     await expectViews(owner.page, "3");
+    // The overview reuses exact first-party counts, without loading the entire report.
+    await owner.page.goto("/admin");
+    const overviewNav = owner.page.getByRole("navigation", { name: "Staff workspaces" });
+    await expect(overviewNav.getByRole("link")).toHaveCount(6);
+    await expect(owner.page.getByText("Page views · last 7 days", { exact: true }).locator("..").getByText("3", { exact: true })).toBeVisible();
+    await expect(overviewNav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+    await overviewNav.getByRole("link", { name: "Catalogue" }).click();
+    const catalogue = owner.page.getByRole("navigation", { name: "Catalogue tools" });
+    await expect(catalogue.getByRole("link")).toHaveCount(4);
+    await catalogue.getByRole("link", { name: "YouTube" }).click();
+    await expect(catalogue.getByRole("link", { name: "YouTube" })).toHaveAttribute("aria-current", "page");
+    await overviewNav.getByRole("link", { name: "Audience" }).click();
+    await expect(owner.page.getByRole("navigation", { name: "Audience tools" }).getByRole("link", { name: "Members & roles" })).toBeVisible();
+    await mod.page.goto("/admin");
+    const modNav = mod.page.getByRole("navigation", { name: "Staff workspaces" });
+    await expect(modNav.getByRole("link")).toHaveCount(5);
+    await expect(modNav.getByRole("link", { name: "Audience" })).toHaveCount(0);
+    await expect.poll(() => mod.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await modNav.getByRole("link", { name: "Catalogue" }).click();
+    await expect(mod.page.getByRole("navigation", { name: "Catalogue tools" }).getByRole("link", { name: "Curated films" })).toHaveCount(0);
+    await mod.page.goto("/admin/viewers");
+    await expect(mod.page).toHaveURL(/\/admin\?error=forbidden/);
   } finally {
     await Promise.all([mod.context.close(), owner.context.close(), viewer.context.close()]);
   }

@@ -1,33 +1,39 @@
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/layout/site-shell";
-import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminNav, WorkspaceTabs, StaffHomeLink } from "@/components/admin/admin-nav";
 import { requireStaff } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/permissions/roles";
+import { ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: { default: "Moderation", template: "%s — Moderation — Indie Society" },
+  title: { default: "Staff", template: "%s - Staff - Indie Society" },
   robots: { index: false, follow: false },
 };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireStaff();
+  const isAdmin = profile.role === "admin";
   return (
-    <SiteShell>
-      <div className="border-b border-border-subtle bg-surface/50">
-        <div className="container-page flex flex-col gap-4 py-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="eyebrow flex items-center gap-2">
-              <span className="accent-dot" aria-hidden="true" /> Staff area
-            </p>
-            <h1 className="mt-2 font-display text-3xl leading-tight text-foreground">Moderation</h1>
-            <p className="mt-1 text-xs text-muted">
-              Signed in as {profile.display_name} · {ROLE_LABELS[profile.role]}
-            </p>
+    <SiteShell staffWorkspace>
+      <div className="mx-auto flex w-full max-w-[1800px] flex-1 flex-col lg:flex-row">
+        <aside aria-label="Staff navigation" className="border-b border-border-subtle bg-surface/50 p-4 sm:p-5 lg:w-[226px] lg:shrink-0 lg:border-b-0 lg:border-r">
+          <div className="lg:sticky lg:top-20">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-accent/10 text-accent"><ShieldCheck className="h-5 w-5" aria-hidden="true" /></div>
+              <div className="min-w-0">
+                <h1 className="font-display text-xl leading-tight text-foreground">Staff workspace</h1>
+                <p className="mt-0.5 truncate text-xs text-muted">{ROLE_LABELS[profile.role]}</p>
+              </div>
+            </div>
+            <AdminNav isAdmin={isAdmin} />
+            <div className="mt-4 hidden border-t border-border-subtle pt-4 lg:block"><StaffHomeLink /></div>
           </div>
-          <AdminNav isAdmin={profile.role === "admin"} />
+        </aside>
+        <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 2xl:px-10">
+          <WorkspaceTabs isAdmin={isAdmin} />
+          {children}
         </div>
       </div>
-      <div className="container-page flex-1 py-8 sm:py-10">{children}</div>
     </SiteShell>
   );
 }

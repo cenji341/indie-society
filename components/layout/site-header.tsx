@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { isStaff } from "@/lib/permissions/roles";
 
-export async function SiteHeader({ unreadCount: providedUnread }: { unreadCount?: number } = {}) {
+export async function SiteHeader({ unreadCount: providedUnread, staffWorkspace = false }: { unreadCount?: number; staffWorkspace?: boolean } = {}) {
   const ctx = await getAuthContext();
   let unreadCount = providedUnread ?? 0;
   if (providedUnread === undefined && ctx) {
@@ -32,7 +32,11 @@ export async function SiteHeader({ unreadCount: providedUnread }: { unreadCount?
             <Wordmark />
           </div>
 
-          <form
+          {staffWorkspace ? (
+            <Link href="/admin" className="hidden items-center gap-2 text-sm font-medium text-foreground lg:flex">
+              <span className="accent-dot" aria-hidden="true" /> Indie Society Staff
+            </Link>
+          ) : <form
             action="/films"
             method="get"
             role="search"
@@ -58,15 +62,15 @@ export async function SiteHeader({ unreadCount: providedUnread }: { unreadCount?
                 <Search className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-          </form>
+          </form>}
         </div>
 
         <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
-          <Button asChild variant="ghost" size="sm" className="h-9 text-[13px]">
+          {!staffWorkspace && <Button asChild variant="ghost" size="sm" className="h-9 text-[13px]">
             <Link href="/submit">
               <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Submit Project
             </Link>
-          </Button>
+          </Button>}
           {ctx ? (
             <UserMenu
               displayName={ctx.profile.display_name}
@@ -107,7 +111,7 @@ export async function SiteHeader({ unreadCount: providedUnread }: { unreadCount?
           signOut={signOutAction}
         />
       </div>
-      {ctx && isStaff(ctx.profile.role) ? (
+      {!staffWorkspace && ctx && isStaff(ctx.profile.role) ? (
         <div className="hidden border-t border-border-subtle bg-surface/60 lg:block">
           <div className="flex h-7 w-full items-center justify-end gap-4 px-4 text-xs text-muted sm:px-6 lg:px-8">
             <span className="text-muted">Staff view</span>

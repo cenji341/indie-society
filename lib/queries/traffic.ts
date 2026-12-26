@@ -3,6 +3,23 @@ import { requireStaff } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { REPORT_LIMIT, TRAFFIC_RANGES, summarizeTraffic, type TrafficEvent, type TrafficRange } from "@/lib/analytics/traffic";
 
+/** Overview needs only exact page-view counts, not the full event report. */
+export async function getTrafficOverview(): Promise<{ weekPageViews: number | null; recentPageViews: number | null }> {
+  await requireStaff();
+  try {
+    const db = await createClient();
+    const now = Date.now();
+    const end = new Date(now).toISOString();
+    const countSince = (milliseconds: number) => db.from("platform_events")
+      .select("id", { count: "exact", head: true }).eq("event_type", "page_view")
+      .gte("created_at", new Date(now - milliseconds).toISOString()).lt("created_at", end);
+    const [week, recent] = await Promise.all([countSince(7 * 86400000), countSince(300000)]);
+    return { weekPageViews: week.error ? null : week.count, recentPageViews: recent.error ? null : recent.count };
+  } catch {
+    return { weekPageViews: null, recentPageViews: null };
+  }
+}
+
 export async function getTrafficReport(range: TrafficRange) {
   // A signed-in staff client, not a service-role client; platform_events RLS
   // independently checks moderator/admin membership.
