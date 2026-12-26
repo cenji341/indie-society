@@ -183,7 +183,19 @@ Records cannot be updated or deleted through the application, RPCs, service role
 
 ---
 
-## 10. Current administrator setup status (23 December 2026)
+## 10. YouTube film upload quality requirements (manual-first workflow)
+
+Before queuing/uploading any film to the official Indie Society YouTube channel, staff must follow the full checklist in `docs/YOUTUBE_UPLOAD_QUALITY_CHECKLIST.md`:
+
+- Confirm the specific film's creator YouTube distribution authorization is current/active and approved, with no open dispute or removal request.
+- Download the filmmaker's original file when available; otherwise use the creator-approved source at its highest available resolution/frame rate/quality (never accept a low default download quality; merge high-quality video/audio streams correctly without unnecessary re-encoding).
+- Verify the local file's actual resolution, frame rate, duration, video/audio tracks and playback before uploading; do not upscale or claim an unverified resolution. Record any genuine source limitation.
+- Upload with the verified title, description, creator attribution/credits, thumbnail and settings; wait for YouTube HD/4K processing to finish before judging playback quality.
+- Check YouTube checks/claims and restrictions (never file a false dispute or bypass a restriction). Verify the highest playback quality actually offered and the public film page official embed. For replacements, keep the old upload public until the new upload and page link are verified, then make the old duplicate unlisted (do not delete it) and record old/new URLs.
+
+For managed content/UI updates, the `/admin/youtube` page includes a local quality checklist reminder prepared for the next approved app release; no production deploy is performed for routine manual uploads.
+
+## 11. Current administrator setup status (23 December 2026)
 
 - Hosted database has **0 users / 0 profiles / 0 films**. No administrator account has been created yet; the first real administrator must sign up, verify their email, and be granted admin with `pnpm admin:grant --email …` after deployment.
 - The earlier exposed Supabase default secret key was rotated and deleted; the replacement server key (`indie_society_server`) is stored only in gitignored local config. Legacy `SUPABASE_SERVICE_ROLE_KEY` remains for local scripts/tests; prefer `SUPABASE_SECRET_KEY` for the deployed email worker.
