@@ -4,7 +4,7 @@ import { cachedPublic } from "@/lib/cache/public-content";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { FILMMAKERS_PAGE_SIZE } from "@/lib/validation/queries";
-import type { Profile, PublishedFilm } from "@/types/domain";
+import type { Profile, PublishedFilm, PublishedSeries } from "@/types/domain";
 
 export interface FilmmakerDirectoryEntry {
   user_id: string;
@@ -87,6 +87,7 @@ export interface FilmmakerProfilePageData {
   profile: Profile;
   filmmaker: FilmmakerDirectoryEntry;
   films: PublishedFilm[];
+  series: PublishedSeries[];
   otherCredits: Array<{
     id: string;
     film_id: string;
@@ -119,9 +120,14 @@ const getFilmmakerByUsernameCached = cachedPublic(
       .maybeSingle();
     if (!filmmakerRow) return null;
 
-    const [filmsRes, creditsRes] = await Promise.all([
+    const [filmsRes, seriesRes, creditsRes] = await Promise.all([
       supabase
         .from("published_films")
+        .select("*")
+        .eq("filmmaker_username", username)
+        .order("published_at", { ascending: false }),
+      supabase
+        .from("published_series")
         .select("*")
         .eq("filmmaker_username", username)
         .order("published_at", { ascending: false }),
@@ -143,11 +149,12 @@ const getFilmmakerByUsernameCached = cachedPublic(
       profile,
       filmmaker: filmmakerRow as unknown as FilmmakerDirectoryEntry,
       films,
+      series: (seriesRes.data ?? []) as unknown as PublishedSeries[],
       otherCredits,
     };
   },
   ["public-filmmaker-by-username"],
-  { revalidate: 120, tags: ["public-filmmakers", "public-films"] },
+  { revalidate: 120, tags: ["public-filmmakers", "public-films", "public-series"] },
 );
 
 export const getFilmmakerByUsername = cache(
