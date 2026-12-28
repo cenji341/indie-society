@@ -5,6 +5,7 @@ import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Play, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ShareButton } from "@/components/shared/share-button";
 import { SeriesFavoriteButton } from "@/components/series/series-favorite-button";
 import { EpisodeCard, seriesEpisodeHref } from "@/components/series/series-card";
 import { FilmPoster } from "@/components/films/film-poster";
@@ -174,6 +175,7 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
                   isAuthenticated={Boolean(ctx)}
                   loginHref={`/login?next=${encodeURIComponent(`/series/${series.slug}`)}`}
                 />
+                <ShareButton title={series.title} path={`/series/${series.slug}`} />
                 {trailerEmbed ? <TrailerPlayer embedUrl={trailerEmbed.embedUrl} title={series.title} providerLabel={trailerEmbed.label} /> : null}
               </div>
             </div>
