@@ -7,6 +7,7 @@ import {
   Compass,
   Film,
   Home,
+  HeartHandshake,
   LayoutDashboard,
   Shield,
   Tv,
@@ -156,6 +157,7 @@ export function SideRail({
       </nav>
 
       <div className="mt-auto flex flex-col items-center gap-1.5">
+        <RailLink href="/support" label="Support Indie Society" icon={HeartHandshake} active={pathname === "/support"} />
         {discordUrl ? (
           <>
             <a
