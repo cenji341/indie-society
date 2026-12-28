@@ -5,6 +5,7 @@ import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, BookOpen, Calendar, Clock, ExternalLink, Globe, MapPin, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ShareButton } from "@/components/shared/share-button";
 import { SectionHeading } from "@/components/ui/misc";
 import { FilmGrid } from "@/components/films/film-card";
 import { FilmPoster } from "@/components/films/film-poster";
@@ -328,6 +329,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
                   loginHref={`/login?next=${encodeURIComponent(`/films/${film.slug}`)}`}
                   className="[&>a]:h-10 [&>a]:border-foreground/20 [&>a]:bg-background/45 [&>a]:backdrop-blur-sm [&>button]:h-10 [&>button]:border-foreground/20 [&>button]:bg-background/45 [&>button]:backdrop-blur-sm"
                 />
+                <ShareButton title={film.title} path={`/films/${film.slug}`} />
                 {embed ? (
                   <TrailerPlayer embedUrl={embed.embedUrl} title={film.title} providerLabel={embed.label} />
                 ) : film.trailer_url ? (
