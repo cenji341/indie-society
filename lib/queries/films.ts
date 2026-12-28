@@ -50,6 +50,7 @@ async function fetchPublishedFilms(params: FilmListParams): Promise<FilmListResu
     if (params.country) query = query.eq("country", params.country);
     if (params.language) query = query.eq("language", params.language);
     if (params.year) query = query.eq("release_year", params.year);
+    if (params.runtime === "under10") query = query.lt("runtime_minutes", 10);
     if (params.runtime === "short") query = query.lt("runtime_minutes", 20);
     if (params.runtime === "mid") query = query.gte("runtime_minutes", 20).lt("runtime_minutes", 60);
     if (params.runtime === "feature") query = query.gte("runtime_minutes", 60);

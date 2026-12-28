@@ -564,6 +564,8 @@ describe("query parameter parsing", () => {
       page: 1,
     });
     expect(parseFilmSearchParams({ page: "99999" }).page).toBe(1);
+    expect(parseFilmSearchParams({ runtime: "under10" }).runtime).toBe("under10");
+    expect(buildFilmsHref(parseFilmSearchParams({ runtime: "under10" }), {})).toBe("/films?runtime=under10");
     expect(parseFilmSearchParams({ runtime: "feature" }).runtime).toBe("feature");
     expect(parseFilmSearchParams({ runtime: "short" }).runtime).toBe("short");
   });

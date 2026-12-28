@@ -68,7 +68,7 @@ function toHeroSlides(films: PublishedFilm[], backdrops: Record<string, string>)
 
 export default async function HomePage() {
   const [
-    { featured, recent, shortFilms, featuredSeries, recentSeries, newEpisodes, genres, genreRows, featuredFilmmakers, backdrops, spotlight },
+    { featured, recent, shortFilms, quickFilms, featuredSeries, recentSeries, newEpisodes, genres, genreRows, featuredFilmmakers, backdrops, spotlight },
     ctx,
   ] = await Promise.all([getHomeData(), getAuthContext()]);
   const [favoriteIds, continueWatching, continueEpisodes] = await Promise.all([
@@ -215,6 +215,17 @@ export default async function HomePage() {
                   title="Recently Added"
                   films={recent}
                   viewAllHref="/films?sort=recent"
+                  viewAllLabel="See all"
+                />
+              ) : null}
+
+              {quickFilms.length > 0 ? (
+                <FilmRow
+                  id="quick-films"
+                  eyebrow="Short on time?"
+                  title="Under 10 Minutes"
+                  films={quickFilms}
+                  viewAllHref="/films?runtime=under10"
                   viewAllLabel="See all"
                 />
               ) : null}

@@ -20,6 +20,7 @@ export interface HomeData {
   featured: PublishedFilm[];
   recent: PublishedFilm[];
   shortFilms: PublishedFilm[];
+  quickFilms: PublishedFilm[];
   featuredSeries: PublishedSeries[];
   recentSeries: PublishedSeries[];
   newEpisodes: PublishedEpisode[];
@@ -62,6 +63,15 @@ const getHomeDataCached = cachedPublic(
   );
   const allAreShort = allFilms.length > 0 && allShort.length === allFilms.length;
   const shortFilms = allAreShort || allShort.length < 2 ? [] : allShort.slice(0, 12);
+  const underTen = allFilms.filter(
+    (film) => typeof film.runtime_minutes === "number" && film.runtime_minutes < 10,
+  ).slice(0, 12);
+  const filmSet = (films: PublishedFilm[]) => films.map((film) => film.id).sort().join(",");
+  const quickFilms = underTen.length >= 2 &&
+    filmSet(underTen) !== filmSet(recent) &&
+    filmSet(underTen) !== filmSet(shortFilms)
+      ? underTen
+      : [];
 
   // Genre rows only from real published films; omit genres that cover (almost)
   // the whole catalogue, require at least two titles, avoid duplicate sets and
@@ -158,6 +168,7 @@ const getHomeDataCached = cachedPublic(
     featured,
     recent,
     shortFilms,
+    quickFilms,
     featuredSeries,
     recentSeries,
     newEpisodes,
