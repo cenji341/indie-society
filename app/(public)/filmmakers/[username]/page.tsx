@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ShareButton } from "@/components/shared/share-button";
 import { EmptyState } from "@/components/ui/misc";
 import { FilmGrid } from "@/components/films/film-card";
+import { SeriesCard } from "@/components/series/series-card";
 import { ReportDialog } from "@/components/films/report-dialog";
 import { SocialLinks } from "@/components/shared/social-links";
 import { getAuthContext } from "@/lib/auth/session";
@@ -24,16 +25,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const data = await getFilmmakerByUsername(username);
   if (!data) return { title: "Filmmaker not found", robots: { index: false, follow: false } };
 
-  const { filmmaker, films } = data;
+  const { filmmaker, films, series } = data;
   const avatar = publicStorageUrl("avatars", filmmaker.avatar_path);
-  const description = truncate(filmmaker.biography || `Films by ${filmmaker.professional_name} on Indie Society.`, 180);
+  const description = truncate(filmmaker.biography || `Films and series by ${filmmaker.professional_name} on Indie Society.`, 180);
   const url = `/filmmakers/${filmmaker.username}`;
   return {
     title: filmmaker.professional_name,
     description,
     alternates: { canonical: url },
     // Index filmmaker pages once they have published work; otherwise keep them out of search.
-    robots: films.length > 0 ? undefined : { index: false, follow: true },
+    robots: films.length > 0 || series.length > 0 ? undefined : { index: false, follow: true },
     openGraph: {
       type: "profile",
       title: `${filmmaker.professional_name} — Filmmaker`,
@@ -50,7 +51,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
   const data = await getFilmmakerByUsername(username);
   if (!data) notFound();
 
-  const { filmmaker, films, otherCredits, profile } = data;
+  const { filmmaker, films, series, otherCredits, profile } = data;
   const ctx = await getAuthContext();
   const avatar = publicStorageUrl("avatars", filmmaker.avatar_path);
   const siteUrl = getSiteUrl();
@@ -167,7 +168,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
       </section>
 
       <div className="container-page space-y-14 py-12 sm:py-16">
-        <section aria-labelledby="published-films-heading">
+        {films.length > 0 || series.length === 0 ? <section aria-labelledby="published-films-heading">
           <div className="mb-6 flex items-center gap-3">
             <span className="accent-dot" aria-hidden="true" />
             <h2 id="published-films-heading" className="eyebrow text-secondary">
@@ -187,7 +188,23 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
               }
             />
           )}
-        </section>
+        </section> : null}
+
+        {series.length > 0 ? (
+          <section aria-labelledby="published-series-heading">
+            <div className="mb-6 flex items-center gap-3">
+              <span className="accent-dot" aria-hidden="true" />
+              <h2 id="published-series-heading" className="eyebrow text-secondary">
+                Published series ({series.length})
+              </h2>
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              {series.map((item, index) => (
+                <SeriesCard key={item.id} series={item} priority={index < 4} />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {otherCredits.length > 0 ? (
           <section aria-labelledby="other-credits-heading" className="border-t border-border-subtle pt-10">
