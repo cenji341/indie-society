@@ -20,10 +20,11 @@ export const FILM_SORT_LABELS: Record<FilmSort, string> = {
   title_asc: "Title A–Z",
 };
 
-export const RUNTIME_BUCKETS = ["short", "mid", "feature"] as const;
+export const RUNTIME_BUCKETS = ["under10", "short", "mid", "feature"] as const;
 export type RuntimeBucket = (typeof RUNTIME_BUCKETS)[number];
 
 export const RUNTIME_BUCKET_LABELS: Record<RuntimeBucket, string> = {
+  under10: "Under 10 min",
   short: "Under 20 min",
   mid: "20–59 min",
   feature: "60 min and over",

@@ -40,20 +40,24 @@ export function ShareButton({
   }
 
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="relative inline-flex">
       <Button type="button" variant="outline" size={size} onClick={share} aria-label={`Share ${title}`}>
         {status === "Link copied" ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
         {status === "Link copied" ? "Copied" : "Share"}
       </Button>
-      <span role="status" className="text-xs text-secondary">{status}</span>
+      <span role="status" className="sr-only">{status}</span>
       {fallbackUrl ? (
-        <input
-          aria-label="Link to share"
-          className="max-w-full rounded-sm border border-border bg-background px-2 py-1 text-xs text-foreground"
-          value={fallbackUrl}
-          readOnly
-          onFocus={(event) => event.currentTarget.select()}
-        />
+        <div className="absolute left-0 top-full z-20 mt-2 w-64 max-w-[80vw] rounded-sm border border-border bg-elevated p-2 shadow-xl">
+          <label className="block text-xs text-secondary" htmlFor="share-link">Select and copy this link</label>
+          <input
+            id="share-link"
+            aria-label="Link to share"
+            className="mt-1 w-full rounded-sm border border-border bg-background px-2 py-1 text-xs text-foreground"
+            value={fallbackUrl}
+            readOnly
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </div>
       ) : null}
     </div>
   );
