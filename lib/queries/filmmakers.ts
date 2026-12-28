@@ -21,6 +21,7 @@ export interface FilmmakerDirectoryEntry {
 
 export interface FilmmakerListItem extends FilmmakerDirectoryEntry {
   publishedCount: number;
+  publishedSeriesCount: number;
 }
 
 export interface FilmmakerListResult {
@@ -45,6 +46,7 @@ async function fetchFilmmakers(q: string, page: number): Promise<FilmmakerListRe
 
     const entries = (data ?? []) as unknown as FilmmakerDirectoryEntry[];
     const counts = new Map<string, number>();
+    const seriesCounts = new Map<string, number>();
     if (entries.length > 0) {
       const { data: filmRows } = await supabase
         .from("published_films")
@@ -53,6 +55,15 @@ async function fetchFilmmakers(q: string, page: number): Promise<FilmmakerListRe
           "filmmaker_username",
           entries.map((entry) => entry.username),
         );
+      const { data: seriesRows } = await supabase
+        .from("published_series")
+        .select("filmmaker_username")
+        .in("filmmaker_username", entries.map((entry) => entry.username));
+      for (const row of (seriesRows ?? []) as Array<{ filmmaker_username: string | null }>) {
+        if (row.filmmaker_username) {
+          seriesCounts.set(row.filmmaker_username, (seriesCounts.get(row.filmmaker_username) ?? 0) + 1);
+        }
+      }
       for (const row of (filmRows ?? []) as Array<{ filmmaker_username: string | null }>) {
         if (row.filmmaker_username) {
           counts.set(row.filmmaker_username, (counts.get(row.filmmaker_username) ?? 0) + 1);
@@ -65,6 +76,7 @@ async function fetchFilmmakers(q: string, page: number): Promise<FilmmakerListRe
       filmmakers: entries.map((entry) => ({
         ...entry,
         publishedCount: counts.get(entry.username) ?? 0,
+        publishedSeriesCount: seriesCounts.get(entry.username) ?? 0,
       })),
       total,
       page: safePage,
@@ -75,7 +87,7 @@ async function fetchFilmmakers(q: string, page: number): Promise<FilmmakerListRe
 const listFilmmakersCached = cachedPublic(
   fetchFilmmakers,
   ["public-filmmakers-list"],
-  { revalidate: 120, tags: ["public-filmmakers"] },
+  { revalidate: 120, tags: ["public-filmmakers", "public-films", "public-series"] },
 );
 
 export async function listFilmmakers(q: string, page: number): Promise<FilmmakerListResult> {

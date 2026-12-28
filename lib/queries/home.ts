@@ -36,7 +36,7 @@ const getHomeDataCached = cachedPublic(
   async (): Promise<HomeData> => {
     const supabase = createPublicClient();
 
-  const [featured, genres, allRes, filmmakerRowsRes, ownerRowsRes, featuredSeries, recentSeries, newEpisodes] = await Promise.all([
+  const [featured, genres, allRes, filmmakerRowsRes, ownerRowsRes, seriesOwnerRowsRes, featuredSeries, recentSeries, newEpisodes] = await Promise.all([
     listFeaturedFilms(12),
     listGenres(),
     supabase
@@ -47,6 +47,7 @@ const getHomeDataCached = cachedPublic(
       .limit(80),
     supabase.from("filmmaker_directory").select("*").order("created_at", { ascending: false }).limit(100),
     supabase.from("published_films").select("filmmaker_username"),
+    supabase.from("published_series").select("filmmaker_username"),
     listFeaturedSeries(8),
     listRecentSeries(8),
     listNewEpisodes(10),
@@ -117,20 +118,26 @@ const getHomeDataCached = cachedPublic(
   }
 
   // Featured filmmakers are real active filmmaker profiles with published work,
-  // ordered by published film count (no invented rankings/labels).
+  // ordered by published work count (no invented rankings/labels).
   const counts = new Map<string, number>();
   for (const row of (ownerRowsRes.data ?? []) as Array<{ filmmaker_username: string | null }>) {
     if (!row.filmmaker_username) continue;
     counts.set(row.filmmaker_username, (counts.get(row.filmmaker_username) ?? 0) + 1);
   }
+  const seriesCounts = new Map<string, number>();
+  for (const row of (seriesOwnerRowsRes.data ?? []) as Array<{ filmmaker_username: string | null }>) {
+    if (!row.filmmaker_username) continue;
+    seriesCounts.set(row.filmmaker_username, (seriesCounts.get(row.filmmaker_username) ?? 0) + 1);
+  }
   const featuredFilmmakers: FilmmakerListItem[] = (
     ((filmmakerRowsRes.data ?? []) as unknown as FilmmakerDirectoryEntry[]).map((entry) => ({
       ...entry,
       publishedCount: counts.get(entry.username) ?? 0,
+      publishedSeriesCount: seriesCounts.get(entry.username) ?? 0,
     }))
   )
-    .filter((entry) => entry.publishedCount > 0)
-    .sort((a, b) => b.publishedCount - a.publishedCount || a.professional_name.localeCompare(b.professional_name))
+    .filter((entry) => entry.publishedCount + entry.publishedSeriesCount > 0)
+    .sort((a, b) => (b.publishedCount + b.publishedSeriesCount) - (a.publishedCount + a.publishedSeriesCount) || a.professional_name.localeCompare(b.professional_name))
     .slice(0, 4);
 
   let spotlight: SpotlightFilmmaker | null = null;

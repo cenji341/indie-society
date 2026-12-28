@@ -15,7 +15,7 @@ import { getInitials, pluralize, truncate } from "@/lib/utils/format";
 export const metadata: Metadata = {
   title: "Filmmakers",
   description:
-    "Meet the independent filmmakers of Indie Society — explore their profiles, biographies and published films.",
+    "Meet the independent filmmakers of Indie Society — explore their profiles, biographies, films and series.",
   alternates: { canonical: "/filmmakers" },
 };
 
@@ -116,7 +116,9 @@ export default async function FilmmakersPage({
                           </div>
                         </div>
                         <span className="shrink-0 whitespace-nowrap rounded-xs border border-border bg-surface px-2 py-0.5 text-[11px] text-secondary">
-                          {filmmaker.publishedCount} {filmmaker.publishedCount === 1 ? "film" : "films"}
+                          {filmmaker.publishedCount > 0 || filmmaker.publishedSeriesCount === 0 ? `${filmmaker.publishedCount} ${filmmaker.publishedCount === 1 ? "film" : "films"}` : null}
+                          {filmmaker.publishedCount > 0 && filmmaker.publishedSeriesCount > 0 ? " · " : null}
+                          {filmmaker.publishedSeriesCount > 0 ? `${filmmaker.publishedSeriesCount} series` : null}
                         </span>
                       </div>
                       <p className="mt-4 line-clamp-3 flex-1 text-sm leading-relaxed text-secondary">

@@ -136,8 +136,10 @@ export function FeaturedFilmmakersWidget({ filmmakers }: { filmmakers: Filmmaker
                     {filmmaker.professional_name}
                   </span>
                   <span className="mt-0.5 block truncate text-[11px] text-muted">
-                    @{filmmaker.username} · {filmmaker.publishedCount}{" "}
-                    {filmmaker.publishedCount === 1 ? "film" : "films"}
+                    @{filmmaker.username} ·{" "}
+                    {filmmaker.publishedCount > 0 ? `${filmmaker.publishedCount} ${filmmaker.publishedCount === 1 ? "film" : "films"}` : null}
+                    {filmmaker.publishedCount > 0 && filmmaker.publishedSeriesCount > 0 ? " · " : null}
+                    {filmmaker.publishedSeriesCount > 0 ? `${filmmaker.publishedSeriesCount} series` : null}
                   </span>
                 </span>
               </Link>
