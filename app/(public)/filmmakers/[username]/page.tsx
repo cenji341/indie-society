@@ -5,6 +5,7 @@ import { toOptimizedImageSrc } from "@/lib/utils/images";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ShareButton } from "@/components/shared/share-button";
 import { EmptyState } from "@/components/ui/misc";
 import { FilmGrid } from "@/components/films/film-card";
 import { ReportDialog } from "@/components/films/report-dialog";
@@ -40,7 +41,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       url,
       images: avatar ? [{ url: avatar, alt: filmmaker.professional_name }] : undefined,
     },
-    twitter: { card: "summary", title: filmmaker.professional_name, description },
+    twitter: { card: "summary", title: filmmaker.professional_name, description, images: avatar ? [avatar] : undefined },
   };
 }
 
@@ -151,6 +152,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
                 <Button asChild variant="secondary" size="sm">
                   <Link href="/films">Browse films</Link>
                 </Button>
+                <ShareButton title={filmmaker.professional_name} path={`/filmmakers/${filmmaker.username}`} size="sm" />
                 <ReportDialog
                   targetType="filmmaker"
                   targetId={profile.id}
