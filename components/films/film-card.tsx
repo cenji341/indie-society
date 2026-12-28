@@ -77,9 +77,22 @@ export function FilmCard({
             {film.primary_genre_name ? ` · ${film.primary_genre_name}` : ""} ·{" "}
             {formatRuntime(film.runtime_minutes)}
           </p>
-          <p className="truncate pt-0.5 text-[11px] leading-4 text-muted">{film.filmmaker_name}</p>
         </div>
       </Link>
+      <p className="truncate pt-0.5 text-[11px] leading-4 text-muted">
+        {film.filmmaker_username ? (
+          <Link
+            href={`/filmmakers/${encodeURIComponent(film.filmmaker_username)}`}
+            className="rounded-sm transition-colors hover:text-accent-hover hover:underline focus-visible:outline-offset-2"
+          >
+            {film.filmmaker_name}
+          </Link>
+        ) : (
+          <Link href={`/films/${film.slug}`} className="rounded-sm focus-visible:outline-offset-2">
+            {film.filmmaker_name}
+          </Link>
+        )}
+      </p>
     </article>
   );
 }
