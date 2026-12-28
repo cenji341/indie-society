@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ShareButton } from "@/components/shared/share-button";
 import { FilmPlayer } from "@/components/films/film-player";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { seriesEpisodeHref } from "@/components/series/series-card";
@@ -27,11 +28,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = `${data.series.title} — S${seasonNumber}E${episodeNumber}: ${data.episode.title}`;
   const description = truncate(data.episode.synopsis, 180);
   const path = seriesEpisodeHref(data.episode);
+  const image = publicStorageUrl("series-media", data.episode.thumbnail_public_path) ?? publicStorageUrl("series-media", data.series.poster_public_path);
   return {
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { type: "video.episode", title, description, url: path },
+    openGraph: { type: "video.episode", title, description, url: path, images: image ? [{ url: image, alt: `${data.series.title} — ${data.episode.title}` }] : undefined },
+    twitter: { card: "summary_large_image", title, description, images: image ? [image] : undefined },
   };
 }
 
@@ -89,7 +92,10 @@ export default async function EpisodePage({ params }: PageProps) {
         <Link href={`/series/${series.slug}?season=${episode.season_number}`} className="inline-flex items-center gap-2 text-xs text-secondary hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> {series.title}
         </Link>
-        <SeriesFavoriteButton seriesId={series.id} slug={series.slug} initialSaved={favoriteIds.has(series.id)} isAuthenticated={Boolean(ctx)} loginHref={`/login?next=${encodeURIComponent(`/series/${series.slug}`)}`} compact />
+        <div className="flex flex-wrap items-center gap-2">
+          <SeriesFavoriteButton seriesId={series.id} slug={series.slug} initialSaved={favoriteIds.has(series.id)} isAuthenticated={Boolean(ctx)} loginHref={`/login?next=${encodeURIComponent(`/series/${series.slug}`)}`} compact />
+          <ShareButton title={`${series.title} · S${episode.season_number}E${episode.episode_number}: ${episode.title}`} path={seriesEpisodeHref(episode)} size="sm" />
+        </div>
       </div>
 
       <header className="mt-4">
