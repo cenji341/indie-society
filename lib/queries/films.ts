@@ -274,6 +274,27 @@ export async function getRelatedPublishedFilms(film: PublishedFilm, limit = 4): 
   return getRelatedPublishedFilmsCached(film.id, film.genre_slugs, limit);
 }
 
+const getMoreFromFilmmakerCached = cachedPublic(
+  async (username: string, filmId: string, limit: number): Promise<PublishedFilm[]> => {
+    const supabase = createPublicClient();
+    const { data } = await supabase
+      .from("published_films")
+      .select("*")
+      .eq("filmmaker_username", username)
+      .neq("id", filmId)
+      .order("published_at", { ascending: false })
+      .limit(limit);
+    return (data ?? []) as unknown as PublishedFilm[];
+  },
+  ["public-more-from-filmmaker"],
+  { revalidate: 120, tags: PUBLIC_CACHE_TAGS },
+);
+
+export async function getMoreFromFilmmaker(film: PublishedFilm, limit = 4): Promise<PublishedFilm[]> {
+  if (film.source_type === "curated_open_license" || film.filmmaker_role !== "filmmaker" || !film.filmmaker_username) return [];
+  return getMoreFromFilmmakerCached(film.filmmaker_username, film.id, limit);
+}
+
 const listFeaturedFilmsCached = cachedPublic(
   async (limit: number): Promise<PublishedFilm[]> => {
     const supabase = createPublicClient();

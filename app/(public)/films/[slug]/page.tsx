@@ -21,7 +21,7 @@ import { getAuthContext } from "@/lib/auth/session";
 import { getFavoriteFilmIds } from "@/lib/queries/dashboard";
 import { getFilmProgress } from "@/lib/queries/engagement";
 import { getLiveFilmRatingSummary, getUserFilmRating } from "@/lib/queries/ratings";
-import { getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
+import { getMoreFromFilmmaker, getPublishedFilmBySlug, getRelatedPublishedFilms, listGenres } from "@/lib/queries/films";
 import { getPublishedYoutubeVideoForFilm } from "@/lib/queries/series";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate, formatRuntime, getInitials, hostnameOf, toIsoDuration, truncate } from "@/lib/utils/format";
@@ -79,8 +79,9 @@ export default async function FilmDetailPage({ params }: PageProps) {
 
   const { film, credits, media, curated, creatorLinks } = detail;
   const ctx = await getAuthContext();
-  const [related, genres, favoriteIds, progress, officialYoutubeId, userRating, liveRating] = await Promise.all([
-    getRelatedPublishedFilms(film, 4),
+  const [related, moreFromFilmmaker, genres, favoriteIds, progress, officialYoutubeId, userRating, liveRating] = await Promise.all([
+    getRelatedPublishedFilms(film, 8),
+    getMoreFromFilmmaker(film, 4),
     listGenres(),
     ctx ? getFavoriteFilmIds(ctx.user.id) : Promise.resolve(new Set<string>()),
     ctx ? getFilmProgress(ctx.user.id, film.id) : Promise.resolve(null),
@@ -88,6 +89,9 @@ export default async function FilmDetailPage({ params }: PageProps) {
     ctx ? getUserFilmRating(ctx.user.id, film.id) : Promise.resolve(null),
     getLiveFilmRatingSummary(film.id),
   ]);
+
+  const filmmakerFilmIds = new Set(moreFromFilmmaker.map((item) => item.id));
+  const relatedFilms = related.filter((item) => !filmmakerFilmIds.has(item.id)).slice(0, 4);
 
   const genreNames = film.genre_slugs
     .map((genreSlug) => genres.find((genre) => genre.slug === genreSlug)?.name)
@@ -865,7 +869,28 @@ export default async function FilmDetailPage({ params }: PageProps) {
         </aside>
       </div>
 
-      {related.length > 0 ? (
+      {moreFromFilmmaker.length > 0 ? (
+        <section className="border-t border-border-subtle py-8 sm:py-10">
+          <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8">
+            <SectionHeading
+              index="Discover their work"
+              title={`More from ${film.filmmaker_name}`}
+              action={
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={`/filmmakers/${film.filmmaker_username}`}>
+                    View filmmaker <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+              }
+            />
+            <div className="mt-5">
+              <FilmGrid films={moreFromFilmmaker} />
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {relatedFilms.length > 0 ? (
         <section className="border-t border-border-subtle py-8 sm:py-10">
           <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8">
             <SectionHeading
@@ -881,7 +906,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
               }
             />
             <div className="mt-5">
-              <FilmGrid films={related} />
+              <FilmGrid films={relatedFilms} />
             </div>
           </div>
         </section>
