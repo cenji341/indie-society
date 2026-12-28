@@ -77,13 +77,7 @@ export function FilmCard({
             {film.primary_genre_name ? ` · ${film.primary_genre_name}` : ""} ·{" "}
             {formatRuntime(film.runtime_minutes)}
           </p>
-          {film.source_type === "curated_open_license" ? (
-            <p className="truncate pt-0.5 text-[8.5px] font-medium uppercase tracking-[0.1em] text-accent-hover/90">
-              Curated Open-Licensed Film
-            </p>
-          ) : (
-            <p className="truncate pt-0.5 text-[11px] leading-4 text-muted">{film.filmmaker_name}</p>
-          )}
+          <p className="truncate pt-0.5 text-[11px] leading-4 text-muted">{film.filmmaker_name}</p>
         </div>
       </Link>
     </article>
