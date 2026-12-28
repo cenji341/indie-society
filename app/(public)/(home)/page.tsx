@@ -26,7 +26,7 @@ import { getSiteUrl } from "@/lib/supabase/env";
 import type { PublishedFilm } from "@/types/domain";
 
 export const metadata: Metadata = {
-  title: "Indie Society — Watch independent films",
+  title: { absolute: "Indie Society" },
   description:
     "Watch and discover independent films on Indie Society: curated open-licensed cinema, filmmaker portfolios and human-reviewed submissions. Public beta.",
   alternates: { canonical: "/" },
