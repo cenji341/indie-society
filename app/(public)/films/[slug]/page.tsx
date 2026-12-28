@@ -37,11 +37,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!detail) {
     return { title: "Film not found", robots: { index: false, follow: false } };
   }
-  const { film } = detail;
+  const { film, credits, curated } = detail;
+  const directors = credits.filter((credit) => credit.credit_type === "director").map((credit) => credit.person_name.trim()).filter(Boolean);
+  const creator = directors.join(", ") || curated?.creator_name?.trim() || film.filmmaker_name?.trim();
   const poster = publicStorageUrl("film-posters", film.poster_public_path);
   const description = truncate(film.tagline?.trim() || film.synopsis.trim(), 180);
   const title = `${film.title}${film.release_year ? ` (${film.release_year})` : ""}`;
   const url = `/films/${film.slug}`;
+  const shareTitle = creator ? `${title} · ${creator}` : title;
 
   return {
     title,
@@ -49,14 +52,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     alternates: { canonical: url },
     openGraph: {
       type: "video.movie",
-      title,
+      title: shareTitle,
       description,
       url,
       images: poster ? [{ url: poster, alt: `${film.title} poster` }] : undefined,
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: shareTitle,
       description,
       images: poster ? [poster] : undefined,
     },

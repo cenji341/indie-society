@@ -33,12 +33,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const poster = publicStorageUrl("series-media", series.poster_public_path);
   const title = `${series.title}${series.release_year ? ` (${series.release_year})` : ""}`;
   const description = truncate(series.tagline?.trim() || series.synopsis.trim(), 180);
+  const creator = series.filmmaker_name?.trim();
+  const shareTitle = creator ? `${title} · ${creator}` : title;
   return {
     title,
     description,
     alternates: { canonical: `/series/${series.slug}` },
-    openGraph: { type: "video.tv_show", title, description, url: `/series/${series.slug}`, images: poster ? [{ url: poster, alt: `${series.title} poster` }] : undefined },
-    twitter: { card: "summary_large_image", title, description, images: poster ? [poster] : undefined },
+    openGraph: { type: "video.tv_show", title: shareTitle, description, url: `/series/${series.slug}`, images: poster ? [{ url: poster, alt: `${series.title} poster` }] : undefined },
+    twitter: { card: "summary_large_image", title: shareTitle, description, images: poster ? [poster] : undefined },
   };
 }
 
