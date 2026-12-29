@@ -10,6 +10,7 @@ const GOOGLE_TAG_ORIGINS = [
   "https://region1.analytics.google.com",
   "https://analytics.google.com",
   "https://googleads.g.doubleclick.net",
+  "https://ad.doubleclick.net",
   "https://www.googleadservices.com",
   "https://www.google.com",
   "https://pagead2.googlesyndication.com",

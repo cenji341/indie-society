@@ -71,6 +71,7 @@ describe("security headers and CSP", () => {
     expect(csp).toContain("connect-src 'self' https://*.supabase.co");
     expect(csp).toContain("https://www.googletagmanager.com");
     expect(csp).toContain("https://googleads.g.doubleclick.net");
+    expect(csp).toContain("https://ad.doubleclick.net");
     expect(csp).toContain("https://www.google-analytics.com");
     expect(csp).toContain("upgrade-insecure-requests");
     // No broad frame or script allowances.
