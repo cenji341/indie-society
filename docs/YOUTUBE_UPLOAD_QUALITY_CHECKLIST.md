@@ -29,6 +29,18 @@ authorization, rights-review, ownership-verification and publication workflow in
   partial download).
 - Check actual width/height, frame rate, duration, video codec/track and audio track.
 - Check playback at the start, middle and near the end, and check audio/video synchronization.
+- Run the reusable automated quality gate before upload (requires FFmpeg and yt-dlp):
+
+  ```powershell
+  node scripts/youtube-quality-gate.mjs `
+    --file "C:\path\to\film.mp4" `
+    --source-url "https://youtu.be/SOURCE_VIDEO_ID" `
+    --orientation landscape
+  ```
+
+  The gate selects the highest available source stream, rejects resolution/frame-rate/aspect-ratio
+  downgrades, missing audio, duration mismatches and corrupt/truncated files, and can also verify
+  the processed YouTube playback resolution with `--playback-video-id OFFICIAL_VIDEO_ID`.
 - Record the source resolution and file details. If the best authorized source is genuinely
   360p/720p only, keep the best available version and record the limitation; tell the operator
   what the filmmaker would need to provide for a better master.
@@ -38,9 +50,15 @@ authorization, rights-review, ownership-verification and publication workflow in
 - Upload the verified file to the official Indie Society channel with the correct title,
   description, creator attribution, thumbnail, audience setting and other verified settings.
 - Wait for YouTube processing (including HD/4K versions) to complete; do not assume a pending
-  upload is low quality just because a higher quality is not yet available.
+  upload is low quality just because a higher quality is not yet available. 4K/1440p playback
+  renditions can appear several minutes after `processingStatus` reports `succeeded`; keep
+  checking until the expected resolution is actually offered.
 - Check YouTube Data API `fileDetails`/`processingDetails` or Studio file details, and confirm
   the highest playback quality actually offered by YouTube on the public/official upload.
+- Record the verified source resolution, uploaded file resolution and YouTube playback
+  resolution in the admin YouTube dashboard (or via `record_youtube_upload_quality`). Manual
+  publication is blocked until this quality record exists and the recorded playback resolution
+  is not lower than the source.
 - Check copyright checks/claims and other restrictions. Never file a false dispute or bypass a
   restriction; if an issue prevents normal release, leave the replacement unpublished and report it.
 - Verify the finished public URL, title, description, credits, thumbnail and matching Indie

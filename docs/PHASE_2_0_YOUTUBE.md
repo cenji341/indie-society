@@ -78,6 +78,25 @@ Staff path at `/admin/youtube`. Follow the mandatory **[YouTube film upload qual
 - Manual upload records show approved public artwork/thumbnail references from existing published poster/thumbnail paths for staff reference in YouTube Studio (private storage paths are never exposed).
 - Existing automatic failure states/retry paths and manual retry from `queued`/`failed` remain intact.
 
+### 2.3.2 Automated quality verification and publication gate
+
+- `youtube_uploads` stores `source_resolution`, `uploaded_resolution`, `verified_playback_resolution`,
+  `quality_metadata`, `quality_recorded_by` and `quality_recorded_at` (migration
+  `20261229020000_youtube_upload_quality.sql`).
+- Staff record the verified source/uploaded/YouTube playback resolutions through the admin
+  YouTube dashboard or the staff-only `record_youtube_upload_quality` RPC. The manual
+  `publish_manual_youtube_upload` RPC refuses publication until this quality record exists.
+- Pure validation rules live in `lib/youtube/quality.ts` (unit tested in
+  `tests/unit/youtube-quality.test.ts`): highest-quality source stream selection, source vs
+  downloaded resolution/fps/aspect/duration/audio/integrity checks, YouTube processed metadata
+  checks, playback-resolution checks, duplicate-upload detection and publish-readiness checks.
+- `scripts/youtube-quality-gate.mjs` is the reusable local gate for future uploads. It compares
+  the downloaded file against the highest available source stream (via yt-dlp) and FFmpeg full
+  decode checks, and can verify the processed YouTube playback resolution before publication.
+- `/api/youtube-feed` emits a YouTube-compatible Atom feed from the official channel's public
+  uploads using the existing connected OAuth token. It is used as a reliable fallback for
+  Discord notifications (MonitoRSS) when YouTube's own RSS endpoint returns HTTP 503.
+
 ### 2.4 Automatic upload infrastructure (preserved, disabled by default)
 
 All automatic components remain in place:

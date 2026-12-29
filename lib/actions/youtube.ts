@@ -7,6 +7,7 @@ import { getAuthContext } from "@/lib/auth/session";
 import { canAdminister, canModerate } from "@/lib/permissions/roles";
 import { getSiteUrl } from "@/lib/supabase/env";
 import { generateYoutubeDescription, validateYouTubeDescriptionAttribution } from "@/lib/youtube/description";
+import { validateQualityRecordForPublish } from "@/lib/youtube/quality";
 import {
   getYoutubeAccessToken,
   getYoutubeConnectionSummary,
@@ -577,6 +578,54 @@ export async function linkManualYoutubeUploadAction(
   }
 }
 
+export async function recordManualYoutubeQualityAction(
+  _prev: YoutubeActionState,
+  formData: FormData,
+): Promise<YoutubeActionState> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { error: "Sign in again." };
+  if (!canModerate(ctx.profile.role)) return { error: "Staff access required." };
+  const schema = z.object({
+    uploadId: z.uuid(),
+    sourceResolution: z.string().trim().min(1).max(120),
+    uploadedResolution: z.string().trim().min(1).max(120),
+    verifiedPlaybackResolution: z.string().trim().min(1).max(120),
+  });
+  const parsed = schema.safeParse({
+    uploadId: formData.get("uploadId"),
+    sourceResolution: formData.get("sourceResolution"),
+    uploadedResolution: formData.get("uploadedResolution"),
+    verifiedPlaybackResolution: formData.get("verifiedPlaybackResolution"),
+  });
+  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
+  const qualityErrors = validateQualityRecordForPublish({
+    sourceResolution: parsed.data.sourceResolution,
+    uploadedResolution: parsed.data.uploadedResolution,
+    verifiedPlaybackResolution: parsed.data.verifiedPlaybackResolution,
+  });
+  if (qualityErrors.length > 0) return { error: qualityErrors.join(" ") };
+  const supabase = await createClient();
+  const upload = await loadUpload(supabase, parsed.data.uploadId);
+  if (!upload) return { error: "Upload not found." };
+  if (upload.upload_method !== "manual") {
+    return { error: "This upload record uses automatic uploads; use the automatic quality workflow." };
+  }
+  if (await uploadIsWebsiteOnly(supabase, upload)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
+  const { error } = await supabase.rpc("record_youtube_upload_quality", {
+    p_upload_id: upload.id,
+    p_source_resolution: parsed.data.sourceResolution,
+    p_uploaded_resolution: parsed.data.uploadedResolution,
+    p_verified_playback_resolution: parsed.data.verifiedPlaybackResolution,
+    p_quality_metadata: { recorded_via: "admin_ui" },
+  });
+  if (error) return { error: friendlyError(error, "Could not record the YouTube quality verification.") };
+  refreshYoutubeAdmin();
+  return {
+    success:
+      "Quality verification recorded. Source, uploaded and YouTube playback resolutions are saved; publication is now allowed once the video is public and linked.",
+  };
+}
+
 export async function publishManualYoutubeUploadAction(
   _prev: YoutubeActionState,
   formData: FormData,
@@ -597,6 +646,15 @@ export async function publishManualYoutubeUploadAction(
   }
   if (!upload.video_id) return { error: "Verify and link the official YouTube video URL first." };
   if (await uploadIsWebsiteOnly(supabase, upload)) return { error: WEBSITE_ONLY_YOUTUBE_ERROR };
+  if (!upload.quality_recorded_at || !upload.source_resolution || !upload.uploaded_resolution || !upload.verified_playback_resolution) {
+    return { error: "Record source, uploaded and verified YouTube playback quality before publication." };
+  }
+  const qualityErrors = validateQualityRecordForPublish({
+    sourceResolution: upload.source_resolution,
+    uploadedResolution: upload.uploaded_resolution,
+    verifiedPlaybackResolution: upload.verified_playback_resolution,
+  });
+  if (qualityErrors.length > 0) return { error: qualityErrors.join(" ") };
   try {
     const { channelId, metadata } = await verifyVideoWithOfficialChannel(upload.video_id);
     const { error: verifyError } = await supabase.rpc("verify_manual_youtube_upload", {

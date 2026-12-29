@@ -428,6 +428,12 @@ export interface YoutubeUploadRow {
   channel_verified_at: string | null;
   youtube_privacy_status: "private" | "unlisted" | "public" | null;
   last_verified_at: string | null;
+  source_resolution?: string | null;
+  uploaded_resolution?: string | null;
+  verified_playback_resolution?: string | null;
+  quality_metadata?: Record<string, unknown> | null;
+  quality_recorded_by?: string | null;
+  quality_recorded_at?: string | null;
   video_id: string | null;
   video_url: string | null;
   upload_error: string | null;
