@@ -83,6 +83,7 @@ test("moderator approves an eligible production-like revision through the admin 
     language: film.language,
     production_company: film.production_company ?? "",
     release_info: film.release_info ?? "",
+    filmmaker_note: "This film is a story about finding home.",
     creative_process_notes: film.creative_process_notes ?? "",
     trailer_url: film.trailer_url ?? "",
     viewing_url: film.viewing_url ?? "",
@@ -120,6 +121,7 @@ test("moderator approves an eligible production-like revision through the admin 
 
   await page.goto(`${BASE}/admin/submissions/${filmId}`);
   await expect(page.getByRole("heading", { name: "Proposed revision" })).toBeVisible();
+  await expect(page.getByText(proposedData.filmmaker_note)).toBeVisible();
   await expect(page.getByText(/cannot be approved/i)).toHaveCount(0);
   const approveRadio = page.getByRole("radio", { name: "Approve & apply changes" });
   await expect(approveRadio).toBeEnabled();
@@ -149,5 +151,7 @@ test("moderator approves an eligible production-like revision through the admin 
 
   const publicResponse = await fetch(`${BASE}/films/${filmSlug}`);
   expect(publicResponse.status).toBe(200);
-  expect(await publicResponse.text()).toContain(revisedTitle);
+  const html = await publicResponse.text();
+  expect(html).toContain(revisedTitle);
+  expect(html).toContain(proposedData.filmmaker_note);
 });

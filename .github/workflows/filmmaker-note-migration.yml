@@ -1,0 +1,64 @@
+name: Apply filmmaker note migration
+
+# One-time, owner-authorized migration. The backup is retained in the private
+# backup repository before any production schema change is attempted.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type APPLY_FILMMAKER_NOTE to apply this migration
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-database-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirm == 'APPLY_FILMMAKER_NOTE' && github.ref_name == 'main' }}
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    timeout-minutes: 30
+    env:
+      APP_ENV: production
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+      PRODUCTION_MIGRATION_APPROVED: "YES"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create and verify fresh encrypted backup
+        run: |
+          node scripts/backup.mjs --out "$RUNNER_TEMP/filmmaker-note-backup.enc"
+          node scripts/verify-backup.mjs --file "$RUNNER_TEMP/filmmaker-note-backup.enc" > "$RUNNER_TEMP/filmmaker-note-verify.json"
+      - name: Store encrypted backup in private backup repository
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+        run: |
+          gh release create "backup-$(date -u +%Y%m%dT%H%M%SZ)-filmmaker-note" "$RUNNER_TEMP/filmmaker-note-backup.enc" \
+            --repo cenji341/indie-society-backups \
+            --title "Pre-filmmaker-note encrypted backup" \
+            --notes "Verified encrypted backup taken before the filmmaker note migration."
+      - name: Verify pending migration and apply
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/filmmaker-note-verify.json"
+          node scripts/db-push.mjs --env production --dry-run --confirm-production --backup-verified "$report" > "$RUNNER_TEMP/migration-plan.txt"
+          cat "$RUNNER_TEMP/migration-plan.txt"
+          pending=$(grep '^> applying ' "$RUNNER_TEMP/migration-plan.txt" || true)
+          if [ "$pending" != '> applying 20261229010000_public_filmmaker_notes.sql' ]; then
+            echo 'Unexpected migration plan; no migration was applied.'
+            exit 1
+          fi
+          node scripts/db-push.mjs --env production --confirm-production --backup-verified "$report"

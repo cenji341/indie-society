@@ -91,6 +91,7 @@ export interface WizardInitial {
   credits: CreditsInput;
   productionCompany: string;
   releaseInfo: string;
+  filmmakerNote: string;
   posterPath: string;
   stills: Array<{ id: string; storagePath: string; altText: string }>;
   trailerUrl: string;
@@ -125,6 +126,7 @@ interface WizardState {
   declarations: DeclarationsInput;
   creativeProcessNotes: string;
   releaseInfo: string;
+  filmmakerNote: string;
   youtubeRights: RightsDeclarations;
   youtubeCheckbox1: boolean;
   youtubeCheckbox2: boolean;
@@ -170,6 +172,7 @@ function initialState(initial: WizardInitial): WizardState {
     declarations: { ...initial.declarations },
     creativeProcessNotes: initial.creativeProcessNotes,
     releaseInfo: initial.releaseInfo,
+    filmmakerNote: initial.filmmakerNote ?? "",
     youtubeRights: { ...EMPTY_RIGHTS_DECLARATIONS },
     youtubeCheckbox1: false,
     youtubeCheckbox2: false,
@@ -297,6 +300,7 @@ function toDraftPayload(state: WizardState, filmId?: string): DraftPayload {
     credits: normalizeCredits(state.credits),
     productionCompany: state.credits.productionCompany.trim(),
     releaseInfo: state.releaseInfo.trim(),
+    filmmakerNote: state.filmmakerNote.trim(),
     posterPath: state.media.posterPath,
     stills: state.media.stills.map((still) => ({ storagePath: still.storagePath, altText: still.altText.trim() })),
     trailerUrl: state.media.trailerUrl.trim(),
@@ -799,6 +803,7 @@ export function SubmissionWizard({
           declarations: payload.declarations,
           productionCompany: payload.productionCompany,
           releaseInfo: payload.releaseInfo,
+          filmmakerNote: payload.filmmakerNote,
           creativeProcessNotes: payload.creativeProcessNotes,
           guidelinesAccepted: state.guidelinesAccepted,
           aiDisclosureConfirmed: state.aiDisclosureConfirmed,
@@ -1257,6 +1262,17 @@ export function SubmissionWizard({
                 />
               </Field>
             </div>
+            <Field label="Filmmaker’s note" htmlFor="filmmakerNote" hint="Optional · shown publicly on your film page after approval">
+              <textarea
+                id="filmmakerNote"
+                value={state.filmmakerNote}
+                onChange={(event) => update((prev) => ({ ...prev, filmmakerNote: event.target.value }))}
+                maxLength={FILM_LIMITS.filmmakerNoteMax}
+                rows={5}
+                className="w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm text-foreground"
+                placeholder="Share the story or inspiration behind your film"
+              />
+            </Field>
           </div>
         ) : null}
 
@@ -1876,6 +1892,12 @@ export function SubmissionWizard({
                     <div>
                       <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Production company</dt>
                       <dd className="mt-0.5 text-secondary">{state.credits.productionCompany.trim()}</dd>
+                    </div>
+                  ) : null}
+                  {state.filmmakerNote.trim() ? (
+                    <div>
+                      <dt className="text-xs text-muted">Public filmmaker note</dt>
+                      <dd className="mt-0.5 whitespace-pre-line text-secondary">{state.filmmakerNote.trim()}</dd>
                     </div>
                   ) : null}
                   {state.releaseInfo.trim() ? (

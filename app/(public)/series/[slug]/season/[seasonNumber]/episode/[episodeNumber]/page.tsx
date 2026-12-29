@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ShareButton } from "@/components/shared/share-button";
 import { FilmPlayer } from "@/components/films/film-player";
@@ -121,6 +121,11 @@ export default async function EpisodePage({ params }: PageProps) {
           <div className="rounded-md border border-border-subtle bg-card p-8 text-center">
             <Play className="mx-auto h-8 w-8 text-muted" aria-hidden="true" />
             <p className="mt-3 text-sm text-secondary">This episode is not currently available to play on this page.</p>
+            {sourceUrl ? (
+              <Button asChild variant="secondary" size="sm" className="mt-4">
+                <a href={sourceUrl} target="_blank" rel="noopener noreferrer nofollow">Open viewing source <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>
+              </Button>
+            ) : null}
           </div>
         )}
       </div>

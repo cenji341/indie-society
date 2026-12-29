@@ -72,6 +72,7 @@ export default async function SubmitPage({
       credits: { ...EMPTY_CREDITS, directors: [""] },
       productionCompany: "",
       releaseInfo: "",
+    filmmakerNote: "",
       posterPath: "",
       stills: [],
       trailerUrl: "",

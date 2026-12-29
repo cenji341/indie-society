@@ -204,6 +204,7 @@ export interface FilmRow {
   no_ai_visuals_confirmed: boolean;
   no_ai_policy_version: string | null;
   no_ai_confirmed_at: string | null;
+  filmmaker_note?: string | null;
   creative_process_notes: string | null;
   guidelines_accepted_at: string | null;
   moderation_status: ModerationStatus;

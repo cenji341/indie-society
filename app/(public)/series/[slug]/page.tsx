@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await getPublishedSeriesBySlug(slug);
   if (!detail) return { title: "Series not found", robots: { index: false, follow: false } };
   const { series } = detail;
-  const poster = publicStorageUrl("series-media", series.poster_public_path);
+  const poster = publicStorageUrl("series-media", series.backdrop_public_path)
+    ?? publicStorageUrl("series-media", series.poster_public_path);
   const title = `${series.title}${series.release_year ? ` (${series.release_year})` : ""}`;
   const description = truncate(series.tagline?.trim() || series.synopsis.trim(), 180);
   const creator = series.filmmaker_name?.trim();
@@ -39,7 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates: { canonical: `/series/${series.slug}` },
-    openGraph: { type: "video.tv_show", title: shareTitle, description, url: `/series/${series.slug}`, images: poster ? [{ url: poster, alt: `${series.title} poster` }] : undefined },
+    openGraph: { type: "video.tv_show", title: shareTitle, description, url: `/series/${series.slug}`, images: poster ? [{ url: poster, alt: `${series.title} artwork` }] : undefined },
     twitter: { card: "summary_large_image", title: shareTitle, description, images: poster ? [poster] : undefined },
   };
 }

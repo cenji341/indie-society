@@ -156,9 +156,15 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
                 <Follow counts username={profile.username} viewerId={viewerId} state={states.get(profile.id)} />
               </div>
               <div className="mt-6 flex flex-wrap items-center gap-2">
-                <Button asChild variant="secondary" size="sm">
-                  <Link href="/films">Browse films</Link>
-                </Button>
+                {ctx?.user.id === profile.id ? (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href="/dashboard/filmmaker">Edit your profile</Link>
+                  </Button>
+                ) : (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href="/films">Browse films</Link>
+                  </Button>
+                )}
                 <ShareButton title={filmmaker.professional_name} path={`/filmmakers/${filmmaker.username}`} size="sm" />
                 <ReportDialog
                   targetType="filmmaker"

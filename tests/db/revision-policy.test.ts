@@ -4,6 +4,7 @@ import {
   authorizeFilmForTest,
   cleanupTestUsers,
   createAdminClient,
+  createAnonClient,
   createTestUser,
   type TestUser,
 } from "../helpers/supabase";
@@ -132,6 +133,37 @@ describe("revision policy inheritance and approval", () => {
     expect(publishError).toBeNull();
     return { id: filmId, title, posterPath };
   }
+
+  it("publishes filmmaker notes only after review and preserves them across older revisions", async () => {
+    const film = await createApprovedPublishedFilm("Note");
+    const anon = createAnonClient();
+    const directEdit = await filmmaker.client.from("films").update({ filmmaker_note: "Unreviewed" }).eq("id", film.id).select("id");
+    expect(directEdit.data ?? []).toHaveLength(0);
+    const proposed = revisionProposedData(film.posterPath, film.title, { filmmaker_note: "A story about home." });
+    const { data: revision, error } = await filmmaker.client.from("film_revisions")
+      .insert({ film_id: film.id, proposed_data: proposed, submitted_by: filmmaker.id }).select("id").single();
+    expect(error).toBeNull();
+    const before = await anon.from("films").select("filmmaker_note").eq("id", film.id).single();
+    expect(before.data?.filmmaker_note).toBeNull();
+    const reviewed = await moderator.client.rpc("review_film_revision", {
+      p_revision_id: revision!.id, p_decision: "approved", p_feedback: "Approved",
+      p_private_notes: "", p_poster_public_path: null, p_media_public: {},
+    });
+    expect(reviewed.error).toBeNull();
+    const after = await anon.from("films").select("filmmaker_note").eq("id", film.id).single();
+    expect(after.data?.filmmaker_note).toBe("A story about home.");
+    const legacy = revisionProposedData(film.posterPath, film.title);
+    const oldRevision = await filmmaker.client.from("film_revisions")
+      .insert({ film_id: film.id, proposed_data: legacy, submitted_by: filmmaker.id }).select("id").single();
+    expect(oldRevision.error).toBeNull();
+    const oldReview = await moderator.client.rpc("review_film_revision", {
+      p_revision_id: oldRevision.data!.id, p_decision: "approved", p_feedback: "Approved",
+      p_private_notes: "", p_poster_public_path: null, p_media_public: {},
+    });
+    expect(oldReview.error).toBeNull();
+    const retained = await anon.from("films").select("filmmaker_note").eq("id", film.id).single();
+    expect(retained.data?.filmmaker_note).toBe("A story about home.");
+  });
 
   it("metadata-only revision of a published film inherits its disclosure and preserves history until approval", async () => {
     const film = await createApprovedPublishedFilm("Metadata");

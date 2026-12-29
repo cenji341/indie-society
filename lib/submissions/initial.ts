@@ -48,6 +48,7 @@ export function buildWizardInitial(
     credits: { ...creditsFromRows(credits), productionCompany: film.production_company ?? "" },
     productionCompany: film.production_company ?? "",
     releaseInfo: film.release_info ?? "",
+    filmmakerNote: film.filmmaker_note ?? "",
     creativeProcessNotes: film.creative_process_notes ?? "",
     posterPath: film.poster_path ?? "",
     stills: media.map((item) => ({
@@ -98,6 +99,7 @@ export function buildWizardInitial(
     },
     productionCompany: data.production_company,
     releaseInfo: data.release_info,
+    filmmakerNote: data.filmmaker_note ?? base.filmmakerNote,
     creativeProcessNotes: data.creative_process_notes,
     posterPath: data.poster_path,
     stills: data.media.map((item, index) => ({
