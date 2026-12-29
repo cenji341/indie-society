@@ -386,6 +386,21 @@ describe("Phase 2.0 series, mandatory authorization and YouTube workflow", () =>
     episode1Id = ep1!.id as string;
     episode2Id = ep2!.id as string;
 
+    // The wizard must update only editable fields for a saved episode.
+    const { data: edited, error: editError } = await filmmaker.client
+      .from("series_episodes")
+      .update({ synopsis: episodeFields.synopsis + " Updated draft." })
+      .eq("id", episode1Id)
+      .select("id, season_id")
+      .single();
+    expect(editError).toBeNull();
+    expect(edited).toMatchObject({ id: episode1Id, season_id: seasonId });
+    const { error: protectedColumnError } = await filmmaker.client
+      .from("series_episodes")
+      .update({ season_id: seasonId })
+      .eq("id", episode1Id);
+    expect(protectedColumnError?.code).toBe("42501");
+
     // Drafts are private to their owner (and staff); other users/anon see nothing.
     for (const client of [anon, filmmakerB.client, member.client]) {
       const { data } = await client.from("series").select("id").eq("id", seriesId);

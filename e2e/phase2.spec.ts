@@ -147,6 +147,16 @@ test("Creator submits a series with seasons/episodes and separate mandatory auth
   await expect(page.getByText("Replace thumbnail")).toBeVisible({ timeout: 30_000 });
   await page.getByLabel("Director(s)").fill("E2E Series Director");
   await page.getByLabel("Writer(s)").fill("E2E Series Writer");
+  // Real reported regression: save an episode, reopen the series draft, then submit.
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByText(/Draft saved at/)).toBeVisible({ timeout: 30_000 });
+  await page.waitForURL(/\/submit\/series\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await page.getByRole("button", { name: "4. Episodes", exact: true }).click();
+  await expect(page.getByLabel("Episode title")).toHaveValue(EPISODE_ONE);
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByText(/Draft saved at/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: /Next/ })).toBeEnabled();
   await page.getByRole("button", { name: /Next/ }).click();
 
   // Step 5: rights declarations + AI disclosure for episode 1.
@@ -223,6 +233,8 @@ test("Creator submits a series with seasons/episodes and separate mandatory auth
   const quickAgreement = page.locator("fieldset").filter({ hasText: "YouTube distribution agreement" }).getByRole("checkbox");
   await quickAgreement.nth(0).check();
   await quickAgreement.nth(1).check();
+  await page.getByRole("button", { name: "Save episode draft" }).click();
+  await expect(page.getByText("Episode draft saved.", { exact: false })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Authorize & submit episode" }).click();
   await expect(page.getByText("Episode authorized and submitted for review.")).toBeVisible({ timeout: 30_000 });
 

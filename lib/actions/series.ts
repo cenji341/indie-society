@@ -36,7 +36,11 @@ function zodFieldErrors(error: z.ZodError): Record<string, string[]> {
 
 function normalizeError(error: { message?: string; code?: string }, fallback: string): string {
   const message = (error.message ?? "").trim();
-  if (error.code === "42501") return "You don't have permission to do that.";
+  if (error.code === "42501") {
+    if (message === "authentication required") return "Your session has expired. Please sign in again.";
+    console.error(JSON.stringify({ event: "series_action_permission_denied", operation: fallback, code: error.code }));
+    return `${fallback} The server rejected this operation. If it persists, contact Indie Society support.`;
+  }
   if (error.code === "23505") return "That season or episode number already exists.";
   if (
     message &&
@@ -128,13 +132,15 @@ export async function saveSeriesDraftAction(input: unknown): Promise<SeriesSaveR
     if (error || !created) return { ok: false, error: normalizeError(error ?? {}, "We couldn't create the series draft.") };
     seriesId = created.id as string;
   }
-  await supabase.from("series_genres").delete().eq("series_id", seriesId);
+  const { error: seriesGenresDeleteError } = await supabase.from("series_genres").delete().eq("series_id", seriesId);
+  if (seriesGenresDeleteError) return { ok: false, seriesId, error: normalizeError(seriesGenresDeleteError, "We couldn't save series genres.") };
   const genreRowsToInsert = genreIds.filter((id) => validGenreIds.has(id)).map((genreId) => ({ series_id: seriesId, genre_id: genreId }));
   if (genreRowsToInsert.length > 0) {
     const { error } = await supabase.from("series_genres").insert(genreRowsToInsert);
     if (error) return { ok: false, seriesId, error: normalizeError(error, "We couldn't save genres.") };
   }
-  await supabase.from("series_credits").delete().eq("series_id", seriesId);
+  const { error: seriesCreditsDeleteError } = await supabase.from("series_credits").delete().eq("series_id", seriesId);
+  if (seriesCreditsDeleteError) return { ok: false, seriesId, error: normalizeError(seriesCreditsDeleteError, "We couldn't save series credits.") };
   const creators = data.creators.map((name) => name.trim()).filter(Boolean);
   if (creators.length > 0) {
     const { error } = await supabase.from("series_credits").insert(
@@ -246,10 +252,34 @@ export async function saveEpisodeDraftAction(seriesId: string, input: EpisodeInp
   const { data: series } = await supabase.from("series").select("id, owner_id").eq("id", sid.data).maybeSingle();
   if (!series || series.owner_id !== ctx.user.id) return { ok: false, error: "Series not found." };
 
-  let seasonId = data.seasonId;
+  // Existing episode relationships are immutable in the database. Resolve the
+  // saved episode first, before creating or changing anything in another season.
+  const episodeIdToEdit = data.id;
+  let currentSeasonId: string | undefined;
+  if (episodeIdToEdit) {
+    const { data: existing, error } = await supabase
+      .from("series_episodes")
+      .select("id, series_id, season_id, moderation_status")
+      .eq("id", episodeIdToEdit)
+      .maybeSingle();
+    if (error) return { ok: false, error: normalizeError(error, "We couldn't load the episode draft.") };
+    if (!existing || existing.series_id !== sid.data) return { ok: false, error: "Episode not found." };
+    if (existing.moderation_status !== "draft" && existing.moderation_status !== "changes_requested") {
+      return { ok: false, error: "This episode can no longer be edited directly." };
+    }
+    currentSeasonId = existing.season_id as string;
+    if (data.seasonId && data.seasonId !== currentSeasonId) {
+      return { ok: false, error: "A saved episode cannot be moved to another season. Choose its original season." };
+    }
+  }
+
+  let seasonId = data.seasonId ?? currentSeasonId;
   if (seasonId) {
-    const { data: season } = await supabase.from("series_seasons").select("id, series_id").eq("id", seasonId).maybeSingle();
+    const { data: season } = await supabase.from("series_seasons").select("id, series_id, season_number").eq("id", seasonId).maybeSingle();
     if (!season || season.series_id !== sid.data) return { ok: false, error: "Season not found." };
+    if (season.season_number !== data.seasonNumber) {
+      return { ok: false, error: "The selected season does not match this episode. Choose the correct season." };
+    }
   } else {
     const { data: existingSeason } = await supabase
       .from("series_seasons")
@@ -271,7 +301,6 @@ export async function saveEpisodeDraftAction(seriesId: string, input: EpisodeInp
   }
 
   const fields = {
-    season_id: seasonId,
     episode_number: data.episodeNumber,
     title: data.title,
     synopsis: data.synopsis,
@@ -288,28 +317,24 @@ export async function saveEpisodeDraftAction(seriesId: string, input: EpisodeInp
   };
   let episodeId = data.id;
   if (episodeId) {
-    const { data: existing } = await supabase
-      .from("series_episodes")
-      .select("id, series_id, moderation_status")
-      .eq("id", episodeId)
-      .maybeSingle();
-    if (!existing || existing.series_id !== sid.data) return { ok: false, error: "Episode not found." };
-    if (existing.moderation_status !== "draft" && existing.moderation_status !== "changes_requested") {
-      return { ok: false, error: "This episode can no longer be edited directly." };
-    }
-    const { error } = await supabase.from("series_episodes").update(fields).eq("id", episodeId);
+    // The authenticated role has UPDATE privileges only on editable columns.
+    // Including season_id (even unchanged) raises SQLSTATE 42501.
+    const { data: updated, error } = await supabase.from("series_episodes")
+      .update(fields).eq("id", episodeId).eq("series_id", sid.data).select("id").maybeSingle();
     if (error) return { ok: false, error: normalizeError(error, "We couldn't save the episode draft.") };
+    if (!updated) return { ok: false, error: "This episode is no longer editable. Reopen your project to check its status." };
   } else {
     const { data: created, error } = await supabase
       .from("series_episodes")
-      .insert({ series_id: sid.data, ...fields })
+      .insert({ series_id: sid.data, season_id: seasonId, ...fields })
       .select("id")
       .single();
     if (error || !created) return { ok: false, error: normalizeError(error ?? {}, "We couldn't create the episode draft.") };
     episodeId = created.id as string;
   }
 
-  await supabase.from("episode_credits").delete().eq("episode_id", episodeId);
+  const { error: episodeCreditsDeleteError } = await supabase.from("episode_credits").delete().eq("episode_id", episodeId);
+  if (episodeCreditsDeleteError) return { ok: false, seriesId: sid.data, seasonId, episodeId, error: normalizeError(episodeCreditsDeleteError, "We couldn't save episode credits.") };
   const creditRows: Array<{ person_name: string; credit_type: string; display_order: number }> = [];
   const push = (names: string[], type: string) => {
     names.map((n) => n.trim()).filter(Boolean).forEach((person_name, index) =>
@@ -330,7 +355,7 @@ export async function saveEpisodeDraftAction(seriesId: string, input: EpisodeInp
         profile_id: row.credit_type === "director" && row.display_order === 0 ? ctx.user.id : null,
       })),
     );
-    if (error) return { ok: false, episodeId, error: normalizeError(error, "We couldn't save episode credits.") };
+    if (error) return { ok: false, seriesId: sid.data, seasonId, episodeId, error: normalizeError(error, "We couldn't save episode credits.") };
   }
   revalidateSeries(sid.data);
   return { ok: true, seriesId: sid.data, seasonId, episodeId };

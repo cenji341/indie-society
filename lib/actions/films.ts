@@ -65,7 +65,11 @@ function zodFieldErrors(error: z.ZodError): Record<string, string[]> {
 
 function normalizeError(error: { message?: string; code?: string }, fallback: string): string {
   const message = (error.message ?? "").trim();
-  if (error.code === "42501") return "You don't have permission to do that.";
+  if (error.code === "42501") {
+    if (message === "authentication required") return "Your session has expired. Please sign in again.";
+    console.error(JSON.stringify({ event: "film_action_permission_denied", operation: fallback, code: error.code }));
+    return `${fallback} The server rejected this operation. If it persists, contact Indie Society support.`;
+  }
   if (error.code === "23505") return "That change conflicts with an existing record. Please try again.";
   // User-facing messages raised deliberately by our database functions.
   if (
@@ -213,7 +217,8 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
   const id = filmId;
 
   // Replace genres.
-  await supabase.from("film_genres").delete().eq("film_id", id);
+  const { error: filmGenresDeleteError } = await supabase.from("film_genres").delete().eq("film_id", id);
+  if (filmGenresDeleteError) return { ok: false, filmId: id, error: normalizeError(filmGenresDeleteError, "We couldn't save the genres for this draft. Please try again.") };
   if (validGenreIds.length > 0) {
     const { error: genreError } = await supabase
       .from("film_genres")
@@ -222,7 +227,8 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
   }
 
   // Replace credits.
-  await supabase.from("credits").delete().eq("film_id", id);
+  const { error: creditsDeleteError } = await supabase.from("credits").delete().eq("film_id", id);
+  if (creditsDeleteError) return { ok: false, filmId: id, error: normalizeError(creditsDeleteError, "We couldn't save the credits for this draft. Please try again.") };
   const creditRows = buildCreditRows({ ...data.credits, productionCompany: data.productionCompany });
   if (creditRows.length > 0) {
     const { error: creditError } = await supabase.from("credits").insert(
@@ -238,7 +244,8 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
   }
 
   // Replace stills.
-  await supabase.from("film_media").delete().eq("film_id", id);
+  const { error: filmMediaDeleteError } = await supabase.from("film_media").delete().eq("film_id", id);
+  if (filmMediaDeleteError) return { ok: false, filmId: id, error: normalizeError(filmMediaDeleteError, "We couldn't save the stills for this draft. Please try again.") };
   if (data.stills.length > 0) {
     const { error: mediaError } = await supabase.from("film_media").insert(
       data.stills.map((still, index) => ({

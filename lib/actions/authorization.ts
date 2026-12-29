@@ -30,7 +30,11 @@ function fieldErrors(error: z.ZodError): Record<string, string[]> {
 
 function friendlyError(error: { message?: string; code?: string }, fallback: string): string {
   const message = (error.message ?? "").trim();
-  if (error.code === "42501") return "You don't have permission to do that.";
+  if (error.code === "42501") {
+    if (message === "authentication required") return "Your session has expired. Please sign in again.";
+    console.error(JSON.stringify({ event: "distribution_action_permission_denied", operation: fallback, code: error.code }));
+    return `${fallback} The server rejected this operation. If it persists, contact Indie Society support.`;
+  }
   if (error.code === "23505") return "An open request already exists for this work.";
   if (
     message &&
