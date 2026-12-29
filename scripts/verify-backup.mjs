@@ -14,6 +14,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { PRODUCTION_SUPABASE_PROJECT_REF, ROOT, loadEnvironment } from "./lib/env.mjs";
+import { createManagementQuery } from "./lib/management-query.mjs";
 
 const root = ROOT;
 const args = process.argv.slice(2);
@@ -46,21 +47,11 @@ function getKey() {
   if (!/^[0-9a-fA-F]{64}$/.test(hex)) throw new Error("Missing or invalid BACKUP_ENCRYPTION_KEY / .local/backup.key.");
   return Buffer.from(hex, "hex");
 }
-async function runSql(sql) {
-  const res = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/database/query`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${pat}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query: sql }),
-    signal: AbortSignal.timeout(60000),
-  });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`SQL failed (${res.status}): ${text.slice(0, 240)}`);
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
+const runSql = createManagementQuery({
+  url: `https://api.supabase.com/v1/projects/${projectRef}/database/query`,
+  token: pat,
+});
+
 function quoteIdent(name) {
   return `"${String(name).replace(/"/g, '""')}"`;
 }
@@ -211,7 +202,11 @@ async function main() {
       };
     } finally {
       if (!keep) {
-        await runSql(`drop schema if exists ${quoteIdent(schema)} cascade;`).catch(() => undefined);
+        try {
+          await runSql(`drop schema if exists ${quoteIdent(schema)} cascade;`);
+        } catch {
+          throw new Error(`Backup verification could not remove temporary schema ${schema}. Manual investigation is required.`);
+        }
       }
     }
   } else {
