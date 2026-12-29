@@ -8,8 +8,6 @@ import {
 import { FILM_LIMITS, creditPersonSchema } from "./film";
 import { rightsDeclarationsSchema } from "./authorization";
 
-const currentMaxYear = () => new Date().getFullYear() + 2;
-
 export const SERIES_LIMITS = {
   titleMax: 150,
   synopsisMin: 20,
@@ -34,7 +32,7 @@ export const seriesDetailsSchema = z.object({
     .number({ error: "Enter a release year" })
     .int()
     .min(FILM_LIMITS.minReleaseYear, "Enter a valid release year")
-    .refine((year) => year <= currentMaxYear(), "Release year is too far in the future"),
+    .max(FILM_LIMITS.maxReleaseYear, "Enter a release year of 2100 or earlier"),
   primaryGenreId: z.uuid("Choose a primary genre"),
   additionalGenreIds: z.array(z.uuid()).max(FILM_LIMITS.maxAdditionalGenres),
   country: z.string().trim().min(1, "Enter the country of production").max(FILM_LIMITS.countryMax),
@@ -48,14 +46,12 @@ export const seriesDetailsSchema = z.object({
 });
 export type SeriesDetailsInput = z.infer<typeof seriesDetailsSchema>;
 
-const currentMaxYearDraft = () => new Date().getFullYear() + 2;
-
 export const seriesDraftSaveSchema = z.object({
   title: z.string().trim().min(1, "A series title is required").max(SERIES_LIMITS.titleMax),
   tagline: z.string().trim().max(FILM_LIMITS.taglineMax).default(""),
   synopsis: z.string().trim().max(SERIES_LIMITS.synopsisMax).default(""),
   description: z.string().trim().max(SERIES_LIMITS.descriptionMax).default(""),
-  releaseYear: z.number().int().min(FILM_LIMITS.minReleaseYear).refine((y) => y <= currentMaxYearDraft()).nullable().optional(),
+  releaseYear: z.number().int().min(FILM_LIMITS.minReleaseYear).max(FILM_LIMITS.maxReleaseYear, "Enter a release year of 2100 or earlier").nullable().optional(),
   primaryGenreId: z.uuid().nullable().optional(),
   additionalGenreIds: z.array(z.uuid()).max(FILM_LIMITS.maxAdditionalGenres).default([]),
   country: z.string().trim().max(FILM_LIMITS.countryMax).default(""),

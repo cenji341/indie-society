@@ -8,9 +8,7 @@ import { canSubmitFilms } from "@/lib/permissions/roles";
 import {
   basicInfoSchema,
   buildCreditRows,
-  creativeProcessNotesSchema,
-  creditsSchema,
-  declarationsSchema,
+  draftPayloadSchema,
   FILM_LIMITS,
   revisionSubmissionSchema,
 } from "@/lib/validation/film";
@@ -19,7 +17,6 @@ import {
   extractDocumentedDisclosure,
   normalizeAiExplanation,
 } from "@/lib/policy/revision-disclosure";
-import { optionalHttpsUrlSchema, optionalTrailerUrlSchema } from "@/lib/validation/urls";
 import { isOwnedMediaPath } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { ActionResult, FilmRow } from "@/types/domain";
@@ -55,52 +52,6 @@ export interface SaveDraftResult {
   error?: string;
   fieldErrors?: Record<string, string[]>;
 }
-
-const currentMaxYear = new Date().getFullYear() + 2;
-
-const draftPayloadSchema = z.object({
-  filmId: z.uuid().optional(),
-  title: z.string().trim().min(1, "A film title is required").max(150, "Title must be 150 characters or fewer"),
-  tagline: z.string().trim().max(200, "Tagline must be 200 characters or fewer"),
-  synopsis: z.string().trim().max(5000, "Synopsis must be 5000 characters or fewer"),
-  releaseYear: z
-    .number()
-    .int()
-    .min(1888)
-    .refine((year) => year <= currentMaxYear, "Release year is too far in the future")
-    .nullable(),
-  runtimeMinutes: z.number().int().min(1).max(600).nullable(),
-  primaryGenreId: z.uuid().nullable(),
-  additionalGenreIds: z.array(z.uuid()).max(4),
-  country: z.string().trim().max(80),
-  language: z.string().trim().max(80),
-  credits: creditsSchema,
-  productionCompany: z.string().trim().max(150),
-  releaseInfo: z.string().trim().max(500),
-  posterPath: z
-    .string()
-    .trim()
-    .max(300)
-    .refine((path) => path === "" || (!path.includes("..") && !path.startsWith("/")), "Invalid poster path"),
-  stills: z
-    .array(
-      z.object({
-        storagePath: z
-          .string()
-          .trim()
-          .min(1)
-          .max(300)
-          .refine((path) => !path.includes("..") && !path.startsWith("/"), "Invalid media path"),
-        altText: z.string().trim().max(200),
-      }),
-    )
-    .max(8),
-  trailerUrl: optionalTrailerUrlSchema,
-  viewingUrl: optionalHttpsUrlSchema(),
-  officialWebsiteUrl: optionalHttpsUrlSchema(),
-  declarations: declarationsSchema,
-  creativeProcessNotes: creativeProcessNotesSchema.default(""),
-});
 
 function zodFieldErrors(error: z.ZodError): Record<string, string[]> {
   const flat = z.flattenError(error) as { fieldErrors: Record<string, string[] | undefined> };
@@ -169,7 +120,7 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
 
   const parsed = draftPayloadSchema.safeParse(payload);
   if (!parsed.success) {
-    return { ok: false, error: "Please fix the highlighted fields.", fieldErrors: zodFieldErrors(parsed.error) };
+    return { ok: false, error: "Please correct the issues listed below before saving your draft.", fieldErrors: zodFieldErrors(parsed.error) };
   }
   const data = parsed.data;
   const uid = ctx.user.id;

@@ -36,6 +36,7 @@ import {
   AI_VISUAL_USE_QUESTION,
   AI_VISUAL_USE_REQUIRED_ERROR,
 } from "@/lib/policy/ai-visuals";
+import { FILM_LIMITS } from "@/lib/validation/film";
 import { episodeSchema, seriesDetailsSchema, type EpisodeInput } from "@/lib/validation/series";
 import {
   IMAGE_EXTENSIONS,
@@ -558,7 +559,7 @@ export function SeriesSubmissionWizard({
             </Field>
             <div className="grid gap-5 sm:grid-cols-3">
               <Field label="Release year" htmlFor="seriesYear" required>
-                <Input id="seriesYear" type="number" value={details.releaseYear ?? ""} onChange={(e) => setDetail("releaseYear", e.target.value ? Number(e.target.value) : null)} />
+                <Input id="seriesYear" type="number" min={FILM_LIMITS.minReleaseYear} max={FILM_LIMITS.maxReleaseYear} value={details.releaseYear ?? ""} onChange={(e) => setDetail("releaseYear", e.target.value ? Number(e.target.value) : null)} />
               </Field>
               <Field label="Primary genre" htmlFor="seriesGenre" required>
                 <NativeSelect id="seriesGenre" value={details.primaryGenreId} onChange={(e) => setDetail("primaryGenreId", e.target.value)}>

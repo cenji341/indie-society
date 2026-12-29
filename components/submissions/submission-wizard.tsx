@@ -338,6 +338,7 @@ function NameListField({
   onChange,
   placeholder,
   required = false,
+  error,
 }: {
   label: string;
   description?: string;
@@ -345,6 +346,7 @@ function NameListField({
   onChange: (next: string[]) => void;
   placeholder: string;
   required?: boolean;
+  error?: string;
 }) {
   const add = () => {
     if (values.length >= FILM_LIMITS.maxCreditsPerType) return;
@@ -375,6 +377,7 @@ function NameListField({
               placeholder={placeholder}
               maxLength={120}
               aria-label={`${label} ${index + 1}`}
+              aria-invalid={Boolean(error)}
             />
             <button
               type="button"
@@ -388,6 +391,7 @@ function NameListField({
           </div>
         ))}
       </div>
+      {error ? <p className="text-xs text-accent-hover" role="alert">{error}</p> : null}
       <Button type="button" variant="ghost" size="sm" onClick={add} disabled={values.length >= FILM_LIMITS.maxCreditsPerType}>
         <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add {label.toLowerCase()}
       </Button>
@@ -423,6 +427,7 @@ export function SubmissionWizard({
   const [filmId, setFilmId] = useState<string | undefined>(initialFilmId);
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState<string[]>([]);
+  const [draftErrors, setDraftErrors] = useState<Record<string, string[]>>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(initialSavedAt);
@@ -491,6 +496,8 @@ export function SubmissionWizard({
     setDirty(true);
     setSavedAt(null);
     setGlobalError(null);
+    setErrors([]);
+    setDraftErrors({});
   };
 
   const selectedGenreNames = useMemo(() => {
@@ -505,6 +512,7 @@ export function SubmissionWizard({
   const goToStep = (next: number) => {
     setStep(next);
     setErrors([]);
+    setDraftErrors({});
     setGlobalError(null);
     scrollToTop();
   };
@@ -513,6 +521,7 @@ export function SubmissionWizard({
     const stepErrors = validateStep(step, state, requiresYoutubeAuthorization, revisionValidation);
     if (stepErrors.length > 0) {
       setErrors(stepErrors);
+      scrollToTop();
       return;
     }
     if (step < 5) goToStep(step + 1);
@@ -524,16 +533,22 @@ export function SubmissionWizard({
 
   /* ----------------------------- Draft saving ---------------------------- */
 
-  const persistDraft = async (options?: { silent?: boolean }): Promise<string | null> => {
+  const persistDraft = async (): Promise<string | null> => {
+    setDraftErrors({});
     const title = state.basic.title.trim();
     if (!title) {
       setStep(1);
       setErrors(["Add a film title before saving a draft."]);
+      setDraftErrors({ title: ["Add a film title before saving a draft."] });
+      scrollToTop();
       return null;
     }
     if (title.length > FILM_LIMITS.titleMax) {
       setStep(1);
-      setErrors([`Title must be ${FILM_LIMITS.titleMax} characters or fewer.`]);
+      const message = `Title must be ${FILM_LIMITS.titleMax} characters or fewer.`;
+      setErrors([message]);
+      setDraftErrors({ title: [message] });
+      scrollToTop();
       return null;
     }
     // Validate URL fields when present so drafts never silently drop them.
@@ -553,6 +568,7 @@ export function SubmissionWizard({
     if (draftUrlErrors.length > 0) {
       setStep(3);
       setErrors([...new Set(draftUrlErrors)]);
+      scrollToTop();
       return null;
     }
 
@@ -562,23 +578,30 @@ export function SubmissionWizard({
     setGlobalError(null);
     try {
       const result = await saveFilmDraftAction(toDraftPayload(state, filmId));
+      // Even a partially saved new draft can return its ID. Reuse it on retries.
+      if (result.filmId) {
+        setFilmId(result.filmId);
+        if (!filmId) window.history.replaceState(null, "", `/submit/${result.filmId}`);
+      }
       if (!result.ok || !result.filmId) {
         setGlobalError(result.error ?? "We couldn't save your draft right now. Please try again.");
         if (result.fieldErrors) {
-          setErrors(Object.values(result.fieldErrors).flat());
+          const fields = result.fieldErrors;
+          setDraftErrors(fields);
+          setErrors([...new Set(Object.values(fields).flat())]);
+          const firstField = Object.keys(fields)[0];
+          if (["title", "tagline", "synopsis", "releaseYear", "runtimeMinutes", "primaryGenreId", "additionalGenreIds", "country", "language"].includes(firstField)) setStep(1);
+          else if (["credits", "productionCompany"].includes(firstField)) setStep(2);
+          else if (["posterPath", "stills", "trailerUrl", "viewingUrl", "officialWebsiteUrl"].includes(firstField)) setStep(3);
+          else if (["declarations", "creativeProcessNotes"].includes(firstField)) setStep(4);
+          scrollToTop();
         }
         return null;
       }
-      setFilmId(result.filmId);
       setDirty(false);
       const savedTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       setSavedAt(savedTime);
       recordDraftSavedTime(`indie:draft-saved:${result.filmId}`, savedTime);
-      if (!options?.silent) {
-        if (!initialFilmId) {
-          window.history.replaceState(null, "", `/submit/${result.filmId}`);
-        }
-      }
       return result.filmId;
     } catch {
       setGlobalError("We couldn't save your draft right now. Check your connection and try again.");
@@ -598,7 +621,7 @@ export function SubmissionWizard({
 
   const ensureFilmId = async (): Promise<string | null> => {
     if (filmId) return filmId;
-    return persistDraft({ silent: true });
+    return persistDraft();
   };
 
   const handlePosterSelected = async (file: File | undefined) => {
@@ -627,10 +650,7 @@ export function SubmissionWizard({
     setUploadingPoster(true);
     try {
       const targetFilmId = await ensureFilmId();
-      if (!targetFilmId) {
-        setErrors(["Add a title and save the draft before uploading your poster."]);
-        return;
-      }
+      if (!targetFilmId) return; // Keep the actual draft validation or save error.
       const supabase = createClient();
       const ext = IMAGE_EXTENSIONS[file.type as AllowedImageMime];
       const path = `${userId}/${targetFilmId}/${crypto.randomUUID()}.${ext}`;
@@ -690,10 +710,7 @@ export function SubmissionWizard({
     setUploadingStill(true);
     try {
       const targetFilmId = await ensureFilmId();
-      if (!targetFilmId) {
-        setErrors(["Add a title and save the draft before uploading stills."]);
-        return;
-      }
+      if (!targetFilmId) return; // Keep the actual draft validation or save error.
       const supabase = createClient();
       const ext = IMAGE_EXTENSIONS[file.type as AllowedImageMime];
       const path = `${userId}/${targetFilmId}/${crypto.randomUUID()}.${ext}`;
@@ -733,16 +750,10 @@ export function SubmissionWizard({
     const allErrors = validateStep(5, state, requiresYoutubeAuthorization, revisionValidation);
     if (allErrors.length > 0) {
       setErrors(allErrors);
-      const first = allErrors[0].toLowerCase();
-      if (first.includes("trailer") || first.includes("viewing") || first.includes("website") || first.includes("poster") || first.includes("still")) {
-        setStep(3);
-      } else if (first.includes("director") || first.includes("credit") || first.includes("name") || first.includes("production")) {
-        setStep(2);
-      } else if (first.includes("original work") || first.includes("artwork") || first.includes("declaration")) {
-        setStep(4);
-      } else if (!first.includes("guidelines")) {
-        setStep(1);
-      }
+      const firstInvalidStep = [1, 2, 3, 4].find(
+        (candidate) => validateStep(candidate, state, requiresYoutubeAuthorization, revisionValidation).length > 0,
+      );
+      setStep(firstInvalidStep ?? 5);
       scrollToTop();
       return;
     }
@@ -801,7 +812,7 @@ export function SubmissionWizard({
         return;
       }
 
-      const savedId = await persistDraft({ silent: true });
+      const savedId = await persistDraft();
       if (!savedId) {
         setGlobalError((prev) => prev ?? "We couldn't save your submission before sending it for review. Please try again.");
         return;
@@ -835,6 +846,38 @@ export function SubmissionWizard({
       setSubmitting(false);
     }
   };
+
+  // Keep review errors associated with their actual section and show field-level
+  // validation only after an attempted save or continuation.
+  const stepErrors = errors.length > 0
+    ? STEPS.slice(0, 4).map((item) => ({
+        ...item,
+        messages: validateStep(item.id, state, requiresYoutubeAuthorization, revisionValidation),
+      }))
+    : [];
+  const basicIssues = basicInfoSchema.safeParse({
+    ...state.basic,
+    releaseYear: state.basic.releaseYear ?? 0,
+    runtimeMinutes: state.basic.runtimeMinutes ?? 0,
+  });
+  const mediaIssues = mediaSchema.safeParse(state.media);
+  const fieldError = (key: string): string | undefined => {
+    if (draftErrors[key]?.length) return draftErrors[key][0];
+    if (errors.length === 0) return undefined;
+    if (key === "releaseYear" && state.basic.releaseYear === null && errors.includes("Enter a release year.")) return "Enter a release year.";
+    if (key === "runtimeMinutes" && state.basic.runtimeMinutes === null && errors.includes("Enter a runtime in minutes.")) return "Enter a runtime in minutes.";
+    for (const result of [basicIssues, mediaIssues]) {
+      if (!result.success) {
+        const issue = result.error.issues.find((item) => item.path[0] === key && errors.includes(item.message));
+        if (issue) return issue.message;
+      }
+    }
+    return undefined;
+  };
+  const fieldAccessibility = (key: string, id = key) => ({
+    "aria-invalid": Boolean(fieldError(key)),
+    "aria-describedby": fieldError(key) ? `${id}-error` : undefined,
+  });
 
   const heading =
     mode === "new"
@@ -923,6 +966,7 @@ export function SubmissionWizard({
                 <button
                   type="button"
                   onClick={() => goToStep(item.id)}
+                  disabled={busy}
                   aria-current={active ? "step" : undefined}
                   className={`flex w-full items-center gap-2.5 rounded-sm px-3 py-2.5 text-left text-[13px] transition-colors ${
                     active ? "bg-elevated text-foreground" : "text-secondary hover:bg-elevated/60 hover:text-foreground"
@@ -946,16 +990,32 @@ export function SubmissionWizard({
       {globalError ? <FormMessage message={globalError} /> : null}
       {errors.length > 0 ? (
         <Alert tone="error">
-          <p className="font-medium">Please fix the following before continuing:</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {errors.slice(0, 8).map((error) => (
-              <li key={error}>{error}</li>
-            ))}
+          <p className="font-medium">Please correct the following issues:</p>
+          <ul className="mt-2 space-y-2">
+            {errors.map((error) => {
+              const section = stepErrors.find((item) => item.messages.includes(error));
+              return (
+                <li key={error} className="flex flex-wrap items-baseline gap-x-2">
+                  {section ? (
+                    <button
+                      type="button"
+                      className="font-medium text-accent-hover underline underline-offset-2"
+                      onClick={() => { setStep(section.id); scrollToTop(); }}
+                      disabled={busy}
+                    >
+                      {section.label}
+                    </button>
+                  ) : null}
+                  <span>{error}</span>
+                </li>
+              );
+            })}
           </ul>
         </Alert>
       ) : null}
 
       <Card className="p-5 sm:p-7">
+        <p className="mb-4 text-xs text-muted">Step {step} of {STEPS.length} · Fields marked * are required for final submission.</p>
         {/* Step 1 ------------------------------------------------------------- */}
         {step === 1 ? (
           <div className="space-y-6">
@@ -964,9 +1024,10 @@ export function SubmissionWizard({
               <p className="mt-1 text-sm text-secondary">The essentials audiences see first. Only the title is required to save a draft.</p>
             </div>
 
-            <Field label="Film title" htmlFor="title" required hint={`${state.basic.title.length}/${FILM_LIMITS.titleMax}`}>
+            <Field label="Film title" htmlFor="title" error={fieldError("title")} required hint={`${state.basic.title.length}/${FILM_LIMITS.titleMax}`}>
               <Input
                 id="title"
+                  {...fieldAccessibility("title", "title")}
                 value={state.basic.title}
                 onChange={(event) => update((prev) => ({ ...prev, basic: { ...prev.basic, title: event.target.value } }))}
                 maxLength={FILM_LIMITS.titleMax}
@@ -975,9 +1036,10 @@ export function SubmissionWizard({
               />
             </Field>
 
-            <Field label="Short tagline" htmlFor="tagline" hint="Optional · one line" >
+            <Field label="Short tagline" htmlFor="tagline" error={fieldError("tagline")} hint="Optional · one line" >
               <Input
                 id="tagline"
+                  {...fieldAccessibility("tagline", "tagline")}
                 value={state.basic.tagline}
                 onChange={(event) => update((prev) => ({ ...prev, basic: { ...prev.basic, tagline: event.target.value } }))}
                 maxLength={FILM_LIMITS.taglineMax}
@@ -987,12 +1049,13 @@ export function SubmissionWizard({
 
             <Field
               label="Synopsis"
-              htmlFor="synopsis"
+              htmlFor="synopsis" error={fieldError("synopsis")}
               required
               hint={`${state.basic.synopsis.length}/${FILM_LIMITS.synopsisMax} · minimum ${FILM_LIMITS.synopsisMin}`}
             >
               <Textarea
                 id="synopsis"
+                  {...fieldAccessibility("synopsis", "synopsis")}
                 value={state.basic.synopsis}
                 onChange={(event) => update((prev) => ({ ...prev, basic: { ...prev.basic, synopsis: event.target.value } }))}
                 rows={6}
@@ -1002,13 +1065,14 @@ export function SubmissionWizard({
             </Field>
 
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Release year" htmlFor="releaseYear" required>
+              <Field label="Release year" htmlFor="releaseYear" error={fieldError("releaseYear")} hint="Upcoming releases welcome" required>
                 <Input
                   id="releaseYear"
+                  {...fieldAccessibility("releaseYear", "releaseYear")}
                   type="number"
                   inputMode="numeric"
                   min={FILM_LIMITS.minReleaseYear}
-                  max={new Date().getFullYear() + 2}
+                  max={FILM_LIMITS.maxReleaseYear}
                   value={state.basic.releaseYear ?? ""}
                   onChange={(event) =>
                     update((prev) => ({
@@ -1018,9 +1082,10 @@ export function SubmissionWizard({
                   }
                 />
               </Field>
-              <Field label="Runtime (minutes)" htmlFor="runtimeMinutes" required>
+              <Field label="Runtime (minutes)" htmlFor="runtimeMinutes" error={fieldError("runtimeMinutes")} required>
                 <Input
                   id="runtimeMinutes"
+                  {...fieldAccessibility("runtimeMinutes", "runtimeMinutes")}
                   type="number"
                   inputMode="numeric"
                   min={FILM_LIMITS.runtimeMin}
@@ -1036,9 +1101,10 @@ export function SubmissionWizard({
               </Field>
             </div>
 
-            <Field label="Primary genre" htmlFor="primaryGenre" required>
+            <Field label="Primary genre" htmlFor="primaryGenre" error={fieldError("primaryGenreId")} required>
               <NativeSelect
                 id="primaryGenre"
+                  {...fieldAccessibility("primaryGenreId", "primaryGenre")}
                 value={state.basic.primaryGenreId}
                 onChange={(event) =>
                   update((prev) => ({
@@ -1107,18 +1173,20 @@ export function SubmissionWizard({
             </fieldset>
 
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Country of production" htmlFor="country" required>
+              <Field label="Country of production" htmlFor="country" error={fieldError("country")} required>
                 <Input
                   id="country"
+                  {...fieldAccessibility("country", "country")}
                   value={state.basic.country}
                   onChange={(event) => update((prev) => ({ ...prev, basic: { ...prev.basic, country: event.target.value } }))}
                   maxLength={FILM_LIMITS.countryMax}
                   placeholder="e.g. United Kingdom"
                 />
               </Field>
-              <Field label="Primary language" htmlFor="language" required>
+              <Field label="Primary language" htmlFor="language" error={fieldError("language")} required>
                 <Input
                   id="language"
+                  {...fieldAccessibility("language", "language")}
                   value={state.basic.language}
                   onChange={(event) => update((prev) => ({ ...prev, basic: { ...prev.basic, language: event.target.value } }))}
                   maxLength={FILM_LIMITS.languageMax}
@@ -1143,7 +1211,8 @@ export function SubmissionWizard({
             <NameListField
               label="Director"
               required
-              description="One or more directors. Required for submission."
+              description="One or more directors. Required when submitting for review, not when saving your draft."
+              error={errors.find((message) => message === "Add at least one director")}
               values={state.credits.directors}
               onChange={(next) => update((prev) => ({ ...prev, credits: { ...prev.credits, directors: next } }))}
               placeholder="Director's name"
@@ -1204,6 +1273,7 @@ export function SubmissionWizard({
 
             {/* Poster */}
             <section aria-labelledby="poster-heading" className="space-y-3">
+              {fieldError("posterPath") ? <p role="alert" className="text-sm text-accent-hover">{fieldError("posterPath")}</p> : null}
               <div>
                 <h3 id="poster-heading" className="text-[13px] font-medium text-foreground">
                   Poster <span className="ml-1 text-accent-hover" aria-hidden="true">*</span>
@@ -1242,11 +1312,15 @@ export function SubmissionWizard({
                       accept="image/jpeg,image/png,image/webp"
                       className="sr-only"
                       disabled={busy}
-                      onChange={(event) => void handlePosterSelected(event.target.files?.[0])}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        void handlePosterSelected(file);
+                      }}
                     />
                   </div>
                   <p className="text-xs text-muted">
-                    {uploadingPoster ? "Uploading poster…" : state.media.posterPath ? "Poster uploaded. It will be reviewed with your submission." : "Your poster is required before you can submit."}
+                    {uploadingPoster ? "Uploading poster…" : state.media.posterPath ? "Poster uploaded. It will be reviewed with your submission." : "Your poster is required before you can submit. Enter a title and we’ll create a draft automatically when you upload."}
                   </p>
                 </div>
               </div>
@@ -1279,7 +1353,11 @@ export function SubmissionWizard({
                   accept="image/jpeg,image/png,image/webp"
                   className="sr-only"
                   disabled={busy || state.media.stills.length >= MAX_STILLS}
-                  onChange={(event) => void handleStillSelected(event.target.files?.[0])}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    void handleStillSelected(file);
+                  }}
                 />
               </div>
 
@@ -1354,11 +1432,12 @@ export function SubmissionWizard({
               </div>
               <Field
                 label="Viewing link"
-                htmlFor="viewingUrl"
+                htmlFor="viewingUrl" error={fieldError("viewingUrl")}
                 hint="Optional · YouTube, Vimeo or direct MP4/WebM link"
               >
                 <Input
                   id="viewingUrl"
+                  {...fieldAccessibility("viewingUrl", "viewingUrl")}
                   type="url"
                   inputMode="url"
                   value={state.media.viewingUrl}
@@ -1369,11 +1448,12 @@ export function SubmissionWizard({
               </Field>
               <Field
                 label="Trailer link"
-                htmlFor="trailerUrl"
+                htmlFor="trailerUrl" error={fieldError("trailerUrl")}
                 hint="Optional · YouTube or Vimeo only"
               >
                 <Input
                   id="trailerUrl"
+                  {...fieldAccessibility("trailerUrl", "trailerUrl")}
                   type="url"
                   inputMode="url"
                   value={state.media.trailerUrl}
@@ -1384,11 +1464,12 @@ export function SubmissionWizard({
               </Field>
               <Field
                 label="Official website"
-                htmlFor="officialWebsiteUrl"
+                htmlFor="officialWebsiteUrl" error={fieldError("officialWebsiteUrl")}
                 hint="Optional"
               >
                 <Input
                   id="officialWebsiteUrl"
+                  {...fieldAccessibility("officialWebsiteUrl", "officialWebsiteUrl")}
                   type="url"
                   inputMode="url"
                   value={state.media.officialWebsiteUrl}
