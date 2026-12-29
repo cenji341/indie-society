@@ -1,3 +1,5 @@
+import { Follow } from "@/components/shared/follow";
+import { followStates } from "@/lib/queries/follows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -53,6 +55,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
 
   const { filmmaker, films, series, otherCredits, profile } = data;
   const ctx = await getAuthContext();
+  const { viewerId, states } = await followStates([profile.id]);
   const avatar = publicStorageUrl("avatars", filmmaker.avatar_path);
   const siteUrl = getSiteUrl();
   const sameAs = [
@@ -149,6 +152,9 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
                 />
               </div>
 
+              <div className="mt-4">
+                <Follow counts username={profile.username} viewerId={viewerId} state={states.get(profile.id)} />
+              </div>
               <div className="mt-6 flex flex-wrap items-center gap-2">
                 <Button asChild variant="secondary" size="sm">
                   <Link href="/films">Browse films</Link>

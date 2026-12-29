@@ -170,7 +170,15 @@ const getFilmmakerByUsernameCached = cachedPublic(
 );
 
 export const getFilmmakerByUsername = cache(
-  async (username: string): Promise<FilmmakerProfilePageData | null> => getFilmmakerByUsernameCached(username),
+  async (username: string): Promise<FilmmakerProfilePageData | null> => {
+    const data = await getFilmmakerByUsernameCached(username);
+    if (!data) return null;
+    // A cached catalogue entry may outlive a ban, deletion or username change.
+    const { data: current, error } = await createPublicClient().from("filmmaker_directory")
+      .select("user_id").eq("user_id", data.profile.id).eq("username", username).maybeSingle();
+    if (error) throw new Error("Unable to check filmmaker availability.");
+    return current ? data : null;
+  },
 );
 
 export async function listAllFilmmakersForSelect(): Promise<
