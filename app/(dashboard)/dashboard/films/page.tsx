@@ -14,6 +14,7 @@ import { deleteSeriesDraftAction } from "@/lib/actions/series";
 import { listOwnerSeries } from "@/lib/queries/series";
 import { canSubmitFilms } from "@/lib/permissions/roles";
 import { MODERATION_STATUS_LABELS } from "@/lib/permissions/status";
+import { projectMatchesStatus } from "@/lib/submissions/project-status";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate, formatRuntime } from "@/lib/utils/format";
 import { firstParam } from "@/lib/validation/queries";
@@ -82,13 +83,8 @@ export default async function DashboardFilmsPage({
     ((revisionsRes.data ?? []) as Array<{ film_id: string }>).map((row) => row.film_id),
   );
 
-  const matchesStatus = (item: { moderation_status: ModerationStatus; publication_status: string }, key: string) => {
-    if (key === "all") return true;
-    if (key === "published") return item.publication_status === "published";
-    return item.moderation_status === key;
-  };
-  const filtered = allFilms.filter((film) => matchesStatus(film, tab));
-  const filteredSeries = series.filter((item) => matchesStatus(item, tab));
+  const filtered = allFilms.filter((film) => projectMatchesStatus(film, tab));
+  const filteredSeries = series.filter((item) => projectMatchesStatus(item, tab));
 
   const privatePosterPaths = allFilms
     .filter((film) => film.poster_path)
@@ -116,8 +112,8 @@ export default async function DashboardFilmsPage({
   }
 
   const countFor = (key: string) =>
-    allFilms.filter((film) => matchesStatus(film, key)).length +
-    series.filter((item) => matchesStatus(item, key)).length;
+    allFilms.filter((film) => projectMatchesStatus(film, key)).length +
+    series.filter((item) => projectMatchesStatus(item, key)).length;
 
   const canSubmit = canSubmitFilms(profile.role);
 
