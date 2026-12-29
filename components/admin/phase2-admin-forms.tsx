@@ -26,6 +26,7 @@ import {
   publishYoutubeUploadAction,
   prepareManualYoutubeUploadAction,
   confirmManualYoutubeRightsAction,
+  recordManualYoutubeQualityAction,
   queueManualYoutubeUploadAction,
   queueYoutubeUploadAction,
   refreshYoutubeDescriptionAction,
@@ -374,6 +375,76 @@ export function ManualYoutubeRightsForm({ uploadId }: { uploadId: string }) {
       </label>
       <Button type="submit" size="sm" disabled={pending}>
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Confirm rights review &amp; queue
+      </Button>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+export function ManualYoutubeQualityForm({
+  uploadId,
+  sourceResolution,
+  uploadedResolution,
+  verifiedPlaybackResolution,
+}: {
+  uploadId: string;
+  sourceResolution?: string | null;
+  uploadedResolution?: string | null;
+  verifiedPlaybackResolution?: string | null;
+}) {
+  const { state, pending, submit } = useActionSubmission(recordManualYoutubeQualityAction);
+  return (
+    <form
+      method="post"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(new FormData(event.currentTarget));
+      }}
+      className="mt-4 space-y-3 rounded-sm border border-border-subtle bg-surface/50 p-4"
+    >
+      <input type="hidden" name="uploadId" value={uploadId} />
+      <div>
+        <h4 className="text-sm font-medium text-foreground">Record quality verification before publishing</h4>
+        <p className="mt-1 text-xs leading-relaxed text-secondary">
+          Verify the downloaded file with FFprobe/FFmpeg, wait for YouTube processing, and confirm the highest playback
+          resolution offered on YouTube. Publication is blocked until source, uploaded and verified playback resolutions
+          are recorded. Do not upscale or claim a resolution that YouTube has not processed.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Source resolution" htmlFor={`yt-quality-source-${uploadId}`} hint="e.g. 1920x1080 @ 30fps">
+          <Input
+            id={`yt-quality-source-${uploadId}`}
+            name="sourceResolution"
+            defaultValue={sourceResolution ?? ""}
+            placeholder="1920x1080 @ 30fps"
+            maxLength={120}
+            required
+          />
+        </Field>
+        <Field label="Uploaded file resolution" htmlFor={`yt-quality-uploaded-${uploadId}`} hint="Actual uploaded file">
+          <Input
+            id={`yt-quality-uploaded-${uploadId}`}
+            name="uploadedResolution"
+            defaultValue={uploadedResolution ?? ""}
+            placeholder="1920x1080 @ 30fps"
+            maxLength={120}
+            required
+          />
+        </Field>
+        <Field label="Verified YouTube playback" htmlFor={`yt-quality-playback-${uploadId}`} hint="Highest playback quality">
+          <Input
+            id={`yt-quality-playback-${uploadId}`}
+            name="verifiedPlaybackResolution"
+            defaultValue={verifiedPlaybackResolution ?? ""}
+            placeholder="1920x1080 @ 30fps"
+            maxLength={120}
+            required
+          />
+        </Field>
+      </div>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Record quality verification
       </Button>
       <Feedback state={state} />
     </form>

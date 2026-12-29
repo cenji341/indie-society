@@ -311,6 +311,63 @@ describe("Manual YouTube preparation without false rights approval", () => {
       p_privacy_status: "public",
     });
     expect(verifyPublic).toBeNull();
+
+    // Publication is blocked until staff record source/uploaded/YouTube playback quality.
+    const { error: publishWithoutQuality } = await moderator.client.rpc("publish_manual_youtube_upload", { p_upload_id: uploadId });
+    expect(publishWithoutQuality).not.toBeNull();
+    expect(publishWithoutQuality?.message ?? "").toMatch(/quality/i);
+    const { error: memberQuality } = await member.client.rpc("record_youtube_upload_quality", {
+      p_upload_id: uploadId,
+      p_source_resolution: "1920x1080 @ 30fps",
+      p_uploaded_resolution: "1920x1080 @ 30fps",
+      p_verified_playback_resolution: "1920x1080 @ 30fps",
+      p_quality_metadata: {},
+    });
+    expect(memberQuality).not.toBeNull();
+    const { error: anonQuality } = await anon.rpc("record_youtube_upload_quality", {
+      p_upload_id: uploadId,
+      p_source_resolution: "1920x1080 @ 30fps",
+      p_uploaded_resolution: "1920x1080 @ 30fps",
+      p_verified_playback_resolution: "1920x1080 @ 30fps",
+      p_quality_metadata: {},
+    });
+    expect(anonQuality).not.toBeNull();
+    const { error: badQuality } = await moderator.client.rpc("record_youtube_upload_quality", {
+      p_upload_id: uploadId,
+      p_source_resolution: "",
+      p_uploaded_resolution: "1920x1080 @ 30fps",
+      p_verified_playback_resolution: "1920x1080 @ 30fps",
+      p_quality_metadata: {},
+    });
+    expect(badQuality).not.toBeNull();
+    const { error: qualityError } = await moderator.client.rpc("record_youtube_upload_quality", {
+      p_upload_id: uploadId,
+      p_source_resolution: "1920x1080 @ 30fps",
+      p_uploaded_resolution: "1920x1080 @ 30fps",
+      p_verified_playback_resolution: "1920x1080 @ 30fps",
+      p_quality_metadata: { source: "test" },
+    });
+    expect(qualityError).toBeNull();
+    const { data: qualityRow } = await admin
+      .from("youtube_uploads")
+      .select("source_resolution, uploaded_resolution, verified_playback_resolution, quality_metadata, quality_recorded_by, quality_recorded_at")
+      .eq("id", uploadId)
+      .single();
+    expect(qualityRow).toMatchObject({
+      source_resolution: "1920x1080 @ 30fps",
+      uploaded_resolution: "1920x1080 @ 30fps",
+      verified_playback_resolution: "1920x1080 @ 30fps",
+      quality_metadata: { source: "test" },
+      quality_recorded_by: moderator.id,
+    });
+    expect(qualityRow?.quality_recorded_at).toBeTruthy();
+    const { data: qualityAudit } = await admin
+      .from("moderation_audit_logs")
+      .select("action")
+      .eq("film_id", filmId)
+      .eq("action", "youtube_quality_recorded");
+    expect(qualityAudit).toHaveLength(1);
+
     const { error: publishPublic } = await moderator.client.rpc("publish_manual_youtube_upload", { p_upload_id: uploadId });
     expect(publishPublic).toBeNull();
 

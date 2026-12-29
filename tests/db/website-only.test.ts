@@ -803,6 +803,17 @@ describe("Website-only exceptions: admin-only restrictions, YouTube blocking and
     ).toBeNull();
     expect(
       (
+        await moderator.client.rpc("record_youtube_upload_quality", {
+          p_upload_id: publishedUploadId as string,
+          p_source_resolution: "1920x1080 @ 30fps",
+          p_uploaded_resolution: "1920x1080 @ 30fps",
+          p_verified_playback_resolution: "1920x1080 @ 30fps",
+          p_quality_metadata: { source: "website-only-test" },
+        })
+      ).error,
+    ).toBeNull();
+    expect(
+      (
         await moderator.client.rpc("publish_manual_youtube_upload", {
           p_upload_id: publishedUploadId as string,
         })

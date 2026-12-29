@@ -6,6 +6,7 @@ import {
   CopyTextButton,
   DisconnectYoutubeButton,
   ManualYoutubeLinkForm,
+  ManualYoutubeQualityForm,
   ManualYoutubeRightsForm,
   ManualYoutubeWorkflowButtons,
   QueueYoutubeUploadForm,
@@ -382,6 +383,15 @@ export default async function AdminYoutubePage({
                         YouTube privacy: {upload.youtube_privacy_status}
                       </span>
                     ) : null}
+                    {upload.quality_recorded_at ? (
+                      <span className="rounded-xs border border-success/40 bg-success/10 px-2 py-0.5 text-success">
+                        Quality verified: {upload.verified_playback_resolution}
+                      </span>
+                    ) : upload.upload_method === "manual" && rightsApproved ? (
+                      <span className="rounded-xs border border-warning/40 bg-warning/10 px-2 py-0.5 text-warning">
+                        Quality verification pending
+                      </span>
+                    ) : null}
                     {upload.removal_open ? <span className="rounded-xs border border-warning/40 bg-warning/10 px-2 py-0.5 text-warning">Open dispute/removal request</span> : null}
                     {upload.website_only ? (
                       <span className="rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-accent-hover">
@@ -395,7 +405,13 @@ export default async function AdminYoutubePage({
                   <p className="mt-1 text-[11px] text-muted">
                     Rights review approved: {upload.rights_approved_at ? formatDateTime(upload.rights_approved_at) : "Not recorded"}
                     {upload.channel_verified_at ? ` · Channel verified: ${formatDateTime(upload.channel_verified_at)}` : ""}
+                    {upload.quality_recorded_at ? ` · Quality recorded: ${formatDateTime(upload.quality_recorded_at)}` : ""}
                   </p>
+                  {upload.quality_recorded_at ? (
+                    <p className="mt-1 text-[11px] text-secondary">
+                      Source: {upload.source_resolution} · Uploaded: {upload.uploaded_resolution} · YouTube playback verified: {upload.verified_playback_resolution}
+                    </p>
+                  ) : null}
                   {upload.upload_error ? <p className="mt-2 text-xs text-accent-hover">Error: {upload.upload_error}</p> : null}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <CopyTextButton text={upload.title} label="Copy Title" />
@@ -485,6 +501,18 @@ export default async function AdminYoutubePage({
                     <ManualYoutubeLinkForm uploadId={upload.id} />
                   </div>
                 </div>
+              ) : null}
+              {!upload.website_only &&
+              upload.upload_method === "manual" &&
+              rightsApproved &&
+              ["ready_for_publication", "unpublished"].includes(upload.status) &&
+              !upload.quality_recorded_at ? (
+                <ManualYoutubeQualityForm
+                  uploadId={upload.id}
+                  sourceResolution={upload.source_resolution}
+                  uploadedResolution={upload.uploaded_resolution}
+                  verifiedPlaybackResolution={upload.verified_playback_resolution}
+                />
               ) : null}
               {upload.status !== "uploading" && upload.status !== "publishing" && upload.status !== "removed" ? (
                 <div className="mt-5 border-t border-border-subtle pt-4">
