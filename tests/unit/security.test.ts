@@ -67,12 +67,16 @@ describe("security headers and CSP", () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self'");
-    expect(csp).toContain("frame-src https://www.youtube-nocookie.com https://player.vimeo.com");
+    expect(csp).toContain("frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.googletagmanager.com");
     expect(csp).toContain("connect-src 'self' https://*.supabase.co");
+    expect(csp).toContain("https://www.googletagmanager.com");
+    expect(csp).toContain("https://googleads.g.doubleclick.net");
+    expect(csp).toContain("https://www.google-analytics.com");
     expect(csp).toContain("upgrade-insecure-requests");
     // No broad frame or script allowances.
     expect(csp).not.toMatch(/frame-src[^;]*\*/);
     expect(csp).not.toMatch(/script-src[^;]*\*/);
+    expect(csp).not.toContain("script-src 'self' https:");
   });
 
   it("allows development tooling only in development and omits HSTS upgrade on HTTP", () => {

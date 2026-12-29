@@ -15,6 +15,7 @@ export default function PrivacyPage() {
       eyebrow="Legal"
       title="Privacy policy"
       description="What data Indie Society collects, why, where it is stored, and the choices you have."
+      updated="29 December 2026"
     >
       <h2>1. Who is responsible for your data</h2>
       <p>
@@ -114,7 +115,7 @@ export default function PrivacyPage() {
           you and staff; other visitors see only the aggregate average and count.
         </li>
       </ul>
-      <h3>Technical data and aggregate analytics</h3>
+      <h3>Technical data, analytics and advertising measurement</h3>
       <ul>
         <li>Our infrastructure providers process standard request logs (such as IP address, browser type, timestamps and requested URLs) to deliver and secure the service.</li>
         <li>
@@ -125,6 +126,21 @@ export default function PrivacyPage() {
           text, advertising identifiers or cookies, and private areas (dashboard, submission wizard, admin,
           authentication) are excluded from page-view tracking. Submission totals may be recorded without the private path. Third-party video providers are only contacted when you choose to
           play an embedded film or trailer.
+        </li>
+        <li>
+          <strong>Google Tag Manager and Google Ads measurement:</strong> On public pages (including film,
+          series, browse, public member and filmmaker profiles, and login/signup pages), Indie Society loads
+          Google Tag Manager container <code>GTM-NBWGGMDW</code>. The container loads tags configured by the
+          operator, including Google Ads conversion measurement and, where configured, Google Analytics
+          measurement. Through those Google tags, Google may receive the page URL and title, referrer,
+          device and browser information, approximate location derived from your IP address, timestamps, and
+          cookie or similar identifiers, and may set or read first-party cookies or local storage for
+          traffic measurement and ad-conversion reporting. Passwords, authentication tokens, private
+          account fields, submission contents and private member, submission or staff dashboard pages are
+          not sent through this integration; Google Tag Manager is not initialized on the member
+          dashboard, submission wizard or staff/admin routes. Advertising personalization and remarketing
+          are not enabled by this integration without the consent handling required in the relevant
+          jurisdiction.
         </li>
         <li>
           Application errors are logged in redacted structured form (error message, route, request path
@@ -153,7 +169,20 @@ export default function PrivacyPage() {
       <h2>4. Where your data is stored and who processes it</h2>
       <ul>
         <li><strong>Supabase</strong> provides authentication, the PostgreSQL database, file storage and APIs. Data is hosted in the Supabase project region (currently US West / Oregon).</li>
-        <li><strong>Netlify</strong> provides application hosting and scheduled functions, and processes server logs and request metadata there.</li>
+        <li><strong>Cloudflare</strong> provides primary application hosting (Cloudflare Workers), edge routing and scheduled background processing, and processes standard request logs and request metadata. Netlify is retained only as a rollback host.</li>
+        <li>
+          <strong>Google LLC (Google Tag Manager, Google Ads and Google Analytics):</strong> provides tag
+          management and advertising conversion/site measurement on public pages. Google processes this data
+          under its own privacy policy at{" "}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            policies.google.com/privacy
+          </a>
+          ; you can manage ad personalization at{" "}
+          <a href="https://adssettings.google.com" target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            adssettings.google.com
+          </a>
+          . Google may process data outside your country.
+        </li>
         <li>
           <strong>YouTube and Vimeo</strong> receive requests when you play an embedded film, episode or trailer
           on Indie Society (embedded players load only after you choose to play). If a filmmaker supplies a direct
@@ -220,6 +249,11 @@ export default function PrivacyPage() {
         <li>
           <strong>Feedback and reports:</strong> You can contact staff without an account through the{" "}
           <Link href="/feedback">feedback and reporting page</Link>. Providing a reply email is optional.
+        </li>
+        <li>
+          You can block or delete cookies and local storage through your browser, and manage Google ad
+          personalization through Google Ads Settings. Blocking measurement cookies does not affect core site
+          features.
         </li>
         <li>You may have additional rights under local law (for example access, rectification, erasure, restriction, portability or objection). Indie Society does not claim certification under any particular privacy framework.</li>
       </ul>

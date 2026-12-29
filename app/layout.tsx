@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 import { SiteAnalytics } from "@/components/analytics/analytics";
+import { GoogleTagManager } from "@/components/analytics/google-tag-manager";
 import { getSiteUrl } from "@/lib/supabase/env";
 
 const inter = Inter({
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
+        <GoogleTagManager />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-sm focus:bg-elevated focus:px-4 focus:py-2 focus:text-sm focus:text-foreground"
