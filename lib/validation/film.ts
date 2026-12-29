@@ -21,6 +21,7 @@ export const FILM_LIMITS = {
   runtimeMin: 1,
   runtimeMax: 600,
   minReleaseYear: 1888,
+  maxReleaseYear: 2100,
   maxCreditsPerType: 25,
   maxStills: 8,
   maxAdditionalGenres: 4,
@@ -34,7 +35,6 @@ export const FILM_LIMITS = {
 
 export const NO_AI_DECLARATION_ERROR = AI_VISUAL_USE_REQUIRED_ERROR;
 
-const currentMaxYear = () => new Date().getFullYear() + 2;
 
 export const TITLE_FIELD = z
   .string()
@@ -63,7 +63,7 @@ export const basicInfoSchema = z.object({
     .number({ error: "Enter a release year" })
     .int("Enter a whole year")
     .min(FILM_LIMITS.minReleaseYear, "Enter a valid release year")
-    .refine((year) => year <= currentMaxYear(), "Release year is too far in the future"),
+    .max(FILM_LIMITS.maxReleaseYear, "Enter a release year of 2100 or earlier"),
   runtimeMinutes: z
     .number({ error: "Enter a runtime" })
     .int("Enter whole minutes")
@@ -277,7 +277,7 @@ export const draftSaveSchema = z.object({
     .number()
     .int()
     .min(FILM_LIMITS.minReleaseYear)
-    .refine((year) => year <= currentMaxYear())
+    .max(FILM_LIMITS.maxReleaseYear, "Enter a release year of 2100 or earlier")
     .nullable(),
   runtimeMinutes: z.number().int().min(FILM_LIMITS.runtimeMin).max(FILM_LIMITS.runtimeMax).nullable(),
   primaryGenreId: z.uuid().nullable(),
@@ -310,13 +310,19 @@ export const draftSaveSchema = z.object({
       }),
     )
     .max(FILM_LIMITS.maxStills),
-  trailerUrl: z.string().trim().max(2048),
-  viewingUrl: z.string().trim().max(2048),
-  officialWebsiteUrl: z.string().trim().max(2048),
+  trailerUrl: optionalTrailerUrlSchema,
+  viewingUrl: optionalHttpsUrlSchema("Enter a valid https:// viewing link"),
+  officialWebsiteUrl: optionalHttpsUrlSchema("Enter a valid https:// website URL"),
   declarations: declarationsSchema,
   creativeProcessNotes: creativeProcessNotesSchema.default(""),
 });
 export type DraftSaveInput = z.infer<typeof draftSaveSchema>;
+
+/** The exact schema used by the server action, including persistence metadata. */
+export const draftPayloadSchema = draftSaveSchema.extend({
+  filmId: z.uuid().optional(),
+  productionCompany: z.string().trim().max(FILM_LIMITS.productionCompanyMax),
+});
 
 /** Converts the credit form shape into normalised credit rows. */
 export function buildCreditRows(credits: CreditsInput): Array<{
@@ -380,7 +386,7 @@ export const revisionProposedDataSchema = z.object({
   title: TITLE_FIELD,
   tagline: z.string().trim().max(FILM_LIMITS.taglineMax),
   synopsis: z.string().trim().min(FILM_LIMITS.synopsisMin).max(FILM_LIMITS.synopsisMax),
-  release_year: z.number().int().min(FILM_LIMITS.minReleaseYear).refine((y) => y <= currentMaxYear()),
+  release_year: z.number().int().min(FILM_LIMITS.minReleaseYear).max(FILM_LIMITS.maxReleaseYear),
   runtime_minutes: z.number().int().min(1).max(FILM_LIMITS.runtimeMax),
   primary_genre_id: z.uuid(),
   genre_ids: z.array(z.uuid()).min(1).max(5),

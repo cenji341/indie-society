@@ -27,6 +27,7 @@ import {
   creditsSchema,
   declarationsSchema,
   draftSaveSchema,
+  draftPayloadSchema,
   mediaSchema,
   revisionProposedDataSchema,
   submissionReviewSchema,
@@ -292,7 +293,11 @@ describe("film submission validation", () => {
     expect(basicInfoSchema.safeParse({ ...basic, runtimeMinutes: 0 }).success).toBe(false);
     expect(basicInfoSchema.safeParse({ ...basic, runtimeMinutes: 601 }).success).toBe(false);
     expect(basicInfoSchema.safeParse({ ...basic, releaseYear: 1800 }).success).toBe(false);
-    expect(basicInfoSchema.safeParse({ ...basic, releaseYear: new Date().getFullYear() + 5 }).success).toBe(false);
+    for (const year of [2026, 2027, 2028, 2100]) {
+      expect(basicInfoSchema.safeParse({ ...basic, releaseYear: year }).success).toBe(true);
+    }
+    expect(basicInfoSchema.safeParse({ ...basic, releaseYear: 2101 }).success).toBe(false);
+    expect(basicInfoSchema.safeParse({ ...basic, releaseYear: 2026.5 }).success).toBe(false);
   });
 
   it("requires at least one director and optional other credits", () => {
@@ -435,6 +440,16 @@ describe("film submission validation", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) expect(parsed.data.declarations.aiVisualUse).toBe("");
     expect(draftSaveSchema.safeParse({ ...minimalDraft, title: "" }).success).toBe(false);
+
+    // Exercise the actual server action schema: incomplete credits must not
+    // prevent the first draft save (which creates the ID for the artwork).
+    const payload = { ...minimalDraft, productionCompany: "", releaseYear: 2028 };
+    expect(draftPayloadSchema.safeParse(payload).success).toBe(true);
+    expect(draftPayloadSchema.safeParse({ ...payload, releaseYear: null }).success).toBe(true);
+    expect(draftPayloadSchema.safeParse({ ...payload, releaseYear: 2101 }).success).toBe(false);
+    expect(draftPayloadSchema.safeParse({ ...payload, title: "" }).success).toBe(false);
+    expect(draftPayloadSchema.safeParse({ ...payload, viewingUrl: "http://example.com" }).success).toBe(false);
+    expect(creditsSchema.safeParse(payload.credits).success).toBe(false);
   });
 
   it("revision proposals carry a current Human-Created Film Policy AI-use disclosure", () => {

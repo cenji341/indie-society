@@ -316,7 +316,7 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
   await page.getByLabel("Film title").fill(FILM_TITLE);
   await page.getByLabel("Short tagline").fill("One last winter. One last screening.");
   await page.getByLabel("Synopsis").fill(FILM_SYNOPSIS);
-  await page.getByLabel("Release year").fill("2025");
+  await page.getByLabel("Release year").fill("2027");
   await page.getByLabel("Runtime (minutes)").fill("14");
   await page.getByLabel("Primary genre").selectOption({ label: "Drama" });
   await page.locator("label").filter({ hasText: /^Comedy$/ }).click();
@@ -326,6 +326,15 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
   // Validation prevents skipping incomplete steps.
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Credits" })).toBeVisible();
+
+  // A filmmaker may jump to artwork before entering a director. The upload
+  // must create a draft and retain its URL instead of requiring a prior save.
+  await page.getByRole("button", { name: "3 Media & links" }).click();
+  await page.locator("#posterFile").setInputFiles(path.join(FIXTURES, "poster.png"));
+  await expect(page.getByText(/Poster uploaded/)).toBeVisible({ timeout: 30_000 });
+  await page.waitForURL(/\/submit\/[0-9a-f-]{36}$/);
+  const artworkDraftUrl = page.url();
+  await page.getByRole("button", { name: "2 Credits" }).click();
 
   // Step 2 — credits.
   await page.getByRole("textbox", { name: "Director 1" }).fill("E2E Director");
@@ -339,8 +348,8 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
 
   // Step 3 — media & links.
   await expect(page.getByRole("heading", { name: "Media & links" })).toBeVisible();
-  await page.locator("#posterFile").setInputFiles(path.join(FIXTURES, "poster.png"));
-  await expect(page.getByText(/Poster uploaded/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Poster uploaded/)).toBeVisible();
+  await expect(page).toHaveURL(artworkDraftUrl);
 
   await page.locator("#stillFile").setInputFiles(path.join(FIXTURES, "still-1.png"));
   await expect(page.getByText("1/8 added")).toBeVisible({ timeout: 30_000 });
@@ -352,7 +361,7 @@ test("Workflow C — film submission with uploads, draft persistence, resume and
   await page.locator("#trailerUrl").fill(TRAILER_URL);
   await page.locator("#officialWebsiteUrl").fill("https://example.com/e2e-film");
 
-  // Save draft — creates the record and updates the URL.
+  // Save draft — persists artwork and credits on the same record.
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText(/Draft saved at/)).toBeVisible();
   await page.waitForURL(/\/submit\/[0-9a-f-]{36}$/);

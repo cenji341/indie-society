@@ -444,6 +444,11 @@ describe("Series and episode validation", () => {
   it("accepts a complete series draft and requires a real title", () => {
     expect(seriesDraftSaveSchema.safeParse({ title: "Draft only" }).success).toBe(true);
     expect(seriesDetailsSchema.safeParse(details).success).toBe(true);
+    for (const year of [2026, 2027, 2028, 2100]) {
+      expect(seriesDetailsSchema.safeParse({ ...details, releaseYear: year }).success).toBe(true);
+      expect(seriesDraftSaveSchema.safeParse({ title: "Draft only", releaseYear: year }).success).toBe(true);
+    }
+    expect(seriesDetailsSchema.safeParse({ ...details, releaseYear: 2101 }).success).toBe(false);
     expect(seriesDetailsSchema.safeParse({ ...details, synopsis: "too short" }).success).toBe(false);
     expect(seriesDetailsSchema.safeParse({ ...details, creators: [] }).success).toBe(false);
   });
