@@ -82,11 +82,13 @@ export default async function DashboardFilmsPage({
     ((revisionsRes.data ?? []) as Array<{ film_id: string }>).map((row) => row.film_id),
   );
 
-  const filtered = allFilms.filter((film) => {
-    if (tab === "all") return true;
-    if (tab === "published") return film.publication_status === "published";
-    return film.moderation_status === tab;
-  });
+  const matchesStatus = (item: { moderation_status: ModerationStatus; publication_status: string }, key: string) => {
+    if (key === "all") return true;
+    if (key === "published") return item.publication_status === "published";
+    return item.moderation_status === key;
+  };
+  const filtered = allFilms.filter((film) => matchesStatus(film, tab));
+  const filteredSeries = series.filter((item) => matchesStatus(item, tab));
 
   const privatePosterPaths = allFilms
     .filter((film) => film.poster_path)
@@ -114,11 +116,8 @@ export default async function DashboardFilmsPage({
   }
 
   const countFor = (key: string) =>
-    allFilms.filter((film) => {
-      if (key === "all") return true;
-      if (key === "published") return film.publication_status === "published";
-      return film.moderation_status === key;
-    }).length;
+    allFilms.filter((film) => matchesStatus(film, key)).length +
+    series.filter((item) => matchesStatus(item, key)).length;
 
   const canSubmit = canSubmitFilms(profile.role);
 
@@ -150,11 +149,33 @@ export default async function DashboardFilmsPage({
         ) : null}
       </header>
 
-      {series.length > 0 ? (
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="navigation" aria-label="Filter submissions by status">
+        {TABS.map((item) => {
+          const active = tab === item.key;
+          return (
+            <Link
+              key={item.key}
+              href={item.key === "all" ? "/dashboard/films" : `/dashboard/films?status=${item.key}`}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] transition-colors",
+                active
+                  ? "border-accent/60 bg-accent/10 text-foreground"
+                  : "border-border text-secondary hover:border-secondary/60 hover:text-foreground",
+              )}
+            >
+              {item.label}
+              <span className="text-[11px] text-muted">{countFor(item.key)}</span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {filteredSeries.length > 0 ? (
         <section aria-labelledby="my-series-heading" className="space-y-3">
           <h2 id="my-series-heading" className="font-display text-xl text-foreground">Series projects</h2>
           <ul className="space-y-4">
-            {series.map((item) => {
+            {filteredSeries.map((item) => {
               const posterUrl = item.poster_public_path
                 ? publicStorageUrl("series-media", item.poster_public_path)
                 : item.poster_path
@@ -186,6 +207,13 @@ export default async function DashboardFilmsPage({
                           {item.moderation_status === "approved" ? <PublicationBadge status={item.publication_status} /> : null}
                         </div>
                       </div>
+                      <p className="mt-2.5 text-xs leading-relaxed text-muted">
+                        {item.moderation_status === "draft" ? `Last saved ${formatDate(item.updated_at)}`
+                          : item.moderation_status === "pending_review" ? "Submitted and awaiting moderator review"
+                          : item.moderation_status === "changes_requested" ? "A moderator requested changes. Open the series to review feedback and resubmit."
+                          : item.moderation_status === "approved" ? (item.publication_status === "published" ? "Published and visible to viewers" : "Approved and awaiting publication")
+                          : "Reviewed. Open the series to see moderator feedback."}
+                      </p>
                       <div className="mt-4 flex flex-wrap items-center gap-2">
                         {editable ? (
                           <Button asChild size="sm"><Link href={`/submit/series/${item.id}`}>Continue editing</Link></Button>
@@ -216,29 +244,9 @@ export default async function DashboardFilmsPage({
         </section>
       ) : null}
 
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="navigation" aria-label="Filter submissions by status">
-        {TABS.map((item) => {
-          const active = tab === item.key;
-          return (
-            <Link
-              key={item.key}
-              href={item.key === "all" ? "/dashboard/films" : `/dashboard/films?status=${item.key}`}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] transition-colors",
-                active
-                  ? "border-accent/60 bg-accent/10 text-foreground"
-                  : "border-border text-secondary hover:border-secondary/60 hover:text-foreground",
-              )}
-            >
-              {item.label}
-              <span className="text-[11px] text-muted">{countFor(item.key)}</span>
-            </Link>
-          );
-        })}
-      </div>
 
-      {filtered.length === 0 && series.length === 0 ? (
+
+      {filtered.length === 0 && filteredSeries.length === 0 && allFilms.length === 0 && series.length === 0 ? (
         <EmptyState
           title="No projects yet"
           description={
@@ -258,9 +266,9 @@ export default async function DashboardFilmsPage({
             )
           }
         />
-      ) : filtered.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border p-5 text-sm text-secondary">No film projects match this status filter.</p>
-      ) : (
+      ) : filtered.length === 0 && filteredSeries.length === 0 ? (
+        <p className="rounded-md border border-dashed border-border p-5 text-sm text-secondary">No projects match this status filter.</p>
+      ) : filtered.length === 0 ? null : (
         <ul className="space-y-4">
           {filtered.map((film) => {
             const posterUrl = film.poster_public_path

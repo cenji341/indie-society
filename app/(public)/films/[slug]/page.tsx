@@ -37,10 +37,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!detail) {
     return { title: "Film not found", robots: { index: false, follow: false } };
   }
-  const { film, credits, curated } = detail;
+  const { film, credits, curated, media } = detail;
   const directors = credits.filter((credit) => credit.credit_type === "director").map((credit) => credit.person_name.trim()).filter(Boolean);
   const creator = directors.join(", ") || curated?.creator_name?.trim() || film.filmmaker_name?.trim();
-  const poster = publicStorageUrl("film-posters", film.poster_public_path);
+  const poster = publicStorageUrl("film-stills", media.find((item) => item.public_path)?.public_path ?? null)
+    ?? publicStorageUrl("film-posters", film.poster_public_path);
   const description = truncate(film.tagline?.trim() || film.synopsis.trim(), 180);
   const title = `${film.title}${film.release_year ? ` (${film.release_year})` : ""}`;
   const url = `/films/${film.slug}`;
@@ -55,7 +56,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title: shareTitle,
       description,
       url,
-      images: poster ? [{ url: poster, alt: `${film.title} poster` }] : undefined,
+      images: poster ? [{ url: poster, alt: `${film.title} artwork` }] : undefined,
     },
     twitter: {
       card: "summary_large_image",
@@ -198,6 +199,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
     { label: "Writer", names: grouped.writer ?? [] },
     { label: "Producer", names: grouped.producer ?? [] },
     { label: "Cast", names: grouped.cast ?? [] },
+    { label: "Additional credits", names: grouped.other ?? [] },
   ].filter((section) => section.names.length > 0);
 
   return (
@@ -356,7 +358,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
                   </Button>
                 ) : null}
               </div>
-              {!film.viewing_url ? (
+              {!film.viewing_url && !viewingEmbed ? (
                 <p className="mt-3 text-xs text-muted">No viewing link has been provided for this film.</p>
               ) : null}
               {film.viewing_url && !viewingEmbed ? (
@@ -880,7 +882,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
               title={`More from ${film.filmmaker_name}`}
               action={
                 <Button asChild variant="ghost" size="sm">
-                  <Link href={`/filmmakers/${film.filmmaker_username}`}>
+                  <Link href={filmmakerHref ?? "/filmmakers"}>
                     View filmmaker <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>

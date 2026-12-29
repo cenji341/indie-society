@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Check, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -13,6 +13,7 @@ export function ShareButton({
   path: string;
   size?: "sm" | "md";
 }) {
+  const inputId = useId();
   const [status, setStatus] = useState("");
   const [fallbackUrl, setFallbackUrl] = useState("");
 
@@ -48,9 +49,9 @@ export function ShareButton({
       <span role="status" className="sr-only">{status}</span>
       {fallbackUrl ? (
         <div className="absolute left-0 top-full z-20 mt-2 w-64 max-w-[80vw] rounded-sm border border-border bg-elevated p-2 shadow-xl">
-          <label className="block text-xs text-secondary" htmlFor="share-link">Select and copy this link</label>
+          <label className="block text-xs text-secondary" htmlFor={inputId}>Select and copy this link</label>
           <input
-            id="share-link"
+            id={inputId}
             aria-label="Link to share"
             className="mt-1 w-full rounded-sm border border-border bg-background px-2 py-1 text-xs text-foreground"
             value={fallbackUrl}
