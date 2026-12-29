@@ -119,6 +119,9 @@ export function UserMenu({
         <DropdownMenuItem asChild>
           <Link href={`/members/${username}`}>View public profile</Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={`/members/${username}/following`}>Following</Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={pending}

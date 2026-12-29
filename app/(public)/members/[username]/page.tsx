@@ -1,3 +1,5 @@
+import { Follow } from "@/components/shared/follow";
+import { followStates } from "@/lib/queries/follows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -11,7 +13,6 @@ import { SocialLinks } from "@/components/shared/social-links";
 import { getPublicMember } from "@/lib/queries/members";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { formatDate, getInitials, truncate } from "@/lib/utils/format";
-import { ROLE_LABELS, isRole } from "@/lib/permissions/roles";
 
 type PageProps = { params: Promise<{ username: string }> };
 
@@ -35,6 +36,7 @@ export default async function MemberProfilePage({ params }: PageProps) {
   if (!data) notFound();
 
   const { profile, films } = data;
+  const { viewerId, states } = await followStates([profile.id]);
   const avatar = publicStorageUrl("avatars", profile.avatar_path);
 
   return (
@@ -60,14 +62,17 @@ export default async function MemberProfilePage({ params }: PageProps) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="eyebrow flex items-center gap-2">
-              <span className="accent-dot" aria-hidden="true" /> {ROLE_LABELS[isRole(profile.role) ? profile.role : "member"]}
+              <span className="accent-dot" aria-hidden="true" /> {profile.role === "filmmaker" ? "Filmmaker" : "Member"}
             </span>
           </div>
-          <h1 className="display-title mt-2 text-[clamp(2.2rem,5vw,3.8rem)] text-foreground">
+          <h1 className="display-title break-words mt-2 text-[clamp(2.2rem,5vw,3.8rem)] text-foreground">
             {profile.display_name}
           </h1>
-          <p className="mt-2 text-sm text-secondary">@{profile.username}</p>
+          <p className="mt-2 break-all text-sm text-secondary">@{profile.username}</p>
 
+          <div className="mt-4">
+            <Follow counts username={profile.username} viewerId={viewerId} state={states.get(profile.id)} />
+          </div>
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-secondary">
             {profile.location ? (
               <span className="flex items-center gap-1.5">

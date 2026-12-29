@@ -128,7 +128,8 @@ export function MobileNav({
             {user ? (
               <div className="mb-3 rounded-md border border-border-subtle bg-card p-4">
                 <p className="truncate text-sm font-medium text-foreground">{user.displayName}</p>
-                <p className="truncate text-xs text-muted">@{user.username}</p>
+                <Link href={`/members/${user.username}`} className="block truncate text-sm text-secondary hover:underline" onClick={() => setOpen(false)}>@{user.username}</Link>
+                <Link href={`/members/${user.username}/following`} onClick={() => setOpen(false)} className="mt-2 inline-block py-2 text-sm hover:underline">Following</Link>
               </div>
             ) : null}
 

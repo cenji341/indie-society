@@ -1,3 +1,4 @@
+import { createPublicClient } from "@/lib/supabase/public";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -35,13 +36,19 @@ export default async function FilmsPage({
 }: {
   searchParams: Promise<RawSearchParams>;
 }) {
-  const params = parseFilmSearchParams(await searchParams);
-  const [result, genres, years, countries, languages, seriesMatches] = await Promise.all([
+  const raw = await searchParams;
+  const params = parseFilmSearchParams(raw);
+  // Catalogue search strips underscores, which are valid in exact handles.
+  const handle = typeof raw.q === "string" ? raw.q.trim().toLowerCase().replace(/^@/, "") : "";
+  const [result, genres, years, countries, languages, match, seriesMatches] = await Promise.all([
     listPublishedFilms({ ...params }),
     listGenres(),
     listPublishedYears(),
     listPublishedCountries(),
     listPublishedLanguages(),
+    handle && /^[a-z0-9_]{3,30}$/.test(handle)
+      ? createPublicClient().from("profiles").select("username").eq("username", handle).maybeSingle()
+      : null,
     params.q ? listPublishedSeries({ q: params.q, perPage: 6 }) : Promise.resolve({ series: [], total: 0, page: 1, pageCount: 1 }),
   ]);
 
@@ -59,6 +66,11 @@ export default async function FilmsPage({
           onceKey={`search:${params.q}:${params.page}`}
         />
       ) : null}
+      {match?.data && (
+        <Link href={`/members/${handle}`} className="mb-4 inline-block break-all py-2 text-sm underline underline-offset-4">
+          View @{handle}’s profile
+        </Link>
+      )}
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div>
           <nav aria-label="Catalogue type" className="mb-2 flex gap-1 text-xs">

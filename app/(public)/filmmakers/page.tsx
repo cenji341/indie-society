@@ -1,3 +1,5 @@
+import { Follow } from "@/components/shared/follow";
+import { followStates } from "@/lib/queries/follows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -26,6 +28,7 @@ export default async function FilmmakersPage({
 }) {
   const params = parseFilmmakerSearchParams(await searchParams);
   const result = await listFilmmakers(params.q, params.page);
+  const { viewerId, states, failed } = await followStates(result.filmmakers.map((entry) => entry.user_id));
   const outOfRange = result.total > 0 && result.filmmakers.length === 0 && params.page > result.pageCount;
 
   const pageHref = (page: number) => {
@@ -84,6 +87,7 @@ export default async function FilmmakersPage({
           <>
             <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {result.filmmakers.map((filmmaker) => {
+                if (!failed && !states.has(filmmaker.user_id)) return null;
                 const avatar = publicStorageUrl("avatars", filmmaker.avatar_path);
                 return (
                   <li key={filmmaker.user_id} className="min-w-0">
@@ -129,6 +133,9 @@ export default async function FilmmakersPage({
                           View profile <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                         </Link>
                       </Button>
+                      <div className="mt-2">
+                        <Follow username={filmmaker.username} viewerId={viewerId} state={states.get(filmmaker.user_id)} returnTo={pageHref(params.page)} />
+                      </div>
                     </article>
                   </li>
                 );

@@ -1,6 +1,5 @@
 import "server-only";
 import { cache } from "react";
-import { cachedPublic } from "@/lib/cache/public-content";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { Profile, PublishedFilm } from "@/types/domain";
 
@@ -9,7 +8,7 @@ export interface PublicMemberData {
   films: PublishedFilm[];
 }
 
-const getPublicMemberCached = cachedPublic(
+export const getPublicMember = cache(
   async (username: string): Promise<PublicMemberData | null> => {
     if (!/^[a-z0-9_]{3,30}$/.test(username)) return null;
     const supabase = createPublicClient();
@@ -31,10 +30,4 @@ const getPublicMemberCached = cachedPublic(
     }
     return { profile, films };
   },
-  ["public-member-by-username"],
-  { revalidate: 120, tags: ["public-filmmakers", "public-films"] },
-);
-
-export const getPublicMember = cache(
-  async (username: string): Promise<PublicMemberData | null> => getPublicMemberCached(username),
 );
