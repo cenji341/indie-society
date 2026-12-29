@@ -12,16 +12,22 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 interface PlaylistItem {
+  contentDetails?: {
+    videoId?: string;
+  };
+}
+
+interface VideoItem {
+  id?: string;
   snippet?: {
     title?: string;
     description?: string;
     publishedAt?: string;
-    resourceId?: { videoId?: string };
     thumbnails?: Record<string, { url?: string; width?: number; height?: number } | undefined>;
   };
-  contentDetails?: {
-    videoId?: string;
-    videoPublishedAt?: string;
+  status?: {
+    privacyStatus?: string;
+    uploadStatus?: string;
   };
 }
 
@@ -47,8 +53,9 @@ function pickThumbnail(thumbnails: ThumbnailMap | undefined) {
  *
  * YouTube's own RSS endpoint occasionally returns HTTP 503 for this channel,
  * which breaks automatic Discord notifications. This endpoint uses the
- * existing connected official channel OAuth token to read the public uploads
- * playlist and emits a YouTube-compatible Atom feed for MonitoRSS.
+ * existing connected official channel OAuth token to read the uploads
+ * playlist, filters to public processed videos only (never exposes private or
+ * unlisted uploads), and emits a YouTube-compatible Atom feed for MonitoRSS.
  */
 export async function GET() {
   try {
@@ -62,36 +69,56 @@ export async function GET() {
       throw new Error("Official YouTube channel id is invalid");
     }
     const uploadsPlaylistId = `UU${officialChannelId.slice(2)}`;
-    const res = await fetch(
-      `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=15&playlistId=${encodeURIComponent(uploadsPlaylistId)}`,
+    const playlistRes = await fetch(
+      `https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=25&playlistId=${encodeURIComponent(uploadsPlaylistId)}`,
       {
         headers: { Authorization: `Bearer ${accessToken}` },
         cache: "no-store",
       },
     );
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`YouTube playlistItems failed (${res.status}): ${body.slice(0, 200)}`);
+    if (!playlistRes.ok) {
+      const body = await playlistRes.text();
+      throw new Error(`YouTube playlistItems failed (${playlistRes.status}): ${body.slice(0, 200)}`);
     }
-    const data = (await res.json()) as { items?: PlaylistItem[] };
-    const videos: YoutubeFeedVideo[] = (data.items ?? [])
-      .map((item) => {
-        const snippet = item.snippet ?? {};
-        const videoId = item.contentDetails?.videoId ?? snippet.resourceId?.videoId ?? "";
+    const playlistData = (await playlistRes.json()) as { items?: PlaylistItem[] };
+    const ids = (playlistData.items ?? [])
+      .map((item) => item.contentDetails?.videoId ?? "")
+      .filter((id) => /^[A-Za-z0-9_-]{6,40}$/.test(id));
+    if (ids.length === 0) {
+      throw new Error("YouTube uploads playlist returned no videos");
+    }
+    const videosRes = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id=${ids.slice(0, 25).map(encodeURIComponent).join(",")}`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+      },
+    );
+    if (!videosRes.ok) {
+      const body = await videosRes.text();
+      throw new Error(`YouTube videos.list failed (${videosRes.status}): ${body.slice(0, 200)}`);
+    }
+    const videosData = (await videosRes.json()) as { items?: VideoItem[] };
+    const videos: YoutubeFeedVideo[] = (videosData.items ?? [])
+      .filter((video) => video.status?.privacyStatus === "public" && video.status?.uploadStatus === "processed")
+      .map((video) => {
+        const snippet = video.snippet ?? {};
         const thumbnail = pickThumbnail(snippet.thumbnails);
         return {
-          videoId,
+          videoId: video.id ?? "",
           title: snippet.title ?? "",
           description: snippet.description ?? "",
-          publishedAt: item.contentDetails?.videoPublishedAt ?? snippet.publishedAt ?? "",
+          publishedAt: snippet.publishedAt ?? "",
           thumbnailUrl: thumbnail?.url ?? null,
           thumbnailWidth: thumbnail?.width ?? null,
           thumbnailHeight: thumbnail?.height ?? null,
         };
       })
-      .filter((video) => /^[A-Za-z0-9_-]{6,40}$/.test(video.videoId));
+      .filter((video) => /^[A-Za-z0-9_-]{6,40}$/.test(video.videoId))
+      .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
+      .slice(0, 15);
     if (videos.length === 0) {
-      throw new Error("YouTube uploads playlist returned no public videos");
+      throw new Error("YouTube uploads playlist returned no public processed videos");
     }
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://indiesociety.online").replace(/\/$/, "");
     const xml = buildYoutubeAtomFeed({
