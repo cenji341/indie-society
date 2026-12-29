@@ -1,5 +1,19 @@
 const YOUTUBE_FRAME = "https://www.youtube-nocookie.com";
 const VIMEO_FRAME = "https://player.vimeo.com";
+const GTM_ORIGIN = "https://www.googletagmanager.com";
+// Google Tag Manager / Google Ads conversion and Google Analytics endpoints.
+// Keep this list explicit (no broad https: or wildcard script/frame sources).
+const GOOGLE_TAG_ORIGINS = [
+  GTM_ORIGIN,
+  "https://www.google-analytics.com",
+  "https://region1.google-analytics.com",
+  "https://region1.analytics.google.com",
+  "https://analytics.google.com",
+  "https://googleads.g.doubleclick.net",
+  "https://www.googleadservices.com",
+  "https://www.google.com",
+  "https://pagead2.googlesyndication.com",
+];
 
 /**
  * Builds the per-request Content-Security-Policy.
@@ -35,25 +49,26 @@ export function buildCsp({
     }
   }
 
-  const imgSources = ["'self'", "data:", "blob:", "https://*.supabase.co", supabaseOrigin].filter(Boolean);
+  const imgSources = ["'self'", "data:", "blob:", "https://*.supabase.co", supabaseOrigin, ...GOOGLE_TAG_ORIGINS].filter(Boolean);
   const connectSources = [
     "'self'",
     "https://*.supabase.co",
     "wss://*.supabase.co",
     supabaseOrigin,
     supabaseSocketOrigin,
+    ...GOOGLE_TAG_ORIGINS,
     ...(isDev ? ["ws:", "wss:"] : []),
   ].filter(Boolean);
 
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""} ${GTM_ORIGIN}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src ${[...new Set(imgSources)].join(" ")}`,
     "font-src 'self' data:",
     `connect-src ${[...new Set(connectSources)].join(" ")}`,
     "media-src 'self' blob: https:",
-    `frame-src ${YOUTUBE_FRAME} ${VIMEO_FRAME}`,
+    `frame-src ${YOUTUBE_FRAME} ${VIMEO_FRAME} ${GTM_ORIGIN}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
