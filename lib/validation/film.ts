@@ -29,6 +29,7 @@ export const FILM_LIMITS = {
   languageMax: 80,
   productionCompanyMax: 150,
   releaseInfoMax: 500,
+  filmmakerNoteMax: 2000,
   creativeProcessNotesMax: 2000,
   aiVisualUseExplanationMax: 2000,
 } as const;
@@ -297,6 +298,7 @@ export const draftSaveSchema = z.object({
     .max(300)
     .refine((path) => path === "" || (!path.includes("..") && !path.startsWith("/")), "Invalid poster path"),
   releaseInfo: z.string().trim().max(FILM_LIMITS.releaseInfoMax),
+  filmmakerNote: z.string().trim().max(FILM_LIMITS.filmmakerNoteMax).default(""),
   stills: z
     .array(
       z.object({
@@ -394,6 +396,7 @@ export const revisionProposedDataSchema = z.object({
   language: z.string().trim().min(1).max(FILM_LIMITS.languageMax),
   production_company: z.string().trim().max(FILM_LIMITS.productionCompanyMax),
   release_info: z.string().trim().max(FILM_LIMITS.releaseInfoMax),
+  filmmaker_note: z.string().trim().max(FILM_LIMITS.filmmakerNoteMax).optional(),
   creative_process_notes: z.string().trim().max(FILM_LIMITS.creativeProcessNotesMax),
   trailer_url: optionalTrailerUrlSchema,
   viewing_url: optionalHttpsUrlSchema(),

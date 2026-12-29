@@ -192,6 +192,7 @@ export interface PublishedFilmDetail {
   credits: FilmCredit[];
   media: FilmMediaRow[];
   curated: CuratedFilmMetadata | null;
+  filmmakerNote: string | null;
   creatorLinks: {
     websiteUrl: string | null;
     socialLinks: Record<string, string>;
@@ -210,7 +211,7 @@ const getPublishedFilmCached = cachedPublic(
     if (error || !film) return null;
 
     const typedFilm = film as unknown as PublishedFilm;
-    const [creditsRes, mediaRes, curatedRes, creatorRes] = await Promise.all([
+    const [creditsRes, mediaRes, curatedRes, creatorRes, noteRes] = await Promise.all([
       supabase
         .from("credits")
         .select("id, film_id, profile_id, person_name, credit_type, display_order, created_at")
@@ -225,6 +226,7 @@ const getPublishedFilmCached = cachedPublic(
       typedFilm.filmmaker_id && typedFilm.source_type === "filmmaker_submission"
         ? supabase.from("profiles").select("website_url, social_links").eq("id", typedFilm.filmmaker_id).maybeSingle()
         : Promise.resolve({ data: null }),
+      supabase.from("films").select("filmmaker_note").eq("id", typedFilm.id).maybeSingle(),
     ]);
 
     const credits = ((creditsRes.data ?? []) as unknown as FilmCredit[]).sort((a, b) => {
@@ -236,6 +238,7 @@ const getPublishedFilmCached = cachedPublic(
     const creator = creatorRes.data as { website_url?: string | null; social_links?: Record<string, string> | null } | null;
     return {
       film: typedFilm,
+      filmmakerNote: (noteRes.data as { filmmaker_note?: string | null } | null)?.filmmaker_note ?? null,
       credits,
       media: (mediaRes.data ?? []) as unknown as FilmMediaRow[],
       curated: (curatedRes.data ?? null) as unknown as CuratedFilmMetadata | null,

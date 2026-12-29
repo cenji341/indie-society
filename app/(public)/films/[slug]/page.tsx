@@ -81,7 +81,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
   const detail = await getPublishedFilmBySlug(slug);
   if (!detail) notFound();
 
-  const { film, credits, media, curated, creatorLinks } = detail;
+  const { film, credits, media, curated, creatorLinks, filmmakerNote } = detail;
   const ctx = await getAuthContext();
   const [related, moreFromFilmmaker, genres, favoriteIds, progress, officialYoutubeId, userRating, liveRating] = await Promise.all([
     getRelatedPublishedFilms(film, 8),
@@ -456,6 +456,13 @@ export default async function FilmDetailPage({ params }: PageProps) {
               {film.synopsis}
             </p>
           </section>
+
+          {filmmakerNote ? (
+            <section aria-labelledby="filmmaker-note-heading" className="border-t border-border-subtle pt-8">
+              <h2 id="filmmaker-note-heading" className="eyebrow text-secondary">A note from the filmmaker</h2>
+              <p className="mt-4 max-w-3xl whitespace-pre-line text-[16px] leading-relaxed text-foreground/90">{filmmakerNote}</p>
+            </section>
+          ) : null}
 
           {creditSections.length > 0 || film.production_company || film.release_info ? (
             <section aria-labelledby="credits-heading" className="border-t border-border-subtle pt-8">

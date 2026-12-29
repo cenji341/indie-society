@@ -36,6 +36,7 @@ export interface DraftPayload {
   credits: CreditsInput;
   productionCompany: string;
   releaseInfo: string;
+  filmmakerNote?: string;
   posterPath: string;
   stills: Array<{ storagePath: string; altText: string }>;
   trailerUrl: string;
@@ -154,6 +155,7 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
     language: data.language || null,
     production_company: data.productionCompany || null,
     release_info: data.releaseInfo || null,
+    ...(payload.filmmakerNote !== undefined ? { filmmaker_note: data.filmmakerNote || null } : {}),
     poster_path: data.posterPath || null,
     trailer_url: data.trailerUrl || null,
     viewing_url: data.viewingUrl || null,
@@ -378,6 +380,7 @@ export interface RevisionSubmitPayload {
   declarations: DeclarationsInput;
   productionCompany: string;
   releaseInfo: string;
+  filmmakerNote?: string;
   creativeProcessNotes: string;
   guidelinesAccepted: boolean;
   /** Required only when the revision changes AI/rights/ownership or the original disclosure is missing. */
@@ -404,6 +407,7 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
     return { ok: false, message: first?.message ?? "Please complete all required fields before submitting." };
   }
   if (payload.productionCompany.trim().length > 150) return { ok: false, message: "Production company must be 150 characters or fewer." };
+  if ((payload.filmmakerNote ?? "").trim().length > FILM_LIMITS.filmmakerNoteMax) return { ok: false, message: "Filmmaker note must be 2000 characters or fewer." };
   if (payload.releaseInfo.trim().length > 500) return { ok: false, message: "Release information must be 500 characters or fewer." };
 
   const uid = ctx.user.id;
@@ -504,6 +508,7 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
     language: basic.language,
     production_company: payload.productionCompany.trim(),
     release_info: payload.releaseInfo.trim(),
+    ...(payload.filmmakerNote !== undefined ? { filmmaker_note: payload.filmmakerNote.trim() } : {}),
     creative_process_notes: creativeProcessNotes.trim().slice(0, FILM_LIMITS.creativeProcessNotesMax),
     trailer_url: media.trailerUrl,
     viewing_url: media.viewingUrl,

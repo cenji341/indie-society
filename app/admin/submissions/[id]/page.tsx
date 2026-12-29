@@ -329,6 +329,9 @@ export default async function AdminSubmissionReviewPage({
                       <dd className="mt-0.5 text-foreground">{film.production_company}</dd>
                     </div>
                   ) : null}
+                  {film.filmmaker_note ? (
+                    <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Public filmmaker note</dt><dd className="mt-0.5 whitespace-pre-line text-foreground">{film.filmmaker_note}</dd></div>
+                  ) : null}
                   {film.release_info ? (
                     <div>
                       <dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Release information</dt>
@@ -470,6 +473,7 @@ export default async function AdminSubmissionReviewPage({
                     <dl className="min-w-0 flex-1 space-y-2.5 text-sm">
                       <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Title</dt><dd className="mt-0.5 text-foreground">{proposed.title}</dd></div>
                       <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Tagline</dt><dd className="mt-0.5 text-foreground">{proposed.tagline || "—"}</dd></div>
+                      <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Public filmmaker note</dt><dd className="mt-0.5 whitespace-pre-line text-foreground">{proposed.filmmaker_note ?? film.filmmaker_note ?? "—"}</dd></div>
                       <div><dt className="text-[11px] uppercase tracking-[0.14em] text-muted">Synopsis</dt><dd className="mt-0.5 whitespace-pre-line text-[13px] leading-relaxed text-secondary">{proposed.synopsis}</dd></div>
                       <div className="grid grid-cols-2 gap-3 text-[13px]">
                         <div><dt className="text-muted">Year / runtime</dt><dd className="text-foreground">{proposed.release_year} · {formatRuntime(proposed.runtime_minutes)}</dd></div>
