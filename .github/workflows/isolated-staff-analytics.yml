@@ -74,6 +74,8 @@ jobs:
         run: pnpm build:test
       - name: Film revision privacy and approval checks
         run: pnpm exec node scripts/run-with-env.mjs test -- vitest run tests/db/revision-policy.test.ts
+      - name: Film revision browser checks
+        run: pnpm exec node scripts/run-with-env.mjs test -- playwright test e2e/revision.spec.ts
       - name: Staff dashboard browser checks
         run: pnpm exec node scripts/run-with-env.mjs test -- playwright test e2e/staff-analytics.spec.ts
       - name: Analytics database RLS and RPC
