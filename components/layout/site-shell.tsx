@@ -1,6 +1,7 @@
 import { SiteHeader } from "./site-header";
 import { SiteFooter } from "./site-footer";
 import { SideRail } from "./side-rail";
+import { FirstVisitSignupModal } from "@/components/auth/first-visit-signup-modal";
 import { getAuthContext } from "@/lib/auth/session";
 import { publicStorageUrl } from "@/lib/utils/storage";
 import { getVerifiedDiscordInviteUrl } from "@/lib/config/community";
@@ -49,6 +50,7 @@ export async function SiteShell({ children, staffWorkspace = false }: { children
         </main>
         {!staffWorkspace && <SiteFooter />}
       </div>
+      <FirstVisitSignupModal isAuthenticated={Boolean(ctx)} />
     </div>
   );
 }
