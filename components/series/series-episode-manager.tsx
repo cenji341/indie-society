@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, Plus, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, Card } from "@/components/ui/misc";
@@ -41,6 +41,9 @@ export function SeriesEpisodeManager({
 }) {
   const firstSeason = seasons[0];
   const [seasonId, setSeasonId] = useState(firstSeason?.id ?? "");
+  const [draftEpisodeId, setDraftEpisodeId] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
   const [episodeNumber, setEpisodeNumber] = useState(firstSeason?.nextEpisodeNumber ?? 1);
   const [title, setTitle] = useState("");
   const [synopsis, setSynopsis] = useState("");
@@ -103,83 +106,97 @@ export function SeriesEpisodeManager({
       setError("Episode title is required.");
       return null;
     }
-    const season = seasons.find((item) => item.id === seasonId) ?? firstSeason;
-    const input = {
-      seasonId: season?.id,
-      seasonNumber: season?.seasonNumber ?? 1,
-      episodeNumber,
-      title: title.trim(),
-      synopsis: synopsis.trim(),
-      runtimeMinutes: runtimeMinutes ? Number(runtimeMinutes) : null,
-      releaseDate,
-      thumbnailPath,
-      viewingUrl: viewingUrl.trim(),
-      directors: split(directors),
-      writers: split(writers),
-      producers: split(producers),
-      cast: split(cast),
-      productionCompany: "",
-      rights,
-      aiVisualUse: aiVisualUse as "" | "none" | "minor_supporting" | "substantial",
-      aiVisualUseExplanation: aiExplanation,
-    };
-    const result = await saveEpisodeDraftAction(seriesId, input);
-    if (!result.ok || !result.episodeId) {
-      setError(result.error ?? "We couldn't save this episode draft.");
+    if (saveLock.current || uploading) return null;
+    saveLock.current = true;
+    setSaving(true);
+    try {
+      const season = seasons.find((item) => item.id === seasonId) ?? firstSeason;
+      const input = {
+        id: draftEpisodeId,
+        seasonId: season?.id,
+        seasonNumber: season?.seasonNumber ?? 1,
+        episodeNumber,
+        title: title.trim(),
+        synopsis: synopsis.trim(),
+        runtimeMinutes: runtimeMinutes ? Number(runtimeMinutes) : null,
+        releaseDate,
+        thumbnailPath,
+        viewingUrl: viewingUrl.trim(),
+        directors: split(directors),
+        writers: split(writers),
+        producers: split(producers),
+        cast: split(cast),
+        productionCompany: "",
+        rights,
+        aiVisualUse: aiVisualUse as "" | "none" | "minor_supporting" | "substantial",
+        aiVisualUseExplanation: aiExplanation,
+      };
+      const result = await saveEpisodeDraftAction(seriesId, input);
+      if (result.episodeId) setDraftEpisodeId(result.episodeId);
+      if (!result.ok || !result.episodeId) {
+        setError(result.error ?? (result.fieldErrors ? Object.values(result.fieldErrors).flat().join(" ") : "We couldn't save this episode draft."));
+        return null;
+      }
+      if (!submit) {
+        setSuccess("Episode draft saved. You can submit it for review once its declarations and agreement are complete.");
+        return result.episodeId;
+      }
+      const missing: string[] = [];
+      if (synopsis.trim().length < 20) missing.push("Synopsis must be at least 20 characters.");
+      if (!runtimeMinutes) missing.push("Runtime is required.");
+      if (!viewingUrl.trim()) missing.push("Viewing URL is required.");
+      if (!thumbnailPath) missing.push("Thumbnail is required.");
+      if (split(directors).length < 1) missing.push("At least one director credit is required.");
+      if (!aiVisualUse) missing.push(AI_VISUAL_USE_REQUIRED_ERROR);
+      if (!rightsDeclarationsComplete(rights)) missing.push("Confirm all required rights declarations.");
+      if (!checkbox1 || !checkbox2) missing.push("Accept both YouTube distribution agreement checkboxes.");
+      if (missing.length > 0) {
+        setError(missing.join(" "));
+        return result.episodeId;
+      }
+      const authResult = await recordWorkAuthorizationAction({
+        workType: "episode",
+        episodeId: result.episodeId,
+        checkbox1,
+        checkbox2,
+        rights,
+      });
+      if (!authResult.ok) {
+        setError(authResult.error ?? "We couldn't record the episode authorization.");
+        return result.episodeId;
+      }
+      const submitResult = await submitEpisodeForReviewAction(result.episodeId);
+      if (!submitResult.ok) {
+        setError(submitResult.message ?? "We couldn't submit the episode for review.");
+        return result.episodeId;
+      }
+      setSuccess("Episode authorized and submitted for review.");
+      setTitle("");
+      setSynopsis("");
+      setRuntimeMinutes("");
+      setReleaseDate("");
+      setViewingUrl("");
+      setDirectors("");
+      setWriters("");
+      setProducers("");
+      setCast("");
+      setThumbnailPath("");
+      setThumbnailPreview(null);
+      setRights({ ...EMPTY_RIGHTS_DECLARATIONS });
+      setAiVisualUse("");
+      setAiExplanation("");
+      setCheckbox1(false);
+      setCheckbox2(false);
+      setEpisodeNumber((n) => n + 1);
+      setDraftEpisodeId(undefined);
+      return result.episodeId;
+    } catch {
+      setError("We couldn't save or submit this episode. Check your connection and try again.");
       return null;
+    } finally {
+      saveLock.current = false;
+      setSaving(false);
     }
-    if (!submit) {
-      setSuccess("Episode draft saved. You can submit it for review once its declarations and agreement are complete.");
-      return result.episodeId;
-    }
-    const missing: string[] = [];
-    if (synopsis.trim().length < 20) missing.push("Synopsis must be at least 20 characters.");
-    if (!runtimeMinutes) missing.push("Runtime is required.");
-    if (!viewingUrl.trim()) missing.push("Viewing URL is required.");
-    if (!thumbnailPath) missing.push("Thumbnail is required.");
-    if (split(directors).length < 1) missing.push("At least one director credit is required.");
-    if (!aiVisualUse) missing.push(AI_VISUAL_USE_REQUIRED_ERROR);
-    if (!rightsDeclarationsComplete(rights)) missing.push("Confirm all required rights declarations.");
-    if (!checkbox1 || !checkbox2) missing.push("Accept both YouTube distribution agreement checkboxes.");
-    if (missing.length > 0) {
-      setError(missing.join(" "));
-      return result.episodeId;
-    }
-    const authResult = await recordWorkAuthorizationAction({
-      workType: "episode",
-      episodeId: result.episodeId,
-      checkbox1,
-      checkbox2,
-      rights,
-    });
-    if (!authResult.ok) {
-      setError(authResult.error ?? "We couldn't record the episode authorization.");
-      return result.episodeId;
-    }
-    const submitResult = await submitEpisodeForReviewAction(result.episodeId);
-    if (!submitResult.ok) {
-      setError(submitResult.message ?? "We couldn't submit the episode for review.");
-      return result.episodeId;
-    }
-    setSuccess("Episode authorized and submitted for review.");
-    setTitle("");
-    setSynopsis("");
-    setRuntimeMinutes("");
-    setReleaseDate("");
-    setViewingUrl("");
-    setDirectors("");
-    setWriters("");
-    setProducers("");
-    setCast("");
-    setThumbnailPath("");
-    setThumbnailPreview(null);
-    setRights({ ...EMPTY_RIGHTS_DECLARATIONS });
-    setAiVisualUse("");
-    setAiExplanation("");
-    setCheckbox1(false);
-    setCheckbox2(false);
-    setEpisodeNumber((n) => n + 1);
-    return result.episodeId;
   };
 
   return (
@@ -196,7 +213,7 @@ export function SeriesEpisodeManager({
       <div className="mt-5 space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Season" htmlFor="quick-ep-season">
-            <NativeSelect id="quick-ep-season" value={seasonId} onChange={(e) => setSeasonId(e.target.value)}>
+            <NativeSelect disabled={Boolean(draftEpisodeId) || saving} id="quick-ep-season" value={seasonId} onChange={(e) => setSeasonId(e.target.value)}>
               {seasons.map((season) => <option key={season.id} value={season.id}>Season {season.seasonNumber}{season.title ? `: ${season.title}` : ""}</option>)}
             </NativeSelect>
           </Field>
@@ -297,11 +314,11 @@ export function SeriesEpisodeManager({
         </fieldset>
 
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" onClick={() => void saveEpisode(false)} disabled={uploading}>
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save episode draft
+          <Button type="button" variant="secondary" onClick={() => void saveEpisode(false)} disabled={uploading || saving}>
+            {uploading || saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save episode draft
           </Button>
-          <Button type="button" onClick={() => void saveEpisode(true)} disabled={uploading}>
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Authorize &amp; submit episode
+          <Button type="button" onClick={() => void saveEpisode(true)} disabled={uploading || saving}>
+            {uploading || saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Authorize &amp; submit episode
           </Button>
         </div>
       </div>

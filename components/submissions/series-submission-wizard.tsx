@@ -281,12 +281,15 @@ export function SeriesSubmissionWizard({
           return;
         }
         const saved = await saveSeriesDraftAction(seriesDraftPayload());
+        if (saved.seriesId) {
+          setSeriesId(saved.seriesId);
+          window.history.replaceState(null, "", `/submit/series/${saved.seriesId}`);
+        }
         if (!saved.ok || !saved.seriesId) {
           setGlobalError(saved.error ?? "Save the series draft before uploading artwork.");
           return;
         }
         targetSeriesId = saved.seriesId;
-        setSeriesId(saved.seriesId);
       }
       const supabase = createClient();
       const ext = IMAGE_EXTENSIONS[file.type as AllowedImageMime];
@@ -333,8 +336,13 @@ export function SeriesSubmissionWizard({
     setGlobalError(null);
     try {
       const savedSeries = await saveSeriesDraftAction(seriesDraftPayload(seriesId));
+      if (savedSeries.seriesId) {
+        setSeriesId(savedSeries.seriesId);
+        if (!seriesId) window.history.replaceState(null, "", `/submit/series/${savedSeries.seriesId}`);
+      }
       if (!savedSeries.ok || !savedSeries.seriesId) {
-        setGlobalError(savedSeries.error ?? "We couldn't save the series draft.");
+        setStep(1);
+        setGlobalError(savedSeries.error ?? "We couldn't save the series details.");
         if (savedSeries.fieldErrors) setErrors(Object.values(savedSeries.fieldErrors).flat());
         return null;
       }
@@ -352,12 +360,14 @@ export function SeriesSubmissionWizard({
           artworkPath: season.artworkPath,
         });
         if (!result.ok) {
-          setGlobalError(result.error ?? "We couldn't save a season.");
+          setStep(3);
+          setGlobalError(`Season ${season.seasonNumber}: ${result.error ?? "We couldn't save this season."}`);
+          if (result.fieldErrors) setErrors(Object.values(result.fieldErrors).flat());
           return null;
         }
         updatedSeasons[i] = { ...season, id: result.seasonId };
+        setSeasons([...updatedSeasons]);
       }
-      setSeasons(updatedSeasons);
       const updatedEpisodes = [...episodes];
       for (let i = 0; i < updatedEpisodes.length; i++) {
         const episode = updatedEpisodes[i];
@@ -370,13 +380,17 @@ export function SeriesSubmissionWizard({
           return null;
         }
         const result = await saveEpisodeDraftAction(id, { ...parsed.data, id: episode.id, seasonId: season?.id });
+        if (result.episodeId) {
+          updatedEpisodes[i] = { ...episode, id: result.episodeId };
+          setEpisodes([...updatedEpisodes]);
+        }
         if (!result.ok || !result.episodeId) {
-          setGlobalError(result.error ?? "We couldn't save an episode draft.");
+          setStep(4);
+          setGlobalError(`S${episode.seasonNumber} E${episode.episodeNumber}: ${result.error ?? "We couldn't save this episode draft."}`);
+          if (result.fieldErrors) setErrors(Object.values(result.fieldErrors).flat());
           return null;
         }
-        updatedEpisodes[i] = { ...episode, id: result.episodeId };
       }
-      setEpisodes(updatedEpisodes);
       setDirty(false);
       const savedTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       setSavedAt(savedTime);
@@ -454,7 +468,9 @@ export function SeriesSubmissionWizard({
           rights: episode.rights,
         });
         if (!authResult.ok) {
-          setGlobalError(authResult.error ?? "We couldn't record an episode's YouTube distribution authorization.");
+          setStep(6);
+          setGlobalError(`S${episode.seasonNumber} E${episode.episodeNumber}: ${authResult.error ?? "We couldn't record this episode's YouTube distribution authorization."}`);
+          if (authResult.fieldErrors) setErrors(Object.values(authResult.fieldErrors).flat());
           return;
         }
       }
@@ -529,6 +545,8 @@ export function SeriesSubmissionWizard({
             key={item.id}
             type="button"
             onClick={() => setStep(item.id)}
+            aria-current={step === item.id ? "step" : undefined}
+            disabled={busy}
             className={`shrink-0 rounded-sm px-3 py-1.5 text-xs ${step === item.id ? "bg-elevated text-foreground" : "text-secondary hover:text-foreground"}`}
           >
             {item.id}. {item.label}
@@ -665,7 +683,11 @@ export function SeriesSubmissionWizard({
                 <div key={season.localId} className="rounded-md border border-border-subtle bg-surface/50 p-4">
                   <div className="grid gap-4 sm:grid-cols-[110px_1fr_auto] sm:items-end">
                     <Field label="Season #" htmlFor={`season-num-${season.localId}`}>
-                      <Input id={`season-num-${season.localId}`} type="number" min={1} value={season.seasonNumber} onChange={(e) => updateSeason(season.localId, (s) => ({ ...s, seasonNumber: Number(e.target.value) }))} />
+                      <Input disabled={episodes.some((ep) => ep.id && ep.seasonNumber === season.seasonNumber)} id={`season-num-${season.localId}`} type="number" min={1} value={season.seasonNumber} onChange={(e) => {
+                        const seasonNumber = Number(e.target.value);
+                        updateSeason(season.localId, (s) => ({ ...s, seasonNumber }));
+                        setEpisodes((prev) => prev.map((ep) => ep.seasonNumber === season.seasonNumber ? { ...ep, seasonNumber } : ep));
+                      }} />
                     </Field>
                     <Field label="Season title" htmlFor={`season-title-${season.localId}`} hint="Optional">
                       <Input id={`season-title-${season.localId}`} value={season.title} maxLength={150} onChange={(e) => updateSeason(season.localId, (s) => ({ ...s, title: e.target.value }))} />
@@ -714,8 +736,8 @@ export function SeriesSubmissionWizard({
                     <Button type="button" variant="ghost" size="sm" onClick={() => removeEpisode(episode.localId)} aria-label="Remove episode"><Trash2 className="h-4 w-4" /></Button>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-3">
-                    <Field label="Season" htmlFor={`ep-season-${episode.localId}`}>
-                      <NativeSelect id={`ep-season-${episode.localId}`} value={String(episode.seasonNumber)} onChange={(e) => updateEpisode(episode.localId, (ep) => ({ ...ep, seasonNumber: Number(e.target.value) }))}>
+                    <Field label="Season" htmlFor={`ep-season-${episode.localId}`} hint={episode.id ? "Season is fixed once an episode is saved." : undefined}>
+                      <NativeSelect disabled={Boolean(episode.id)} id={`ep-season-${episode.localId}`} value={String(episode.seasonNumber)} onChange={(e) => updateEpisode(episode.localId, (ep) => ({ ...ep, seasonNumber: Number(e.target.value) }))}>
                         {seasons.map((season) => <option key={season.localId} value={season.seasonNumber}>Season {season.seasonNumber}</option>)}
                       </NativeSelect>
                     </Field>
