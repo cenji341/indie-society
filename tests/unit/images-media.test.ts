@@ -98,7 +98,54 @@ const baseEnv = (images?: CloudflareImagesBinding): MediaWorkerEnv => ({
 
 const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => {}) };
 
+function fakeCache() {
+  const entries = new Map<string, Response>();
+  const cache = {
+    match: vi.fn(async (request: Request) => entries.get(request.url)?.clone()),
+    put: vi.fn(async (request: Request, response: Response) => {
+      entries.set(request.url, response.clone());
+    }),
+  };
+  vi.stubGlobal("caches", { default: cache });
+  return cache;
+}
+
 describe("Cloudflare media handler", () => {
+  it("reuses the original across widths and caches failed-transform fallbacks", async () => {
+    fakeCache();
+    const fetchMock = vi.fn(async () => jsonSourceResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const env = baseEnv(fakeImages("throw"));
+    const url = "https://local.example/media/film-stills/abc/still.png";
+    const first = await handleMediaRequest(new Request(`${url}?w=320`, { headers: { Accept: "image/webp,*/*" } }), env, ctx);
+    const second = await handleMediaRequest(new Request(`${url}?w=640`, { headers: { Accept: "image/webp" } }), env, ctx);
+    const repeat = await handleMediaRequest(new Request(`${url}?w=640&unused=1`, { headers: { Accept: "image/webp,image/png" } }), env, ctx);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(repeat.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("never caches a private or no-store upstream response", async () => {
+    const cache = fakeCache();
+    const fetchMock = vi.fn(async () => jsonSourceResponse({ headers: { "Cache-Control": "private, no-store" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const request = new Request("https://local.example/media/film-stills/abc/still.png?w=640");
+    const response = await handleMediaRequest(request, baseEnv(fakeImages("ok")), ctx);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(cache.put).not.toHaveBeenCalled();
+  });
+
+  it("keeps cached sources isolated between Supabase projects", async () => {
+    fakeCache();
+    const fetchMock = vi.fn(async () => jsonSourceResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    const request = new Request("https://local.example/media/film-stills/abc/still.png?w=640");
+    await handleMediaRequest(request, baseEnv(), ctx);
+    await handleMediaRequest(request, { NEXT_PUBLIC_SUPABASE_URL: "https://other-dev.supabase.co" }, ctx);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
   it("transforms allowed images with the Images binding and negotiates AVIF/WebP", async () => {
     const fetchMock = vi.fn(async () => jsonSourceResponse());
     vi.stubGlobal("fetch", fetchMock);
