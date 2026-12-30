@@ -153,51 +153,6 @@ export default async function HomePage() {
                 />
               ) : null}
 
-              {continueEpisodeItems.length > 0 ? (
-                <EpisodeRow
-                  id="continue-watching-episodes"
-                  eyebrow="Pick up where you left off"
-                  title="Continue Watching Series"
-                  episodes={continueEpisodeItems}
-                  progressByEpisodeId={continueEpisodeProgress}
-                  viewAllHref="/dashboard/watchlist"
-                  viewAllLabel="Your watchlist"
-                  priorityCount={2}
-                />
-              ) : null}
-
-              {featuredSeries.length > 0 ? (
-                <SeriesRow
-                  id="featured-series"
-                  title="Featured Series"
-                  series={featuredSeries}
-                  viewAllHref="/series"
-                  viewAllLabel="See all"
-                  priorityCount={2}
-                />
-              ) : null}
-
-              {newEpisodes.length > 0 ? (
-                <EpisodeRow
-                  id="new-episodes"
-                  title="New Episodes"
-                  episodes={newEpisodes}
-                  viewAllHref="/series"
-                  viewAllLabel="See all"
-                  priorityCount={2}
-                />
-              ) : null}
-
-              {recentSeries.length > 0 ? (
-                <SeriesRow
-                  id="recent-series"
-                  title="Recently Added Series"
-                  series={recentSeries}
-                  viewAllHref="/series"
-                  viewAllLabel="See all"
-                />
-              ) : null}
-
               {featured.length > 0 ? (
                 <FilmRow
                   id="featured-films"
@@ -250,6 +205,51 @@ export default async function HomePage() {
                   viewAllLabel="See all"
                 />
               ))}
+
+              {continueEpisodeItems.length > 0 ? (
+                <EpisodeRow
+                  id="continue-watching-episodes"
+                  eyebrow="Pick up where you left off"
+                  title="Continue Watching Series"
+                  episodes={continueEpisodeItems}
+                  progressByEpisodeId={continueEpisodeProgress}
+                  viewAllHref="/dashboard/watchlist"
+                  viewAllLabel="Your watchlist"
+                  priorityCount={2}
+                />
+              ) : null}
+
+              {featuredSeries.length > 0 ? (
+                <SeriesRow
+                  id="featured-series"
+                  title="Featured Series"
+                  series={featuredSeries}
+                  viewAllHref="/series"
+                  viewAllLabel="See all"
+                  priorityCount={2}
+                />
+              ) : null}
+
+              {newEpisodes.length > 0 ? (
+                <EpisodeRow
+                  id="new-episodes"
+                  title="New Episodes"
+                  episodes={newEpisodes}
+                  viewAllHref="/series"
+                  viewAllLabel="See all"
+                  priorityCount={2}
+                />
+              ) : null}
+
+              {recentSeries.length > 0 ? (
+                <SeriesRow
+                  id="recent-series"
+                  title="Recently Added Series"
+                  series={recentSeries}
+                  viewAllHref="/series"
+                  viewAllLabel="See all"
+                />
+              ) : null}
             </div>
 
             {hasSidebar ? (
