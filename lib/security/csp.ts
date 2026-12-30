@@ -1,4 +1,5 @@
-import { PRODUCTION_MEDIA_ORIGIN, STAGING_MEDIA_ORIGIN } from "@/lib/utils/public-media";
+const PRODUCTION_MEDIA_ORIGIN = "https://media.indiesociety.online";
+const STAGING_MEDIA_ORIGIN = "https://media-staging.indiesociety.online";
 
 const YOUTUBE_FRAME = "https://www.youtube-nocookie.com";
 const VIMEO_FRAME = "https://player.vimeo.com";
