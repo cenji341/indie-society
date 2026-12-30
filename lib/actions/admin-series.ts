@@ -15,6 +15,7 @@ import {
 } from "@/lib/policy/website-only";
 import { extensionOf } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
+import { copyPublishedArtwork, removePublishedArtwork } from "@/lib/media/publication-runtime";
 import type { WebsiteOnlyExceptionRow } from "@/types/domain";
 
 export interface AdminSeriesFormState {
@@ -63,8 +64,7 @@ async function copyPrivateToSeriesMedia(
   label: string,
 ): Promise<string | null> {
   const dest = `${seriesId}/${label}-${Date.now().toString(36)}.${extensionOf(fromPath) || "jpg"}`;
-  const { error } = await supabase.storage.from("submission-media").copy(fromPath, dest, { destinationBucket: "series-media" });
-  return error ? null : dest;
+  return copyPublishedArtwork(supabase, fromPath, "series-media", dest);
 }
 
 async function getSeriesWebsiteOnlyException(
@@ -123,7 +123,7 @@ async function evaluateWebsiteOnlyEpisodes(
 async function cleanupSeriesMedia(supabase: ServerSupabase, paths: string[]) {
   if (paths.length > 0) {
     try {
-      await supabase.storage.from("series-media").remove(paths);
+      await removePublishedArtwork(supabase, "series-media", paths);
     } catch {
       // Best effort cleanup; unpublished records are hidden regardless.
     }

@@ -1,3 +1,6 @@
+const PRODUCTION_MEDIA_ORIGIN = "https://media.indiesociety.online";
+const STAGING_MEDIA_ORIGIN = "https://media-staging.indiesociety.online";
+
 const YOUTUBE_FRAME = "https://www.youtube-nocookie.com";
 const VIMEO_FRAME = "https://player.vimeo.com";
 const GTM_ORIGIN = "https://www.googletagmanager.com";
@@ -50,7 +53,7 @@ export function buildCsp({
     }
   }
 
-  const imgSources = ["'self'", "data:", "blob:", "https://*.supabase.co", supabaseOrigin, ...GOOGLE_TAG_ORIGINS].filter(Boolean);
+  const imgSources = ["'self'", "data:", "blob:", "https://*.supabase.co", supabaseOrigin, PRODUCTION_MEDIA_ORIGIN, STAGING_MEDIA_ORIGIN, ...GOOGLE_TAG_ORIGINS].filter(Boolean);
   const connectSources = [
     "'self'",
     "https://*.supabase.co",

@@ -14,6 +14,7 @@ import {
 
 const TRANSFORM_CACHE_CONTROL = "public, max-age=604800, stale-while-revalidate=86400";
 const PASSTHROUGH_CACHE_CONTROL = "public, max-age=3600, stale-while-revalidate=86400";
+const SOURCE_CACHE_CONTROL = "public, max-age=3600";
 
 export interface CloudflareImageTransformationResult {
   response(options?: { headers?: HeadersInit }): Response;
@@ -58,6 +59,15 @@ export function negotiateImageFormat(acceptHeader: string, sourceContentType: st
     return sourceContentType;
   }
   return "image/jpeg";
+}
+
+// Only formats supported by the transform affect the cache key. Browser-specific
+// Accept strings and arbitrary query parameters must not fragment the cache.
+function formatPreference(accept: string): string {
+  const lower = accept.toLowerCase();
+  if (lower.includes("image/avif")) return "avif";
+  if (lower.includes("image/webp")) return "webp";
+  return "original";
 }
 
 function notFound(): Response {
@@ -124,9 +134,12 @@ export async function handleMediaRequest(
   }
 
   const accept = request.headers.get("accept") ?? "";
-  const cacheKey = new Request(`https://media-cache.internal/media/${parsed.bucket}/${parsed.segments.join("/")}?w=${width}&q=${quality}&a=${encodeURIComponent(accept.slice(0, 80))}`, {
-    method: "GET",
-  });
+  // Use the serving hostname and include the source project to isolate staging
+  // from production. Reuse the validated original across responsive widths.
+  const cachePath = `${url.origin}/media/${parsed.bucket}/${parsed.segments.map(encodeURIComponent).join("/")}`;
+  const namespace = encodeURIComponent(base);
+  const cacheKey = new Request(`${cachePath}?cache=v2&origin=${namespace}&w=${width}&q=${quality}&format=${formatPreference(accept)}`);
+  const sourceKey = new Request(`${cachePath}?cache=source-v2&origin=${namespace}`);
   const cacheStorage = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
   if (cacheStorage) {
     try {
@@ -138,9 +151,18 @@ export async function handleMediaRequest(
   }
 
   const sourceUrl = buildSupabaseMediaUrl(base, parsed.bucket, parsed.segments);
-  let upstream: Response;
+  let upstream: Response | undefined;
+  let sourceCached = false;
+  if (cacheStorage) {
+    try {
+      upstream = await cacheStorage.match(sourceKey);
+      sourceCached = Boolean(upstream);
+    } catch {
+      // Local/edge cache can be unavailable; fetch the public origin instead.
+    }
+  }
   try {
-    upstream = await fetch(sourceUrl, {
+    upstream ??= await fetch(sourceUrl, {
       method: "GET",
       headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" },
       redirect: "error",
@@ -158,8 +180,18 @@ export async function handleMediaRequest(
   const bytes = await readLimitedImageBody(upstream, MAX_IMAGE_BYTES);
   if (!bytes || !looksLikeImage(sourceType, bytes)) return notFound();
 
+  const upstreamCacheControl = upstream.headers.get("cache-control") ?? "";
+  const publiclyCacheable = !/\b(?:private|no-store|no-cache)\b/i.test(upstreamCacheControl) && !upstream.headers.has("set-cookie");
+  if (cacheStorage && publiclyCacheable && !sourceCached) {
+    const source = new Response(bytes, { headers: imageHeaders(sourceType, SOURCE_CACHE_CONTROL, false) });
+    try {
+      ctx.waitUntil(cacheStorage.put(sourceKey, source).catch(() => {}));
+    } catch {
+      // A cache failure must not break media delivery.
+    }
+  }
+
   let response: Response;
-  let transformed = false;
   if (env.IMAGES && typeof env.IMAGES.input === "function") {
     try {
       const format = negotiateImageFormat(accept, sourceType);
@@ -169,27 +201,26 @@ export async function handleMediaRequest(
       const output = transformResult.response();
       const headers = imageHeaders(
         output.headers.get("content-type") || format,
-        TRANSFORM_CACHE_CONTROL,
+        publiclyCacheable ? TRANSFORM_CACHE_CONTROL : "no-store",
         true,
       );
       response = new Response(output.body ?? bytes, { status: 200, headers });
-      transformed = true;
     } catch (error) {
       const message = error instanceof Error ? error.message.slice(0, 160) : "transform_error";
       console.warn(JSON.stringify({ level: "warn", event: "image_transform_fallback", width, format: negotiateImageFormat(accept, sourceType), error: message }));
       response = new Response(bytes, {
         status: 200,
-        headers: imageHeaders(sourceType, PASSTHROUGH_CACHE_CONTROL, true),
+        headers: imageHeaders(sourceType, publiclyCacheable ? PASSTHROUGH_CACHE_CONTROL : "no-store", true),
       });
     }
   } else {
     response = new Response(bytes, {
       status: 200,
-      headers: imageHeaders(sourceType, PASSTHROUGH_CACHE_CONTROL, true),
+      headers: imageHeaders(sourceType, publiclyCacheable ? PASSTHROUGH_CACHE_CONTROL : "no-store", true),
     });
   }
 
-  if (cacheStorage && transformed) {
+  if (cacheStorage && publiclyCacheable) {
     const cacheable = response.clone();
     try {
       ctx.waitUntil(cacheStorage.put(cacheKey, cacheable).catch(() => {}));

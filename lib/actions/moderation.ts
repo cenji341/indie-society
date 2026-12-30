@@ -22,6 +22,7 @@ import {
 } from "@/lib/policy/website-only";
 import { extensionOf } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
+import { copyPublishedArtwork, removePublishedArtwork } from "@/lib/media/publication-runtime";
 import type { FilmRow, FilmRevisionRow, WebsiteOnlyExceptionRow } from "@/types/domain";
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
@@ -80,11 +81,8 @@ async function copyToPublicBucket(
   fromPath: string,
   destBucket: "film-posters" | "film-stills",
   destPath: string,
-): Promise<boolean> {
-  const { error } = await supabase.storage
-    .from("submission-media")
-    .copy(fromPath, destPath, { destinationBucket: destBucket });
-  return !error;
+): Promise<string | null> {
+  return copyPublishedArtwork(supabase, fromPath, destBucket, destPath);
 }
 
 async function removePublicObjects(
@@ -95,7 +93,7 @@ async function removePublicObjects(
     const paths = objects.filter((object) => object.bucket === bucket).map((object) => object.path);
     if (paths.length > 0) {
       try {
-        await supabase.storage.from(bucket).remove(paths);
+        await removePublishedArtwork(supabase, bucket, paths);
       } catch {
         // Best-effort cleanup; unpublished content is already hidden from all public queries.
       }
@@ -234,8 +232,8 @@ export async function setPublicationAction(
     const copied: Array<{ bucket: "film-posters" | "film-stills"; path: string }> = [];
     const rollback = async () => removePublicObjects(supabase, copied);
 
-    const posterDest = `${film.id}/poster-${stamp}.${extensionOf(film.poster_path) || "jpg"}`;
-    if (!(await copyToPublicBucket(supabase, film.poster_path, "film-posters", posterDest))) {
+    const posterDest = await copyToPublicBucket(supabase, film.poster_path, "film-posters", `${film.id}/poster-${stamp}.${extensionOf(film.poster_path) || "jpg"}`);
+    if (!posterDest) {
       return { ok: false, message: "We couldn't prepare the public poster copy. Please try again." };
     }
     copied.push({ bucket: "film-posters", path: posterDest });
@@ -243,8 +241,8 @@ export async function setPublicationAction(
     const mediaPublic: Record<string, string> = {};
     for (let index = 0; index < media.length; index++) {
       const item = media[index];
-      const dest = `${film.id}/still-${stamp}-${index}.${extensionOf(item.storage_path) || "jpg"}`;
-      if (!(await copyToPublicBucket(supabase, item.storage_path, "film-stills", dest))) {
+      const dest = await copyToPublicBucket(supabase, item.storage_path, "film-stills", `${film.id}/still-${stamp}-${index}.${extensionOf(item.storage_path) || "jpg"}`);
+      if (!dest) {
         await rollback();
         return { ok: false, message: "We couldn't prepare the public still copies. Please try again." };
       }
@@ -523,8 +521,8 @@ export async function reviewRevisionAction(
       const rollback = async () => removePublicObjects(supabase, copied);
 
       if (data.poster_path !== film.poster_path) {
-        const dest = `${film.id}/poster-${stamp}.${extensionOf(data.poster_path) || "jpg"}`;
-        if (!(await copyToPublicBucket(supabase, data.poster_path, "film-posters", dest))) {
+        const dest = await copyToPublicBucket(supabase, data.poster_path, "film-posters", `${film.id}/poster-${stamp}.${extensionOf(data.poster_path) || "jpg"}`);
+        if (!dest) {
           return { error: "We couldn't prepare the new public poster copy. Please try again." };
         }
         posterPublic = dest;
@@ -535,8 +533,8 @@ export async function reviewRevisionAction(
       let index = 0;
       for (const item of data.media) {
         if (existingPublicMedia.has(item.storage_path)) continue;
-        const dest = `${film.id}/still-${stamp}-${index}.${extensionOf(item.storage_path) || "jpg"}`;
-        if (!(await copyToPublicBucket(supabase, item.storage_path, "film-stills", dest))) {
+        const dest = await copyToPublicBucket(supabase, item.storage_path, "film-stills", `${film.id}/still-${stamp}-${index}.${extensionOf(item.storage_path) || "jpg"}`);
+        if (!dest) {
           await rollback();
           return { error: "We couldn't prepare the new public still copies. Please try again." };
         }

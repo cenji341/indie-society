@@ -22,6 +22,7 @@ import { spawnSync } from "node:child_process";
 import { ROOT, loadEnvironment } from "./lib/env.mjs";
 
 const SECRET_KEYS = [
+  "MEDIA_PURGE_API_TOKEN",
   "SUPABASE_SERVICE_ROLE_KEY",
   "SUPABASE_SECRET_KEY",
   "CRON_SECRET",
@@ -87,6 +88,11 @@ if (isProduction) {
 }
 
 const workerName = (env.CF_WORKER_NAME ?? "indie-society").trim();
+if (env.PUBLIC_MEDIA_R2_WRITES === "true") {
+  if (!/^[a-f0-9]{32}$/i.test(env.MEDIA_PURGE_ZONE_ID ?? "") || !(env.MEDIA_PURGE_API_TOKEN ?? "").trim()) {
+    fail("R2 publication requires a configured media purge zone and scoped token.");
+  }
+}
 const secretsPath = path.join(ROOT, ".local", `cf-${target}-secrets.env`);
 console.log(
   `[cf] target=${target} worker=${workerName} env=${loaded.file.replace(ROOT, ".")} secrets_configured=${SECRET_KEYS.filter((key) => (env[key] ?? "").trim()).length}/${SECRET_KEYS.length}`,
