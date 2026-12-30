@@ -36,6 +36,58 @@ describe("copy-only media migration", () => {
     expect(first.references).toEqual(object.references);
   });
 
+  it("retries transient 404 delivery after upload with bounded backoff", async () => {
+    const png = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } }).png().toBuffer();
+    let stored: Buffer | undefined;
+    let misses = 2;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("storage/v1/object/public")) return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png" } });
+      if (!stored || misses > 0) {
+        if (stored) misses -= 1;
+        return new Response(null, { status: 404 });
+      }
+      return new Response(new Uint8Array(stored), { headers: { "Content-Type": "image/webp" } });
+    });
+    const put = vi.fn(async (_key: string, bytes: Buffer) => { stored = bytes; });
+    const sleep = vi.fn((ms: number) => {
+      void ms;
+      return Promise.resolve();
+    });
+    const result = await copyVerifiedObject(object, {
+      fetch: fetchMock,
+      put,
+      optimize: optimizePublicImage,
+      supabaseUrl: "https://isolated-dev.example",
+      target: { origin: "https://staging-media.example" },
+      retryDelays: [1, 2, 4],
+      sleep,
+    });
+    expect(result.reused).toBe(false);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([1, 2]);
+  });
+
+  it("reports a missing post-upload delivery after exhausting bounded retries", async () => {
+    const png = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } }).png().toBuffer();
+    const fetchMock = vi.fn(async (url: string) => url.includes("storage/v1/object/public")
+      ? new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png" } })
+      : new Response(null, { status: 404 }));
+    const put = vi.fn(async () => {});
+    const sleep = vi.fn(async () => {});
+    await expect(copyVerifiedObject(object, {
+      fetch: fetchMock,
+      put,
+      optimize: optimizePublicImage,
+      supabaseUrl: "https://isolated-dev.example",
+      target: { origin: "https://staging-media.example" },
+      retryDelays: [1, 2],
+      sleep,
+    })).rejects.toThrow("delivery_not_found_after_upload");
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects private assets and a corrupted public delivery", async () => {
     expect(eligibleObject({ ...object, bucket: "submission-media" })).toBe(false);
     const png = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } }).png().toBuffer();

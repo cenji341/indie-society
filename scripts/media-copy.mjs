@@ -11,6 +11,7 @@ import { readCurrentInventory, validPublicPath } from "./media-inventory.mjs";
 
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+export const DELIVERY_RETRY_DELAYS = [250, 500, 1000, 2000, 4000];
 const BUCKET_WIDTHS = { avatars: 512, "film-posters": 1000, "film-stills": 1920, "series-media": 1920 };
 const OWNER = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const R2_MARKER = /\/r2-[a-f0-9]{64}(?:-[a-f0-9-]{36})?\.webp$/i;
@@ -81,7 +82,15 @@ export async function copyVerifiedObject(object, options) {
   const reused = await check();
   if (!reused) {
     await options.put(r2Key, output);
-    if (!(await check())) throw new Error("delivery_not_found_after_upload");
+    const retryDelays = options.retryDelays ?? DELIVERY_RETRY_DELAYS;
+    const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    let delivered = await check();
+    for (const delay of retryDelays) {
+      if (delivered) break;
+      await sleep(delay);
+      delivered = await check();
+    }
+    if (!delivered) throw new Error("delivery_not_found_after_upload");
   }
   return { key: object.key, bucket: object.bucket, oldPath: object.path, newPath, oldUrl, newUrl, sha256: hash, originalBytes: original.length, optimizedBytes: output.length, reused, references: object.references };
 }
