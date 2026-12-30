@@ -20,7 +20,9 @@ const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 const INPUT_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const OWNER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
+// Browser copies are deliberately short lived so a removed film or avatar
+// cannot remain browser-cached for a year. CDN copies are explicitly purged.
+export const PUBLIC_CACHE_CONTROL = "public, max-age=300, s-maxage=86400";
 
 export const PUBLIC_MEDIA_WIDTH: Record<MediaBucket, number> = {
   avatars: 512,
@@ -45,6 +47,7 @@ export async function putPublicR2Image(options: {
   file: Blob;
   process: PublicMediaProcessor;
   quality?: number;
+  unique?: boolean;
 }): Promise<{ path: string; key: string; sha256: string; bytes: number; reused: boolean }> {
   const { bucket, mediaBucket, ownerId, file, process } = options;
   if (!OWNER.test(ownerId) || !Object.hasOwn(PUBLIC_MEDIA_WIDTH, mediaBucket)) throw new Error("Invalid public media destination.");
@@ -62,7 +65,9 @@ export async function putPublicR2Image(options: {
   const output = await readLimitedImageBody(response, MAX_OUTPUT_BYTES);
   if (!output || !looksLikeImage("image/webp", output)) throw new Error("Invalid optimized image.");
   const sha256 = await digest(output);
-  const path = `${ownerId.toLowerCase()}/r2-${sha256}.webp`;
+  // New publication attempts use a unique version even for identical bytes.
+  // Rollback must never delete another concurrent publication's shared key.
+  const path = `${ownerId.toLowerCase()}/r2-${sha256}${options.unique ? `-${crypto.randomUUID()}` : ""}.webp`;
   const key = r2ObjectKey(mediaBucket, path);
   const matches = (object: Awaited<ReturnType<PublicR2Bucket["head"]>>) => object?.size === output.byteLength && object.customMetadata?.sha256 === sha256;
   const existing = await bucket.head(key);
