@@ -2,8 +2,9 @@ import handler from "vinext/server/fetch-handler";
 import { runScheduledEmail, type EmailSchedulerEnv } from "@/lib/email/scheduled";
 import { handleMediaRequest, type MediaWorkerEnv } from "./media";
 import { canonicalProductionRedirect } from "./canonical";
+import { withPublicMediaRuntime, type PublicMediaRuntimeEnv } from "@/lib/media/publication-runtime";
 
-type WorkerEnv = EmailSchedulerEnv & MediaWorkerEnv & Record<string, unknown>;
+type WorkerEnv = EmailSchedulerEnv & MediaWorkerEnv & PublicMediaRuntimeEnv & Record<string, unknown>;
 
 interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void;
@@ -41,7 +42,7 @@ const worker = {
     if (url.pathname === "/media" || url.pathname.startsWith("/media/")) {
       return handleMediaRequest(request, env, ctx);
     }
-    return handler.fetch(request, env as never, ctx as never);
+    return withPublicMediaRuntime(env, () => handler.fetch(request, env as never, ctx as never));
   },
 
   async scheduled(_controller: ScheduledEvent, env: WorkerEnv, ctx: WorkerContext): Promise<void> {
