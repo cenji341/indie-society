@@ -1,3 +1,6 @@
+import { PRODUCTION_SUPABASE_URL } from "@/lib/config/environment";
+import { isR2PublicPath, r2PublicUrl } from "./public-media";
+
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
 function encodePath(path: string): string {
@@ -15,6 +18,7 @@ export function publicStorageUrl(
 ): string | null {
   if (!path) return null;
   if (!SUPABASE_URL) return null;
+  if (isR2PublicPath(path)) return r2PublicUrl(bucket, path, SUPABASE_URL.replace(/\/+$/, "") === PRODUCTION_SUPABASE_URL.replace(/\/+$/, ""));
   return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${encodePath(path)}`;
 }
 
