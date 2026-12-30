@@ -58,7 +58,7 @@ jobs:
           node scripts/db-push.mjs --env production --dry-run --confirm-production --backup-verified "$report" > "$RUNNER_TEMP/migration-plan.txt"
           cat "$RUNNER_TEMP/migration-plan.txt"
           pending=$(grep '^> applying ' "$RUNNER_TEMP/migration-plan.txt" || true)
-          if [ "$pending" != '> applying 20261230180000_media_reference_migration_audit.sql' ]; then
+          if [ "$pending" != '> applying 20261230190000_fix_media_switch_owner_id.sql' ]; then
             echo 'Unexpected migration plan; no migration was applied.'
             exit 1
           fi
