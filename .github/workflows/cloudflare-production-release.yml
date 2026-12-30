@@ -93,6 +93,9 @@ jobs:
           EMAIL_SCHEDULER_ENABLED: ${{ inputs.enable_email_scheduler && 'true' || 'false' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PUBLIC_MEDIA_R2_WRITES: ${{ vars.PUBLIC_MEDIA_R2_WRITES || 'false' }}
+          MEDIA_PURGE_ZONE_ID: ${{ vars.MEDIA_PURGE_ZONE_ID }}
+          MEDIA_PURGE_API_TOKEN: ${{ secrets.MEDIA_PURGE_API_TOKEN }}
           PRODUCTION_RELEASE_APPROVED: "YES"
         run: |
           if [ "${{ inputs.enable_email_scheduler }}" = "true" ]; then
