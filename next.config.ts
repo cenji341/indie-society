@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
         hostname: "*.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
+      { protocol: "https", hostname: "media.indiesociety.online", pathname: "/**" },
+      { protocol: "https", hostname: "media-staging.indiesociety.online", pathname: "/**" },
     ],
   },
   async headers() {
