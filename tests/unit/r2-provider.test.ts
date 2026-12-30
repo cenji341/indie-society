@@ -31,10 +31,20 @@ describe("R2 public media provider", () => {
     expect(first.key).toBe(second.key);
     expect(isR2PublicPath(first.path)).toBe(true);
     expect(bucket.put).toHaveBeenCalledTimes(1);
-    expect(bucket.put).toHaveBeenCalledWith(first.key, expect.any(ArrayBuffer), expect.objectContaining({ httpMetadata: { contentType: "image/webp", cacheControl: "public, max-age=31536000, immutable" } }));
+    expect(bucket.put).toHaveBeenCalledWith(first.key, expect.any(ArrayBuffer), expect.objectContaining({ httpMetadata: { contentType: "image/webp", cacheControl: "public, max-age=300, s-maxage=86400" } }));
     expect(encode).toHaveBeenCalledWith(expect.any(Uint8Array), { width: 1000, quality: 82 });
     expect(r2PublicUrl("film-posters", first.path, true)).toBe(`https://media.indiesociety.online/${first.key}`);
     expect(r2PublicUrl("film-posters", first.path, false)).toBe(`https://media-staging.indiesociety.online/${first.key}`);
+  });
+
+  it("uses distinct immutable version keys for concurrent publication attempts", async () => {
+    const { bucket } = mockBucket();
+    const options = { bucket, mediaBucket: "film-stills" as const, ownerId, file: jpeg, process: encode, unique: true };
+    const [first, second] = await Promise.all([putPublicR2Image(options), putPublicR2Image(options)]);
+    expect(first.key).not.toBe(second.key);
+    expect(first.sha256).toBe(second.sha256);
+    expect(isR2PublicPath(first.path)).toBe(true);
+    expect(isR2PublicPath(second.path)).toBe(true);
   });
 
   it("rejects invalid input and output without writing any objects", async () => {
