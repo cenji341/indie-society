@@ -11,6 +11,7 @@ import { emptyToNull } from "@/lib/validation/urls";
 import { safeRedirectPath } from "@/lib/utils/format";
 import { isAllowedImageExtension } from "@/lib/utils/storage";
 import { revalidatePublicContent } from "@/lib/cache/public-content";
+import { prepareAvatarPublication, removePublishedArtwork } from "@/lib/media/publication-runtime";
 import type { ActionResult } from "@/types/domain";
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
@@ -290,15 +291,21 @@ export async function updateAvatarAction(_prev: SettingsFormState, formData: For
 
   const supabase = await createClient();
   const previous = ctx.profile.avatar_path;
+  const prepared = await prepareAvatarPublication(supabase, parsed.data.avatarPath, ctx.user.id);
+  if (!prepared) return { error: "We couldn't prepare your profile photo. Please try again." };
   const { error } = await supabase
     .from("profiles")
-    .update({ avatar_path: parsed.data.avatarPath })
+    .update({ avatar_path: prepared })
     .eq("id", ctx.user.id);
-  if (error) return { error: "We couldn't save your photo right now. Please try again." };
+  if (error) {
+    if (prepared !== parsed.data.avatarPath) await removePublishedArtwork(supabase, "avatars", [prepared]);
+    return { error: "We couldn't save your photo right now. Please try again." };
+  }
 
-  if (previous && previous !== parsed.data.avatarPath && previous.startsWith(`${ctx.user.id}/`)) {
+  if (prepared !== parsed.data.avatarPath) await removePublishedArtwork(supabase, "avatars", [parsed.data.avatarPath]);
+  if (previous && previous !== prepared && previous.startsWith(`${ctx.user.id}/`)) {
     // Best-effort cleanup of the replaced avatar; failures are harmless.
-    await supabase.storage.from("avatars").remove([previous]);
+    await removePublishedArtwork(supabase, "avatars", [previous]);
   }
 
   revalidatePublicContent();
@@ -315,7 +322,7 @@ export async function removeAvatarAction(): Promise<SettingsFormState> {
   const { error } = await supabase.from("profiles").update({ avatar_path: null }).eq("id", ctx.user.id);
   if (error) return { error: "We couldn't remove your photo right now. Please try again." };
   if (previous && previous.startsWith(`${ctx.user.id}/`)) {
-    await supabase.storage.from("avatars").remove([previous]);
+    await removePublishedArtwork(supabase, "avatars", [previous]);
   }
   revalidatePublicContent();
   revalidatePath("/dashboard/settings");
