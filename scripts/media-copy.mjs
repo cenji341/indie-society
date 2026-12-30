@@ -72,14 +72,18 @@ export async function copyVerifiedObject(object, options) {
   const newPath = `${object.path.split("/")[0].toLowerCase()}/r2-${hash}.webp`;
   const r2Key = `${object.bucket}/${newPath}`;
   const newUrl = `${options.target.origin}/${r2Key}`;
-  const check = async () => {
-    const response = await options.fetch(newUrl, { redirect: "error", signal: AbortSignal.timeout(20000) });
+  const check = async (url = newUrl) => {
+    const response = await options.fetch(url, { redirect: "error", signal: AbortSignal.timeout(20000) });
     if (response.status === 404) { await response.body?.cancel(); return false; }
     if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "image/webp") throw new Error("delivery_verification_failed");
     if (sha(await boundedBody(response, MAX_OUTPUT_BYTES)) !== hash) throw new Error("delivery_checksum_mismatch");
     return true;
   };
-  const reused = await check();
+  // Probe with a unique query so a pre-upload miss can never poison the public
+  // URL's edge cache with a 404 before the object exists.
+  const probeUrl = new URL(newUrl);
+  probeUrl.searchParams.set("probe", `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const reused = await check(probeUrl.toString());
   if (!reused) {
     await options.put(r2Key, output);
     const retryDelays = options.retryDelays ?? DELIVERY_RETRY_DELAYS;

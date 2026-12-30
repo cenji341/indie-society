@@ -88,6 +88,34 @@ describe("copy-only media migration", () => {
     expect(sleep).toHaveBeenCalledTimes(2);
   });
 
+  it("does not request the clean public URL before upload, avoiding cached 404 poisoning", async () => {
+    const png = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } }).png().toBuffer();
+    let stored: Buffer | undefined;
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url.includes("storage/v1/object/public")) return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png" } });
+      return stored
+        ? new Response(new Uint8Array(stored), { headers: { "Content-Type": "image/webp" } })
+        : new Response(null, { status: 404 });
+    });
+    const put = vi.fn(async (_key: string, bytes: Buffer) => { stored = bytes; });
+    await copyVerifiedObject(object, {
+      fetch: fetchMock,
+      put,
+      optimize: optimizePublicImage,
+      supabaseUrl: "https://isolated-dev.example",
+      target: { origin: "https://staging-media.example" },
+    });
+    const cleanUrl = calls.find((url) => url.startsWith("https://staging-media.example/") && !url.includes("probe="));
+    const firstCleanIndex = calls.findIndex((url) => url === cleanUrl);
+    const putIndex = fetchMock.mock.invocationCallOrder[0];
+    expect(cleanUrl).toBeDefined();
+    expect(calls.slice(0, firstCleanIndex).every((url) => !url.startsWith("https://staging-media.example/") || url.includes("probe="))).toBe(true);
+    expect(firstCleanIndex).toBeGreaterThanOrEqual(2);
+    expect(putIndex).toBeGreaterThan(0);
+  });
+
   it("rejects private assets and a corrupted public delivery", async () => {
     expect(eligibleObject({ ...object, bucket: "submission-media" })).toBe(false);
     const png = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } }).png().toBuffer();
