@@ -1,0 +1,110 @@
+name: Isolated R2 copy and catalogue verification
+on:
+  push:
+    branches: [feature/r2-media-preparation]
+    paths: ['.github/workflows/isolated-media-copy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: isolated-r2-copy
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: cloudflare-staging
+    env:
+      APP_ENV: development
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+      SUPABASE_PROJECT_REF: uyjtemlieyigayejfjkh
+      NEXT_PUBLIC_SITE_URL: https://indie-society-staging.crazzycarter341.workers.dev
+      EMAIL_DELIVERY_MODE: disabled
+      EMAIL_SCHEDULER_ENABLED: "false"
+      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+      R2_COPY_API_TOKEN: ${{ secrets.R2_COPY_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.30.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Copy one synthetic public avatar and verify actual CDN and rollback
+        run: |
+          node --input-type=module <<'JS'
+          import { createClient } from '@supabase/supabase-js';
+          import { createRequire } from 'node:module';
+          import { randomUUID } from 'node:crypto';
+          import { spawnSync } from 'node:child_process';
+          import { mkdir, writeFile, readFile } from 'node:fs/promises';
+          import { loadEnvironment, DEV_SUPABASE_PROJECT_REF } from './scripts/lib/env.mjs';
+          import { readCurrentInventory } from './scripts/media-inventory.mjs';
+          const { env, projectRef } = loadEnvironment('development');
+          if (projectRef !== DEV_SUPABASE_PROJECT_REF || env.NEXT_PUBLIC_SUPABASE_URL !== 'https://uyjtemlieyigayejfjkh.supabase.co') throw Error('Refusing non-isolated project');
+          if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.R2_COPY_API_TOKEN || !env.CLOUDFLARE_ACCOUNT_ID) throw Error('Missing isolated credentials');
+          const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {auth: {persistSession: false, autoRefreshToken: false}});
+          const sharp = createRequire(createRequire(import.meta.url).resolve('next/package.json'))('sharp');
+          const id = randomUUID();
+          const dir = '.local/media-migration';
+          const manifest = dir + '/staging-fixture.json';
+          const checkpoint = dir + '/staging-fixture.copy.json';
+          const run = (script, args) => {
+            const r = spawnSync(process.execPath, [script, ...args], {stdio: 'inherit', env: process.env});
+            if (r.status !== 0) throw Error(script + ' failed');
+          };
+          let uid, key;
+          try {
+            const {data, error} = await admin.auth.admin.createUser({email: 'test_r2_' + id + '@indiesociety.test', password: randomUUID(), email_confirm: true, user_metadata: {display_name: 'R2 staging test'}});
+            if (error || !data.user) throw Error('Isolated synthetic user creation failed');
+            uid = data.user.id;
+            key = uid + '/r2-fixture.png';
+            const source = await sharp({create:{width: 128,height: 128,channels:4,background:{r:130,g:190,b:210,alpha:1}}}).png().toBuffer();
+            const up = await admin.storage.from('avatars').upload(key, source, {contentType: 'image/png', upsert:false});
+            if (up.error) throw Error('Synthetic avatar upload failed');
+            const updated = await admin.from('profiles').update({avatar_path:key,email_notifications_enabled:false}).eq('id',uid);
+            if (updated.error) throw Error('Synthetic avatar reference failed');
+            const inventory = await readCurrentInventory(env);
+            const objects = inventory.objects.filter(x => x.key === 'avatars/'+key && x.references.length===1 && x.references[0].id===uid);
+            if (objects.length !== 1) throw Error('Synthetic published avatar not visible to anonymous inventory');
+            await mkdir(dir,{recursive:true});
+            await writeFile(manifest, JSON.stringify({version:1, environment:'development',projectRef,generatedAt:new Date().toISOString(),objects,rejected:[]}), {mode:0o600});
+            run('scripts/media-copy.mjs',['--manifest',manifest,'--copy']);
+            const state = JSON.parse(await readFile(checkpoint,'utf8'));
+            if (state.completed.length !== 1 || state.failures.length) throw Error('Expected one verified R2 copy');
+            const {newUrl, optimizedBytes} = state.completed[0];
+            const first = await fetch(newUrl, {redirect:'error'});
+            const cache = first.headers.get('cache-control') ?? '';
+            await first.arrayBuffer();
+            if (!first.ok || !/\bpublic\b/i.test(cache) || !/(?:^|,\s*)max-age=300(?:,|$)/i.test(cache) || !/(?:^|,\s*)s-maxage=86400(?:,|$)/i.test(cache)) throw Error('R2 HTTP cache metadata not verified');
+            const second = await fetch(newUrl, {redirect:'error'});
+            const bytes = await second.arrayBuffer();
+            if (!second.ok || bytes.byteLength !== optimizedBytes) throw Error('R2 second delivery failed');
+            console.log('Isolated R2 CDN delivery and cache metadata verified; cache status: ' + (second.headers.get('cf-cache-status') ?? 'not reported'));
+            run('scripts/media-switch.mjs',['--checkpoint',checkpoint,'--apply']);
+            run('scripts/media-switch.mjs',['--checkpoint',checkpoint,'--rollback']);
+          } finally {
+            if (uid && key) {
+              const cleared = await admin.from('profiles').update({avatar_path:null}).eq('id',uid);
+              if (cleared.error) console.warn('Synthetic dev profile cleanup failed');
+              const removed = await admin.storage.from('avatars').remove([key]);
+              if (removed.error) console.warn('Synthetic dev source cleanup failed');
+              const deleted = await admin.auth.admin.deleteUser(uid);
+              if (deleted.error) console.warn('Synthetic dev user cleanup failed');
+            }
+          }
+          JS
+      - name: Retain verified isolated switch reports
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-isolated-media-reports
+          path: .local/media-migration/switch-*.json
+          include-hidden-files: true
+          retention-days: 7
