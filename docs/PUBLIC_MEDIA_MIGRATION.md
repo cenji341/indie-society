@@ -100,23 +100,54 @@ node scripts/media-copy.mjs --manifest .local/media-migration/<production-manife
 node scripts/media-copy.mjs --manifest .local/media-migration/<production-manifest>.json --copy --confirm-production-copy
 ```
 
-`lib/media/r2-provider.ts` is a tested foundation for the eventual Worker
-binding and upload processor. `lib/utils/public-media.ts` defines direct
-versioned references. Existing Supabase paths remain supported. Neither the
-provider nor the copy checkpoint changes live reference data automatically.
+The Worker now has a separate R2 binding for staging and production.
+`lib/media/publication-runtime.ts` integrates film publication, revision
+approval, series/episode publication and avatars with the R2 image processor.
+New writes are **disabled by default**: enable `PUBLIC_MEDIA_R2_WRITES=true`
+only after configuring the environment-scoped `MEDIA_PURGE_API_TOKEN` and
+`MEDIA_PURGE_ZONE_ID` and verifying isolated staging. Unique publication
+versions prevent rollback from deleting concurrent publication copies.
+The existing private submission store and authorization flow remain intact.
+R2 output uses a short browser cache (300 seconds) and a one-day shared cache,
+with exact-URL CDN purge on cleanup. The reference check refuses deletion on
+query errors or remaining references. Failed cleanup is logged for retries.
+Existing Supabase image paths still work while writes are disabled.
+
+The new `media_reference_migration_audit` table and service-role-only RPC
+are additive, and must be applied and verified in isolated dev first. The
+switch script defaults to a zero-write dry run and checks anonymous catalogue
+references, actual R2 bytes, cache metadata and checksums immediately before
+the audited compare-and-swap RPC. If any reference has changed, the entire
+transaction fails. Rollback uses the same reviewed copy checkpoint in reverse;
+it refuses to restore paths if the work is no longer publicly referenced.
+
+```powershell
+node scripts/media-switch.mjs --checkpoint .local/media-migration/<dev-manifest>.copy.json
+node scripts/media-switch.mjs --checkpoint .local/media-migration/<dev-manifest>.copy.json --apply
+# Only after staging, real CDN checks, app deployment, approved migration,
+# and fresh encrypted production backup verification:
+node scripts/media-switch.mjs --checkpoint .local/media-migration/<production-manifest>.copy.json --apply --confirm-production --backup-verified <report> --staging-verified <staging-switch-report>
+```
+
+The production reference switch requires `PRODUCTION_MIGRATION_APPROVED=YES`,
+an existing passing backup report less than 24 hours old and a verified
+isolated staging switch report. Verify catalogue cache refresh after the switch.
+Original Supabase objects are preserved, including on rollback.
 
 ## Release blockers and remaining work
 
 - Restore isolated dev/test/staging environment files and ops configuration
   securely; no `.env.local`, no production keys in non-production profiles.
-- Wire and exercise the Worker binding and final upload processor through all
-  film, series, episode, avatar and moderation workflows. Private uploads stay
-  private. Implement reference-aware deletion and explicit CDN purge for revoked
-  public media; never delete an object used by another record.
+- Exercise the integrated Worker binding and upload processor through all
+  film, series, episode, avatar and moderation workflows on isolated staging.
+  Confirm real reference-aware deletion and exact CDN purge; investigate any
+  cleanup-failed events before enabling production writes.
 - Verify copy API cache metadata and direct CDN delivery on staging; do not
   switch any database references until all published flows and rollback pass.
-- Implement reviewed compare-and-swap reference updates with audit entries and
-  a verified encrypted backup. Original Supabase files remain in place.
+- Apply and exercise the additive audit migration on isolated dev; verify the
+  service-role RPC succeeds, fails atomically on stale references, and denies
+  anonymous/authenticated calls. Verify encrypted production backup before any
+  actual production migration. Original Supabase files remain in place.
 - Test a staged application release including real desktop/mobile browser
   rendering, then merge/deploy only through the existing approved workflow with
   the email scheduler enabled. Do not treat a draft PR as a production release.
