@@ -75,7 +75,14 @@ jobs:
             if (objects.length !== 1) throw Error('Synthetic published avatar not visible to anonymous inventory');
             await mkdir(dir,{recursive:true});
             await writeFile(manifest, JSON.stringify({version:1, environment:'development',projectRef,generatedAt:new Date().toISOString(),objects,rejected:[]}), {mode:0o600});
-            run('scripts/media-copy.mjs',['--manifest',manifest,'--copy']);
+            try { run('scripts/media-copy.mjs',['--manifest',manifest,'--copy']); }
+            catch (error) {
+              try {
+                const failed = JSON.parse(await readFile(checkpoint,'utf8'));
+                console.log('Copy failure categories: ' + failed.failures.map(x => /^[a-z_]+(?:\d+)?$/.test(x.reason) ? x.reason : 'other_failure').join(', '));
+              } catch { console.log('No copy checkpoint was created'); }
+              throw error;
+            }
             const state = JSON.parse(await readFile(checkpoint,'utf8'));
             if (state.completed.length !== 1 || state.failures.length) throw Error('Expected one verified R2 copy');
             const {newUrl, optimizedBytes} = state.completed[0];
