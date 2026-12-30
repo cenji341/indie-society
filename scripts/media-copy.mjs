@@ -13,7 +13,7 @@ const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 const BUCKET_WIDTHS = { avatars: 512, "film-posters": 1000, "film-stills": 1920, "series-media": 1920 };
 const OWNER = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const R2_MARKER = /\/r2-[a-f0-9]{64}\.webp$/i;
+const R2_MARKER = /\/r2-[a-f0-9]{64}(?:-[a-f0-9-]{36})?\.webp$/i;
 const require = createRequire(import.meta.url);
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -131,7 +131,7 @@ async function main() {
         fetch, optimize: optimizePublicImage, supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL, target,
         put: async (key, bytes) => {
           const endpoint = `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${target.name}/objects/${key.split("/").map(encodeURIComponent).join("/")}`;
-          const response = await fetch(endpoint, { method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable" }, body: bytes, redirect: "error", signal: AbortSignal.timeout(30000) });
+          const response = await fetch(endpoint, { method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "image/webp", "Cache-Control": "public, max-age=300, s-maxage=86400" }, body: bytes, redirect: "error", signal: AbortSignal.timeout(30000) });
           if (!response.ok) throw new Error(`r2_upload_http_${response.status}`);
           await response.body?.cancel();
         },
