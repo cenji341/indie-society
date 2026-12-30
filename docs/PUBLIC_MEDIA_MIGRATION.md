@@ -54,6 +54,10 @@ Both buckets were empty when checked. The existing apex, email, auth, cron and
 Supabase storage were not changed. The production `/api/health` response
 reported `status: ok`, `environment: production`, database and email healthy.
 The shell smoke command could not fetch external sites in this workspace.
+The zone-level Browser Cache TTL setting was changed from 4 hours (14400) to
+`0` (Respect Existing Headers) so the R2 object metadata (`public,
+max-age=300, s-maxage=86400`) is served unchanged by the custom domains;
+production HTML remains `no-store`.
 
 The dashboard confirmed 10 GB-month, 1 million Class A operations and 10
 million Class B operations per month included for Standard, with free internet
@@ -134,23 +138,50 @@ an existing passing backup report less than 24 hours old and a verified
 isolated staging switch report. Verify catalogue cache refresh after the switch.
 Original Supabase objects are preserved, including on rollback.
 
-## Release blockers and remaining work
+## Verification status (30 December 2026)
 
-- Restore isolated dev/test/staging environment files and ops configuration
-  securely; no `.env.local`, no production keys in non-production profiles.
-- Exercise the integrated Worker binding and upload processor through all
-  film, series, episode, avatar and moderation workflows on isolated staging.
-  Confirm real reference-aware deletion and exact CDN purge; investigate any
-  cleanup-failed events before enabling production writes.
-- Verify copy API cache metadata and direct CDN delivery on staging; do not
-  switch any database references until all published flows and rollback pass.
-- Apply and exercise the additive audit migration on isolated dev; verify the
-  service-role RPC succeeds, fails atomically on stale references, and denies
-  anonymous/authenticated calls. Verify encrypted production backup before any
-  actual production migration. Original Supabase files remain in place.
-- Test a staged application release including real desktop/mobile browser
-  rendering, then merge/deploy only through the existing approved workflow with
-  the email scheduler enabled. Do not treat a draft PR as a production release.
+Completed and verified on isolated environments:
+
+- Disposable Supabase migration, RLS/privilege, atomic switch and rollback
+  tests passed (`Isolated public media database verification`, run
+  `52808158362`).
+- Additive migration `20261230180000_media_reference_migration_audit.sql` was
+  applied to the isolated development project `uyjtemlieyigayejfjkh`; the dev
+  RPC/RLS integration test passed (anonymous and authenticated callers denied;
+  stale two-reference batch rolled back; audited switch and rollback
+  verified).
+- Real R2 copy/CDN verification passed in `Isolated R2 copy and catalogue
+  verification`, run `52817492708`: one synthetic public avatar was uploaded,
+  resized to WebP, copied to the staging R2 bucket, verified by checksum over
+  public HTTPS with delivered cache metadata (`public, max-age=300,
+  s-maxage=86400`, cf-cache-status HIT), switched via the audited RPC, and
+  rolled back. The synthetic dev user/source object was cleaned up. The
+  pre-upload probe uses a unique query string so a 404 miss cannot poison the
+  public URL cache; a cached 404 caused the earlier
+  `delivery_not_found_after_upload` failures.
+- Staging Worker `indie-society-staging` was deployed from commit `9f26456`;
+  staging smoke passed 19/19 and browser verification passed public pages,
+  homepage film-before-series ordering, search/browse, playback, member follow/
+  unfollow and following list, watchlist page, filmmaker dashboard and
+  submission entry, moderator/admin dashboards, first-visit popup, mobile
+  layouts, image delivery, and 404 handling. No console or page errors occurred.
+  Google/Discord OAuth button initiation redirected to the providers; full
+  external OAuth login and email delivery were not exercised in staging.
+
+Remaining blockers before enabling R2 writes or switching production references:
+
+- Configure an environment-scoped `MEDIA_PURGE_ZONE_ID` and
+  `MEDIA_PURGE_API_TOKEN` with Zone Cache Purge permission in the staging and
+  production GitHub environments. The current account-level deployment token
+  cannot purge zone cache (HTTP 401 on `/purge_cache`), so
+  `PUBLIC_MEDIA_R2_WRITES` remains `false` and production references remain on
+  Supabase Storage. Without purge, deleted or replaced R2 objects could remain
+  reachable at the CDN cache; the cleanup guard intentionally refuses to
+  pretend cleanup succeeded.
+- Exercise the integrated Worker URL-writing publication/avatar paths with
+  real R2 writes and exact CDN purge on staging before enabling production
+  writes, then take and verify a fresh encrypted production backup and perform
+  the approved production reference copy/switch and staged rollback.
 - Track cached/uncached egress and log ingestion daily until Jan 28, and review
   R2 storage and operation counts after deployment. Billing-cycle totals cannot
   be reversed; measure the new daily consumption rate. Do not assume the grace
