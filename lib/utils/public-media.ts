@@ -1,6 +1,6 @@
 import { isMediaBucket, type MediaBucket } from "./images";
 
-const R2_PATH = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/r2-([a-f0-9]{64})\.webp$/i;
+const R2_PATH = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/r2-([a-f0-9]{64})(?:-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})?\.webp$/i;
 export const PRODUCTION_MEDIA_ORIGIN = "https://media.indiesociety.online";
 export const STAGING_MEDIA_ORIGIN = "https://media-staging.indiesociety.online";
 
