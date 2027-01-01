@@ -13,9 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { verifyUploadedImageAction } from "@/lib/actions/uploads";
 import { recordWorkAuthorizationAction } from "@/lib/actions/authorization";
 import {
-  saveEpisodeDraftAction,
-  saveSeasonAction,
-  saveSeriesDraftAction,
+  type SeriesSaveResult,
   submitSeriesForReviewAction,
 } from "@/lib/actions/series";
 import { trackClientEvent } from "@/lib/analytics/client";
@@ -140,6 +138,21 @@ function blankEpisode(seasonNumber: number, episodeNumber: number): SeriesWizard
     checkbox1: false,
     checkbox2: false,
   };
+}
+
+async function savePart(kind: "series" | "season" | "episode", input: unknown, seriesId?: string): Promise<SeriesSaveResult> {
+  try {
+    const response = await fetch("/api/series/draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, seriesId, input }),
+    });
+    if (response.ok) return await response.json();
+    console.error("Series draft request failed", kind, response.status);
+  } catch {
+    console.error("Series draft response unavailable", kind);
+  }
+  return { ok: false, error: `Couldn't confirm the ${kind} save. Keep this tab open and try again.` };
 }
 
 function episodeToInput(ep: SeriesWizardEpisode, seasonId?: string): EpisodeInput {
@@ -280,7 +293,7 @@ export function SeriesSubmissionWizard({
           setErrors(["Add a series title before uploading artwork."]);
           return;
         }
-        const saved = await saveSeriesDraftAction(seriesDraftPayload());
+        const saved = await savePart("series", seriesDraftPayload());
         if (saved.seriesId) {
           setSeriesId(saved.seriesId);
           window.history.replaceState(null, "", `/submit/series/${saved.seriesId}`);
@@ -296,7 +309,7 @@ export function SeriesSubmissionWizard({
       const path = `${userId}/${targetSeriesId}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from("submission-media").upload(path, file, { contentType: file.type, upsert: false });
       if (error) {
-        setErrors(["The image upload failed. Check your connection and try again."]);
+        setErrors(["The image upload failed. Keep this tab open and try again."]);
         return;
       }
       const verified = await verifyUploadedImageAction("submission-media", path);
@@ -312,7 +325,7 @@ export function SeriesSubmissionWizard({
       else if (kind === "seasonArtwork" && localId) updateSeason(localId, (season) => ({ ...season, artworkPath: path }));
       markDirty();
     } catch {
-      setErrors(["The image upload failed. Check your connection and try again."]);
+      setErrors(["The image upload failed. Keep this tab open and try again."]);
     } finally {
       setUploading(null);
     }
@@ -335,7 +348,7 @@ export function SeriesSubmissionWizard({
     }
     setGlobalError(null);
     try {
-      const savedSeries = await saveSeriesDraftAction(seriesDraftPayload(seriesId));
+      const savedSeries = await savePart("series", seriesDraftPayload(seriesId));
       if (savedSeries.seriesId) {
         setSeriesId(savedSeries.seriesId);
         if (!seriesId) window.history.replaceState(null, "", `/submit/series/${savedSeries.seriesId}`);
@@ -352,13 +365,13 @@ export function SeriesSubmissionWizard({
       for (let i = 0; i < updatedSeasons.length; i++) {
         const season = updatedSeasons[i];
         if (!Number.isInteger(season.seasonNumber) || season.seasonNumber < 1) continue;
-        const result = await saveSeasonAction(id, {
+        const result = await savePart("season", {
           id: season.id,
           seasonNumber: season.seasonNumber,
           title: season.title,
           description: season.description,
           artworkPath: season.artworkPath,
-        });
+        }, id);
         if (!result.ok) {
           setStep(3);
           setGlobalError(`Season ${season.seasonNumber}: ${result.error ?? "We couldn't save this season."}`);
@@ -379,7 +392,7 @@ export function SeriesSubmissionWizard({
           setErrors(parsed.error.issues.map((issue) => issue.message));
           return null;
         }
-        const result = await saveEpisodeDraftAction(id, { ...parsed.data, id: episode.id, seasonId: season?.id });
+        const result = await savePart("episode", parsed.data, id);
         if (result.episodeId) {
           updatedEpisodes[i] = { ...episode, id: result.episodeId };
           setEpisodes([...updatedEpisodes]);
@@ -398,7 +411,7 @@ export function SeriesSubmissionWizard({
       if (!silent && !initial.seriesId) window.history.replaceState(null, "", `/submit/series/${id}`);
       return { seriesId: id, episodes: updatedEpisodes };
     } catch {
-      setGlobalError("We couldn't save your series right now. Check your connection and try again.");
+      setGlobalError("We couldn't save your series right now. Keep this tab open and try again.");
       return null;
     } finally {
       if (ownsLock) {
@@ -482,7 +495,7 @@ export function SeriesSubmissionWizard({
       trackClientEvent({ type: "submission_complete", path: "/submit/series" });
       router.push(`/dashboard/series/${id}?submitted=1`);
     } catch {
-      setGlobalError("We couldn't submit your series right now. Check your connection and try again.");
+      setGlobalError("We couldn't submit your series right now. Keep this tab open and try again.");
     } finally {
       actionLockRef.current = false;
       setBusy(false);
