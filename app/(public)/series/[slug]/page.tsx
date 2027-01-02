@@ -144,7 +144,7 @@ export default async function SeriesDetailPage({ params, searchParams }: PagePro
           <Link href="/series" className="inline-flex items-center gap-2 text-xs text-secondary hover:text-foreground">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to series
           </Link>
-          <div className="mt-7 grid gap-7 lg:grid-cols-[minmax(0,1fr)_190px] lg:items-end">
+          <div className="cinema-enter mt-7 grid gap-7 lg:grid-cols-[minmax(0,1fr)_190px] lg:items-end">
             <div className="min-w-0">
               <div className="flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-xs border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-accent-hover">

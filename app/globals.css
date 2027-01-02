@@ -408,3 +408,167 @@
     transform: scaleX(1);
   }
 }
+
+/* Cinematic polish: shared motion values and component-level transitions.
+   Keep animation opt-in so navigation never remounts or obscures playback. */
+:root {
+  --motion-quick: 150ms;
+  --motion-ui: 220ms;
+  --motion-enter: 340ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --surface-shadow: 0 12px 36px rgb(0 0 0 / 0.24);
+}
+
+@layer components {
+  .ui-button {
+    transition-property: background-color, border-color, color, box-shadow, scale;
+    transition-duration: var(--motion-quick);
+    transition-timing-function: var(--motion-ease);
+  }
+  .ui-button:active:not(:disabled):not([aria-disabled="true"]) {
+    scale: 0.97;
+  }
+  .ui-field {
+    transition-property: background-color, border-color, box-shadow;
+    transition-duration: var(--motion-ui);
+    transition-timing-function: var(--motion-ease);
+  }
+  .ui-field:focus-visible {
+    box-shadow: 0 0 0 3px rgb(212 175 55 / 0.12);
+  }
+  .ui-surface {
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.025) inset;
+  }
+  .cinema-card {
+    min-width: 0;
+  }
+  .cinema-card .poster-frame,
+  .cinema-thumbnail {
+    border-radius: var(--radius-md);
+    transition: border-color var(--motion-ui), box-shadow var(--motion-ui);
+  }
+  .cinema-card:focus-within .poster-frame,
+  .cinema-card:focus-within .cinema-thumbnail {
+    border-color: var(--gold-brushed);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cinema-card:hover .poster-frame,
+    .cinema-card:hover .cinema-thumbnail {
+      border-color: var(--gold-brushed);
+      box-shadow: var(--surface-shadow);
+    }
+  }
+  .cinema-row-heading {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+  }
+  .cinema-row-heading::before {
+    content: "";
+    width: 2px;
+    height: 1em;
+    flex: none;
+    border-radius: 2px;
+    background: var(--gold-brushed);
+  }
+  .ui-overlay[data-state="open"] {
+    animation: ui-fade-in var(--motion-ui) ease-out both;
+  }
+  .ui-overlay[data-state="closed"] {
+    animation: ui-fade-out var(--motion-quick) ease-in both;
+  }
+  .ui-dialog[data-state="open"] {
+    animation: ui-dialog-in var(--motion-ui) var(--motion-ease) both;
+  }
+  .ui-dialog[data-state="closed"] {
+    animation: ui-dialog-out var(--motion-quick) ease-in both;
+  }
+  .ui-dialog.ui-drawer[data-state="open"] {
+    animation: ui-drawer-in 280ms var(--motion-ease) both;
+  }
+  .ui-dialog.ui-drawer[data-state="closed"] {
+    animation: ui-drawer-out var(--motion-ui) ease-in both;
+  }
+  .ui-menu[data-state="open"] {
+    animation: ui-menu-in var(--motion-ui) var(--motion-ease) both;
+  }
+  .ui-menu[data-state="closed"] {
+    animation: ui-fade-out 110ms ease-in both;
+  }
+  .cinema-enter {
+    animation: cinema-enter var(--motion-enter) var(--motion-ease) both;
+  }
+  .cinema-stagger > :nth-child(-n+8) {
+    animation: cinema-enter var(--motion-enter) var(--motion-ease) both;
+  }
+  .cinema-stagger > :nth-child(2) { animation-delay: 30ms; }
+  .cinema-stagger > :nth-child(3) { animation-delay: 60ms; }
+  .cinema-stagger > :nth-child(4) { animation-delay: 90ms; }
+  .cinema-stagger > :nth-child(5) { animation-delay: 120ms; }
+  .cinema-stagger > :nth-child(6) { animation-delay: 150ms; }
+  .cinema-stagger > :nth-child(7) { animation-delay: 180ms; }
+  .cinema-stagger > :nth-child(8) { animation-delay: 210ms; }
+
+  .cinema-stagger > :focus-within {
+    animation: none;
+  }
+  .safe-header {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .safe-footer {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .ui-drawer {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cinema-enter, .cinema-stagger > *, .ui-overlay, .ui-dialog,
+    .ui-dialog.ui-drawer, .ui-menu {
+      animation: none !important;
+      animation-delay: 0ms !important;
+    }
+    .ui-button:active { scale: 1; }
+  }
+}
+
+@keyframes cinema-enter {
+  from { opacity: 0.65; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ui-dialog-in {
+  from { opacity: 0; scale: 0.98; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes ui-dialog-out {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.98; }
+}
+@keyframes ui-drawer-in {
+  from { transform: translateX(100%); opacity: 0.7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes ui-drawer-out {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(100%); opacity: 0.7; }
+}
+@keyframes ui-menu-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+/* These mobile constraints must override component-size utilities. */
+@media (pointer: coarse) {
+  .ui-button:not(.ui-link-button) { min-height: 44px; }
+  .row-arrow { min-height: 44px; min-width: 44px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea, select { font-size: 16px; }
+}
+.ui-drawer {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

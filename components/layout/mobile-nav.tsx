@@ -74,7 +74,7 @@ export function MobileNav({
         <Link
           href="/films"
           aria-label="Search films"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-secondary transition-colors hover:bg-elevated hover:text-foreground md:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-sm text-secondary transition-colors hover:bg-elevated hover:text-foreground md:hidden"
         >
           <Search className="h-[18px] w-[18px]" aria-hidden="true" />
         </Link>
@@ -83,7 +83,7 @@ export function MobileNav({
           onClick={() => setOpen(true)}
           aria-label="Open navigation menu"
           aria-expanded={open}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-foreground transition-colors hover:bg-elevated"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-sm text-foreground transition-colors hover:bg-elevated"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -92,7 +92,7 @@ export function MobileNav({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showClose={false}
-          className="left-auto right-0 top-0 h-dvh max-h-dvh w-[88vw] max-w-sm translate-x-0 translate-y-0 overflow-y-auto rounded-none border-y-0 border-r-0 border-l border-border bg-surface p-0 sm:p-0"
+          className="ui-drawer left-auto right-0 top-0 h-dvh max-h-dvh w-[88vw] max-w-sm translate-x-0 translate-y-0 overflow-y-auto rounded-none border-y-0 border-r-0 border-l border-border bg-surface p-0 sm:p-0"
         >
           <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
             <DialogTitle className="sr-only">Navigation menu</DialogTitle>
@@ -100,7 +100,7 @@ export function MobileNav({
               <Wordmark />
             </span>
             <DialogPrimitive.Close
-              className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-secondary transition-colors hover:bg-elevated hover:text-foreground"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-sm text-secondary transition-colors hover:bg-elevated hover:text-foreground"
               aria-label="Close navigation menu"
             >
               <X className="h-5 w-5" aria-hidden="true" />

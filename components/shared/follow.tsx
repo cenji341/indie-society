@@ -48,7 +48,7 @@ export function Follow({ username, viewerId, state, counts = false, returnTo }: 
         : viewerId ? (
           <Button type="button" className="min-w-28" size="sm" variant={followed ? "secondary" : "primary"}
             aria-label={followed ? `Following @${username}, unfollow` : `Follow @${username}`}
-            aria-busy={pending} aria-disabled={pending} onClick={() => toggle(state.member_id, viewerId)}>
+            aria-busy={pending} aria-disabled={pending} aria-pressed={followed} onClick={() => toggle(state.member_id, viewerId)}>
             {followed ? "Following" : "Follow"}
           </Button>
         ) : (

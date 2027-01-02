@@ -243,7 +243,7 @@ export default async function FilmDetailPage({ params }: PageProps) {
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to the catalogue
           </Link>
 
-          <div className="mt-7 grid grid-cols-1 items-end gap-7 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_190px]">
+          <div className="cinema-enter mt-7 grid grid-cols-1 items-end gap-7 lg:mt-12 lg:grid-cols-[minmax(0,1fr)_190px]">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 {isCurated ? <CuratedFilmBadge /> : null}

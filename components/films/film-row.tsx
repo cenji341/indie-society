@@ -59,13 +59,13 @@ export function FilmRow({
     const track = trackRef.current;
     if (!track) return;
     const card = track.querySelector<HTMLElement>("[data-row-card]");
-    const distance = card ? (card.offsetWidth + 10) * 2 : Math.max(280, track.clientWidth * 0.8);
-    track.scrollBy({ left: direction * distance, behavior: "smooth" });
+    const distance = card ? (card.offsetWidth + (Number.parseFloat(getComputedStyle(track).columnGap) || 12)) * 2 : Math.max(280, track.clientWidth * 0.8);
+    track.scrollBy({ left: direction * distance, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
   return (
     <section aria-labelledby={`${id}-heading`} className={cn("group/row relative", className)}>
-      <div className="mb-2.5 flex items-center justify-between gap-3">
+      <div className="mb-3.5 flex items-center justify-between gap-3">
         <div className="min-w-0">
           {eyebrow ? (
             <p className="mb-0.5 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.18em] text-secondary">
@@ -75,7 +75,7 @@ export function FilmRow({
           ) : null}
           <h2
             id={`${id}-heading`}
-            className="font-display text-[19px] leading-tight text-foreground sm:text-[21px]"
+            className="cinema-row-heading font-display text-xl leading-tight text-foreground sm:text-2xl"
           >
             {title}
           </h2>
@@ -97,7 +97,7 @@ export function FilmRow({
             onClick={() => scrollByCards(-1)}
             disabled={!canScrollLeft}
             aria-label={`Scroll ${title} backward`}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border/80 bg-surface/80 text-foreground transition-colors hover:border-accent/60 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-border/80 disabled:hover:text-foreground focus-visible:outline-offset-2"
+            className="row-arrow inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/80 bg-surface/80 text-foreground transition-colors hover:border-accent/60 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-border/80 disabled:hover:text-foreground focus-visible:outline-offset-2"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -106,7 +106,7 @@ export function FilmRow({
             onClick={() => scrollByCards(1)}
             disabled={!canScrollRight}
             aria-label={`Scroll ${title} forward`}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border/80 bg-surface/80 text-foreground transition-colors hover:border-accent/60 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-border/80 disabled:hover:text-foreground focus-visible:outline-offset-2"
+            className="row-arrow inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/80 bg-surface/80 text-foreground transition-colors hover:border-accent/60 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-border/80 disabled:hover:text-foreground focus-visible:outline-offset-2"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -120,7 +120,7 @@ export function FilmRow({
         aria-roledescription="carousel"
         aria-label={`${title} films`}
         tabIndex={0}
-        className="scroll-row -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 focus-visible:outline-offset-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
+        className="cinema-stagger scroll-row -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 focus-visible:outline-offset-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
       >
         {films.map((film, index) => (
           <div
@@ -145,7 +145,7 @@ export function FilmRowSkeleton({ cards = 7 }: { cards?: number }) {
   return (
     <div aria-hidden="true" className="space-y-3">
       <div className="h-5 w-36 animate-shimmer rounded-xs" />
-      <div className="flex gap-2.5 overflow-hidden">
+      <div className="flex gap-3 overflow-hidden">
         {Array.from({ length: cards }).map((_, index) => (
           <div
             key={index}

@@ -19,7 +19,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
       />
 
       <header className="relative z-10">
-        <div className="container-page flex h-20 items-center justify-between">
+        <div className="safe-header container-page flex min-h-20 items-center justify-between gap-3">
           <Wordmark />
           <Link
             href="/films"
@@ -32,10 +32,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
       </header>
 
       <main id="main" className="relative z-10 flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
-        <div className="w-full max-w-[440px]">{children}</div>
+        <div className="cinema-enter w-full max-w-[440px]">{children}</div>
       </main>
 
-      <footer className="relative z-10 py-6 text-center text-xs text-muted">
+      <footer className="safe-footer relative z-10 py-6 text-center text-xs text-muted">
         <p>
           Independent cinema, considered.{" "}
           <Link href="/privacy" className="underline-offset-4 hover:text-secondary hover:underline">

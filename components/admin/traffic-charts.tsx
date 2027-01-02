@@ -19,8 +19,9 @@ export function RefreshTraffic() {
 
 export function TrafficChart({ buckets }: { buckets: TrafficBucket[] }) {
   const [selected, setSelected] = useState<number | null>(null);
-  const active = buckets[selected ?? buckets.length - 1];
+  const active = buckets[selected ?? buckets.length - 1] ?? buckets.at(-1);
   const max = Math.max(1, ...buckets.map((bucket) => bucket.count));
+  if (!active) return <Card className="min-w-0 space-y-3 p-4 sm:p-6"><h3 className="font-display text-xl text-foreground">Page views over time</h3><p className="text-sm text-muted">No recorded intervals in this period.</p></Card>;
   return <Card className="min-w-0 space-y-4 p-4 sm:p-6">
     <h3 className="font-display text-xl text-foreground">Page views over time</h3>
     <p className="text-xs text-muted">{buckets.length === 24 ? "Hourly" : "Daily"} rolling intervals · UTC · Select a bar for details.</p>
@@ -32,10 +33,10 @@ export function TrafficChart({ buckets }: { buckets: TrafficBucket[] }) {
         aria-label={`${format.format(bucket.start)} UTC: ${count(bucket.count)} page views`}
         onClick={() => setSelected(i)} onFocus={() => setSelected(i)}
         className="group flex h-full min-w-0 flex-1 items-end rounded-sm focus-visible:outline-2 focus-visible:outline-accent">
-        <span aria-hidden="true" className={`w-full rounded-t-sm ${selected === i ? "bg-foreground" : "bg-accent/75 group-hover:bg-accent"}`} style={{ height: `${Math.max(1, bucket.count / max * 100)}%` }} />
+        <span aria-hidden="true" className={`w-full rounded-t-sm transition-[height,background-color] duration-300 motion-reduce:transition-none ${selected === i ? "bg-foreground" : "bg-accent/75 group-hover:bg-accent"}`} style={{ height: `${Math.max(1, bucket.count / max * 100)}%` }} />
       </button>)}
     </div>
-    <div className="flex justify-between gap-2 text-xs text-muted"><span>{format.format(buckets[0].start)}</span><span>{format.format(buckets[buckets.length - 1].end)}</span></div>
+    <div className="flex flex-wrap justify-between gap-2 text-xs text-muted"><span>{format.format(buckets[0].start)}</span><span>{format.format(buckets[buckets.length - 1].end)}</span></div>
     <details className="text-sm text-secondary"><summary className="cursor-pointer">Show exact counts</summary>
       <table className="mt-3 w-full text-left text-xs"><thead><tr><th scope="col">Interval start (UTC)</th><th scope="col" className="text-right">Page views</th></tr></thead><tbody>{buckets.map((bucket) => <tr key={bucket.start} className="border-t border-border-subtle"><td className="py-1.5">{format.format(bucket.start)}</td><td className="text-right tabular-nums">{count(bucket.count)}</td></tr>)}</tbody></table>
     </details>
@@ -47,7 +48,7 @@ export function RankedTraffic({ title, items }: { title: string; items: TrafficI
   return <Card className="min-w-0 space-y-4 p-4 sm:p-6"><h3 className="font-display text-xl text-foreground">{title}</h3>
     {items.length ? <ul className="space-y-3">{items.map((item) => <li key={item.label} className="space-y-1.5">
       <div className="flex justify-between gap-3 text-sm"><span className="break-words text-secondary">{item.label}</span><span className="tabular-nums text-foreground">{count(item.count)}</span></div>
-      <div aria-hidden="true" className="h-2 rounded-full bg-elevated"><div className="h-full rounded-full bg-accent" style={{ width: `${item.count / max * 100}%` }} /></div>
+      <div aria-hidden="true" className="h-2 rounded-full bg-elevated"><div className="h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${item.count / max * 100}%` }} /></div>
     </li>)}</ul> : <p className="text-sm text-muted">No recorded events in this period.</p>}
   </Card>;
 }

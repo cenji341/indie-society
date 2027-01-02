@@ -16,7 +16,7 @@ export function Input({ className, type = "text", ...props }: React.ComponentPro
     <input
       type={type}
       className={cn(
-        "flex h-10 w-full min-w-0 rounded-sm border border-border bg-surface px-3 py-2 text-sm text-foreground transition-colors placeholder:text-muted hover:border-[#4A463D] focus-visible:border-secondary/70 disabled:cursor-not-allowed disabled:opacity-60 file:mr-3 file:border-0 file:bg-elevated file:px-3 file:py-1 file:text-xs file:font-medium file:text-foreground aria-[invalid=true]:border-accent",
+        "ui-field flex h-11 w-full min-w-0 rounded-sm border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted hover:border-[#4A463D] focus-visible:border-secondary/70 disabled:cursor-not-allowed disabled:opacity-60 file:mr-3 file:border-0 file:bg-elevated file:px-3 file:py-1 file:text-xs file:font-medium file:text-foreground aria-[invalid=true]:border-accent",
         className,
       )}
       {...props}
@@ -28,7 +28,7 @@ export function Textarea({ className, ...props }: React.ComponentProps<"textarea
   return (
     <textarea
       className={cn(
-        "flex min-h-[96px] w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm leading-relaxed text-foreground transition-colors placeholder:text-muted hover:border-[#4A463D] focus-visible:border-secondary/70 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-accent",
+        "ui-field flex min-h-[96px] w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm leading-relaxed text-foreground placeholder:text-muted hover:border-[#4A463D] focus-visible:border-secondary/70 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-accent",
         className,
       )}
       {...props}
@@ -40,7 +40,7 @@ export function NativeSelect({ className, ...props }: React.ComponentProps<"sele
   return (
     <select
       className={cn(
-        "h-10 w-full rounded-sm border border-border bg-surface px-3 pr-8 text-sm text-foreground transition-colors hover:border-[#4A463D] focus-visible:border-secondary/70 disabled:cursor-not-allowed disabled:opacity-60",
+        "ui-field h-11 w-full rounded-sm border border-border bg-surface px-3 pr-8 text-sm text-foreground hover:border-[#4A463D] focus-visible:border-secondary/70 disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
       {...props}

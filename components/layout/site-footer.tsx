@@ -48,7 +48,7 @@ export function SiteFooter() {
   const discordUrl = getVerifiedDiscordInviteUrl();
 
   return (
-    <footer className="mt-auto border-t border-border-subtle bg-surface/50">
+    <footer className="safe-footer mt-auto border-t border-border-subtle bg-surface/70">
       <div className="mx-auto w-full max-w-[1800px] px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-8 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div className="max-w-sm">

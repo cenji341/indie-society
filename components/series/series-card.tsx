@@ -19,7 +19,7 @@ export function SeriesCard({
 }) {
   const poster = publicStorageUrl("series-media", series.poster_public_path);
   return (
-    <article className={cn("group min-w-0", className)}>
+    <article className={cn("cinema-card group min-w-0", className)}>
       <Link href={`/series/${series.slug}`} className="block rounded-sm focus-visible:outline-offset-4">
         <div className="relative rounded-xs transition-shadow duration-200 group-hover:shadow-[0_0_0_1px_rgba(212,175,55,0.38)] group-focus-within:shadow-[0_0_0_1px_rgba(212,175,55,0.55)]">
           <FilmPoster
@@ -43,8 +43,8 @@ export function SeriesCard({
             </span>
           </span>
         </div>
-        <div className="mt-2 space-y-0.5">
-          <h3 className="line-clamp-2 break-words font-display text-[14.5px] leading-[1.2] text-foreground transition-colors group-hover:text-accent-hover">
+        <div className="mt-2.5 space-y-1">
+          <h3 className="line-clamp-2 break-words font-display text-[15px] sm:text-base leading-[1.2] text-foreground transition-colors group-hover:text-accent-hover">
             {series.title}
           </h3>
           <RatingDisplay
@@ -53,11 +53,11 @@ export function SeriesCard({
             variant="compact"
             className="pt-0.5"
           />
-          <p className="truncate text-[11px] leading-4 text-secondary">
+          <p className="truncate text-xs leading-4 text-secondary">
             {series.release_year ?? "Year TBA"}
             {series.primary_genre_name ? ` · ${series.primary_genre_name}` : ""} · {series.season_count} season{series.season_count === 1 ? "" : "s"} · {series.episode_count} episode{series.episode_count === 1 ? "" : "s"}
           </p>
-          <p className="truncate pt-0.5 text-[11px] leading-4 text-muted">{series.filmmaker_name}</p>
+          <p className="truncate pt-0.5 text-xs leading-4 text-muted">{series.filmmaker_name}</p>
         </div>
       </Link>
     </article>
@@ -74,7 +74,7 @@ export function SeriesGrid({
   className?: string;
 }) {
   return (
-    <div className={cn("grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6", className)}>
+    <div className={cn("cinema-stagger grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6", className)}>
       {series.map((item, index) => (
         <SeriesCard key={item.id} series={item} priority={index < priorityCount} />
       ))}
@@ -102,9 +102,9 @@ export function EpisodeCard({
   const thumbnail = publicStorageUrl("series-media", episode.thumbnail_public_path);
   const fallbackPoster = publicStorageUrl("series-media", episode.series_poster_public_path);
   return (
-    <article className={cn("group min-w-0", className)}>
+    <article className={cn("cinema-card group min-w-0", className)}>
       <Link href={href ?? seriesEpisodeHref(episode)} className="block rounded-sm focus-visible:outline-offset-4">
-        <div className="relative aspect-video overflow-hidden rounded-xs border border-border-subtle bg-elevated">
+        <div className="cinema-thumbnail relative aspect-video overflow-hidden rounded-xs border border-border-subtle bg-elevated">
           {thumbnail || fallbackPoster ? (
             <ResponsiveImage
               src={thumbnail ?? fallbackPoster ?? ""}
@@ -123,7 +123,7 @@ export function EpisodeCard({
             </span>
           ) : null}
         </div>
-        <div className="mt-2 space-y-0.5">
+        <div className="mt-2.5 space-y-1">
           <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-accent-hover">
             S{episode.season_number} · E{episode.episode_number}
           </p>
@@ -164,7 +164,7 @@ export function EpisodeRow({
       <div className="mb-3 flex items-end justify-between gap-4">
         <div>
           {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          <h2 id={`${id}-heading`} className="mt-0.5 font-display text-xl text-foreground sm:text-2xl">
+          <h2 id={`${id}-heading`} className="cinema-row-heading mt-0.5 font-display text-xl text-foreground sm:text-2xl">
             {title}
           </h2>
         </div>
@@ -174,7 +174,7 @@ export function EpisodeRow({
           </Link>
         ) : null}
       </div>
-      <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      <div role="region" aria-label={title} tabIndex={0} className="cinema-stagger scroll-row no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {episodes.map((episode, index) => (
           <EpisodeCard
             key={episode.id}
@@ -212,7 +212,7 @@ export function SeriesRow({
       <div className="mb-3 flex items-end justify-between gap-4">
         <div>
           {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          <h2 id={`${id}-heading`} className="mt-0.5 font-display text-xl text-foreground sm:text-2xl">
+          <h2 id={`${id}-heading`} className="cinema-row-heading mt-0.5 font-display text-xl text-foreground sm:text-2xl">
             {title}
           </h2>
         </div>
@@ -222,7 +222,7 @@ export function SeriesRow({
           </Link>
         ) : null}
       </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="cinema-stagger grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5">
         {series.map((item, index) => (
           <SeriesCard key={item.id} series={item} priority={index < priorityCount} />
         ))}

@@ -130,7 +130,7 @@ export default async function HomePage() {
         <EmptyCatalogueHero />
       )}
 
-      <div className="mx-auto w-full max-w-[1800px] px-4 pb-12 pt-5 sm:px-6 sm:pb-14 sm:pt-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1800px] px-4 pb-12 pt-6 sm:px-6 sm:pb-14 sm:pt-8 lg:px-8">
         {hasFilms ? (
           <div
             className={
@@ -139,7 +139,7 @@ export default async function HomePage() {
                 : "grid grid-cols-1"
             }
           >
-            <div className="min-w-0 space-y-6 sm:space-y-7">
+            <div className="min-w-0 space-y-8 sm:space-y-10">
               {continueFilms.length > 0 ? (
                 <FilmRow
                   id="continue-watching"
