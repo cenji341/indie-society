@@ -95,7 +95,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All filmmakers
           </Link>
 
-          <div className="mt-8 grid gap-8 sm:grid-cols-[140px_minmax(0,1fr)] lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-12">
+          <div className="cinema-enter mt-8 grid gap-8 sm:grid-cols-[140px_minmax(0,1fr)] lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-12">
             <div>
               {avatar ? (
                 <ResponsiveImage
@@ -117,7 +117,7 @@ export default async function FilmmakerProfilePage({ params }: PageProps) {
               <p className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-secondary">
                 <span className="accent-dot" aria-hidden="true" /> Filmmaker
               </p>
-              <h1 className="display-title mt-3 text-[clamp(2.3rem,5.5vw,4.2rem)] text-foreground">
+              <h1 className="display-title break-words mt-3 text-[clamp(2.3rem,5.5vw,4.2rem)] text-foreground">
                 {filmmaker.professional_name}
               </h1>
               <p className="mt-2 text-sm text-secondary">

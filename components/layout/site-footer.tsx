@@ -48,10 +48,10 @@ export function SiteFooter() {
   const discordUrl = getVerifiedDiscordInviteUrl();
 
   return (
-    <footer className="mt-auto border-t border-border-subtle bg-surface/50">
+    <footer className="safe-footer mt-auto border-t border-border-subtle bg-surface/70">
       <div className="mx-auto w-full max-w-[1800px] px-4 py-10 sm:px-6 lg:px-8">
-        <div className="grid gap-8 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-          <div className="max-w-sm">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-[1.4fr_repeat(3,1fr)] md:gap-8">
+          <div className="col-span-2 max-w-sm md:col-span-1">
             <div className="flex items-center gap-2.5 text-foreground">
               <BrandMark className="h-6 w-6" />
               <span className="font-display text-xl tracking-[-0.02em]">
@@ -95,7 +95,7 @@ export function SiteFooter() {
           </div>
 
           {COLUMNS.map((column) => (
-            <div key={column.heading}>
+            <div key={column.heading} className={column.heading === "Legal" ? "col-span-2 md:col-span-1" : "min-w-0"}>
               <h2 className="eyebrow">{column.heading}</h2>
               <ul className="mt-4 space-y-2.5">
                 {column.links.map((link) => (

@@ -25,8 +25,8 @@ export async function SiteHeader({ unreadCount: providedUnread, staffWorkspace =
   const avatarUrl = ctx ? publicStorageUrl("avatars", ctx.profile.avatar_path) : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border-subtle bg-background/90 backdrop-blur-md">
-      <div className="flex h-14 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+    <header className="safe-header sticky top-0 z-40 border-b border-border-subtle bg-background/95 backdrop-blur-md">
+      <div className="flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-5">
           <div className="lg:hidden">
             <Wordmark />

@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils/cn";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "ui-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -14,7 +14,7 @@ export const buttonVariants = cva(
         outline:
           "border border-border bg-transparent text-foreground hover:border-secondary/70 hover:bg-elevated",
         ghost: "text-secondary hover:bg-elevated hover:text-foreground",
-        link: "h-auto p-0 text-foreground underline-offset-4 hover:underline",
+        link: "ui-link-button h-auto p-0 text-foreground underline-offset-4 hover:underline",
         destructive: "bg-accent-strong text-accent-ink hover:bg-accent-strong-hover",
       },
       size: {
@@ -32,7 +32,7 @@ export const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends React.ComponentPropsWithRef<"button">,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }

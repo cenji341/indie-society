@@ -41,7 +41,7 @@ export default async function MemberProfilePage({ params }: PageProps) {
 
   return (
     <div className="container-page py-12 sm:py-16">
-      <div className="grid gap-8 sm:grid-cols-[120px_minmax(0,1fr)] lg:grid-cols-[152px_minmax(0,1fr)] lg:gap-12">
+      <div className="cinema-enter grid gap-8 sm:grid-cols-[120px_minmax(0,1fr)] lg:grid-cols-[152px_minmax(0,1fr)] lg:gap-12">
         <div>
           {avatar ? (
             <ResponsiveImage

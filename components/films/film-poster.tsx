@@ -55,7 +55,7 @@ export function FilmPoster({
   imageClassName?: string;
 }) {
   return (
-    <div className={cn("poster-frame rounded-xs transition-colors duration-200 group-hover:border-accent/45", className)}>
+    <div className={cn("poster-frame rounded-md transition-colors duration-200 group-hover:border-accent/45", className)}>
       {src ? (
         <ResponsiveImage
           src={toOptimizedImageSrc(src) ?? src}
@@ -63,7 +63,7 @@ export function FilmPoster({
           fill
           sizes={sizes}
           priority={priority}
-          className={cn("object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]", imageClassName)}
+          className={cn("object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.035]", imageClassName)}
         />
       ) : (
         <PosterPlaceholder title={title} />

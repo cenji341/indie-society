@@ -22,7 +22,7 @@ export function FilmCard({
   const poster = publicStorageUrl("film-posters", film.poster_public_path);
 
   return (
-    <article className={cn("group min-w-0", className)}>
+    <article className={cn("cinema-card group min-w-0", className)}>
       <Link href={`/films/${film.slug}`} className="block rounded-sm focus-visible:outline-offset-4">
         <div className="relative rounded-xs transition-shadow duration-200 group-hover:shadow-[0_0_0_1px_rgba(212,175,55,0.38)] group-focus-within:shadow-[0_0_0_1px_rgba(212,175,55,0.55)]">
           <FilmPoster
@@ -62,8 +62,8 @@ export function FilmCard({
             </span>
           </span>
         </div>
-        <div className="mt-2 space-y-0.5">
-          <h3 className="line-clamp-2 break-words font-display text-[14.5px] leading-[1.2] text-foreground transition-colors group-hover:text-accent-hover">
+        <div className="mt-2.5 space-y-1">
+          <h3 className="line-clamp-2 break-words font-display text-[15px] sm:text-base leading-[1.2] text-foreground transition-colors group-hover:text-accent-hover">
             {film.title}
           </h3>
           <RatingDisplay
@@ -72,14 +72,14 @@ export function FilmCard({
             variant="compact"
             className="pt-0.5"
           />
-          <p className="truncate text-[11px] leading-4 text-secondary">
+          <p className="truncate text-xs leading-4 text-secondary">
             {film.release_year ?? "Year TBA"}
             {film.primary_genre_name ? ` · ${film.primary_genre_name}` : ""} ·{" "}
             {formatRuntime(film.runtime_minutes)}
           </p>
         </div>
       </Link>
-      <p className="truncate pt-0.5 text-[11px] leading-4 text-muted">
+      <p className="truncate pt-0.5 text-xs leading-4 text-muted">
         {film.filmmaker_username ? (
           <Link
             href={`/filmmakers/${encodeURIComponent(film.filmmaker_username)}`}
@@ -109,7 +109,7 @@ export function FilmGrid({
   return (
     <div
       className={cn(
-        "grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
+        "cinema-stagger grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
         className,
       )}
     >

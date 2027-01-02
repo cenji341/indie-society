@@ -26,13 +26,13 @@ export function Wordmark({ className, href = "/" }: { className?: string; href?:
     <Link
       href={href}
       className={cn(
-        "group inline-flex items-center gap-2.5 rounded-sm text-foreground transition-opacity hover:opacity-90",
+        "group inline-flex shrink-0 items-center gap-2.5 rounded-sm text-foreground transition-opacity hover:opacity-90",
         className,
       )}
       aria-label="Indie Society home"
     >
       <BrandMark className="h-[26px] w-[26px] text-foreground" />
-      <span className="font-display text-[22px] leading-none tracking-[-0.02em]">
+      <span className="whitespace-nowrap font-display text-[22px] leading-none tracking-[-0.02em]">
         Indie <span className="italic">Society</span>
       </span>
     </Link>

@@ -27,7 +27,7 @@ export function Badge({
 export function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("rounded-md border border-border-subtle bg-card", className)}
+      className={cn("ui-surface rounded-lg border border-border-subtle bg-card", className)}
       {...props}
     />
   );
@@ -51,7 +51,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-md border border-dashed border-border bg-surface/60 px-6 py-14 text-center",
+        "cinema-enter flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-surface/60 px-6 py-14 text-center",
         className,
       )}
     >
@@ -119,7 +119,7 @@ export function Alert({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={cn("rounded-sm border px-3.5 py-2.5 text-sm leading-relaxed", tones[tone], className)}
+      className={cn("cinema-enter rounded-md border px-3.5 py-2.5 text-sm leading-relaxed", tones[tone], className)}
     >
       {children}
     </div>
