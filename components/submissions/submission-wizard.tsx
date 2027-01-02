@@ -967,7 +967,7 @@ export function SubmissionWizard({
           {STEPS.map((item) => {
             const active = step === item.id;
             return (
-              <li key={item.id} className="min-w-0 flex-1">
+              <li key={item.id} className="min-w-[132px] flex-1">
                 <button
                   type="button"
                   onClick={() => goToStep(item.id)}
@@ -1023,7 +1023,7 @@ export function SubmissionWizard({
         <p className="mb-4 text-xs text-muted">Step {step} of {STEPS.length} · Fields marked * are required for final submission.</p>
         {/* Step 1 ------------------------------------------------------------- */}
         {step === 1 ? (
-          <div className="space-y-6">
+          <div className="cinema-enter space-y-6">
             <div>
               <h2 className="font-display text-2xl text-foreground">Basic information</h2>
               <p className="mt-1 text-sm text-secondary">The essentials audiences see first. Only the title is required to save a draft.</p>
@@ -1204,7 +1204,7 @@ export function SubmissionWizard({
 
         {/* Step 2 ------------------------------------------------------------- */}
         {step === 2 ? (
-          <div className="space-y-7">
+          <div className="cinema-enter space-y-7">
             <div>
               <h2 className="font-display text-2xl text-foreground">Credits</h2>
               <p className="mt-1 text-sm text-secondary">
@@ -1278,7 +1278,7 @@ export function SubmissionWizard({
 
         {/* Step 3 ------------------------------------------------------------- */}
         {step === 3 ? (
-          <div className="space-y-8">
+          <div className="cinema-enter space-y-8">
             <div>
               <h2 className="font-display text-2xl text-foreground">Media &amp; links</h2>
               <p className="mt-1 text-sm text-secondary">
@@ -1500,7 +1500,7 @@ export function SubmissionWizard({
 
         {/* Step 4 ------------------------------------------------------------- */}
         {step === 4 ? (
-          <div className="space-y-7">
+          <div className="cinema-enter space-y-7">
             <div>
               <h2 className="font-display text-2xl text-foreground">Rights &amp; content declarations</h2>
               <p className="mt-1 text-sm text-secondary">
@@ -1825,7 +1825,7 @@ export function SubmissionWizard({
 
         {/* Step 5 ------------------------------------------------------------- */}
         {step === 5 ? (
-          <div className="space-y-7">
+          <div className="cinema-enter space-y-7">
             <div>
               <h2 className="font-display text-2xl text-foreground">Review &amp; submit</h2>
               <p className="mt-1 text-sm text-secondary">

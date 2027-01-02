@@ -174,7 +174,7 @@ export function EpisodeRow({
           </Link>
         ) : null}
       </div>
-      <div role="region" aria-label={title} tabIndex={0} className="cinema-stagger scroll-row no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      <div role="region" aria-label={title} tabIndex={0} className="cinema-stagger scroll-row no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:scroll-px-0 sm:px-0">
         {episodes.map((episode, index) => (
           <EpisodeCard
             key={episode.id}

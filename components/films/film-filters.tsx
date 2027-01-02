@@ -86,8 +86,8 @@ export function FilmFilters({
         ))}
       </div>
 
-      <form ref={formRef} method="get" action="/films" role="search" className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 basis-full sm:basis-[220px] lg:basis-[260px]">
+      <form ref={formRef} method="get" action="/films" role="search" className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+        <div className="relative col-span-2 min-w-0 basis-full sm:basis-[220px] lg:basis-[260px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
           <Input
             type="search"
@@ -95,7 +95,7 @@ export function FilmFilters({
             defaultValue={params.q}
             placeholder="Search titles, people, genres…"
             aria-label="Search films by title, director, cast, synopsis, country or language"
-            className="h-9 pl-8 text-[13px]"
+            className="h-11 pl-8 text-[13px] sm:h-9"
             maxLength={80}
           />
         </div>
@@ -105,7 +105,7 @@ export function FilmFilters({
           defaultValue={params.genre ?? ""}
           aria-label="Genre"
           onChange={submitOnChange}
-          className="h-9 w-auto min-w-[112px] text-[13px]"
+          className="h-11 w-full min-w-0 text-[13px] sm:h-9 sm:w-auto sm:min-w-[112px]"
         >
           <option value="">All genres</option>
           {genres.map((genre) => (
@@ -121,7 +121,7 @@ export function FilmFilters({
             defaultValue={params.country ?? ""}
             aria-label="Country"
             onChange={submitOnChange}
-            className="h-9 w-auto min-w-[124px] text-[13px]"
+            className="h-11 w-full min-w-0 text-[13px] sm:h-9 sm:w-auto sm:min-w-[124px]"
           >
             <option value="">Any country</option>
             {countries.map((country) => (
@@ -138,7 +138,7 @@ export function FilmFilters({
             defaultValue={params.language ?? ""}
             aria-label="Language"
             onChange={submitOnChange}
-            className="h-9 w-auto min-w-[124px] text-[13px]"
+            className="h-11 w-full min-w-0 text-[13px] sm:h-9 sm:w-auto sm:min-w-[124px]"
           >
             <option value="">Any language</option>
             {languages.map((language) => (
@@ -154,7 +154,7 @@ export function FilmFilters({
           defaultValue={params.year ? String(params.year) : ""}
           aria-label="Release year"
           onChange={submitOnChange}
-          className="h-9 w-auto min-w-[104px] text-[13px]"
+          className="h-11 w-full min-w-0 text-[13px] sm:h-9 sm:w-auto sm:min-w-[104px]"
         >
           <option value="">Any year</option>
           {years.map((year) => (
@@ -169,7 +169,7 @@ export function FilmFilters({
           defaultValue={params.runtime ?? ""}
           aria-label="Runtime"
           onChange={submitOnChange}
-          className="h-9 w-auto min-w-[122px] text-[13px]"
+          className="h-11 w-full min-w-0 text-[13px] sm:h-9 sm:w-auto sm:min-w-[122px]"
         >
           <option value="">Any runtime</option>
           {RUNTIME_BUCKETS.map((bucket) => (
@@ -184,7 +184,7 @@ export function FilmFilters({
           defaultValue={params.sort}
           aria-label="Sort results"
           onChange={submitOnChange}
-          className="h-9 w-auto min-w-[144px] text-[13px]"
+          className="h-11 w-full min-w-0 text-[13px] sm:h-9 sm:w-auto sm:min-w-[144px]"
         >
           {FILM_SORTS.map((sort) => (
             <option key={sort} value={sort}>
@@ -193,8 +193,8 @@ export function FilmFilters({
           ))}
         </NativeSelect>
 
-        <div className="flex items-center gap-1.5">
-          <Button type="submit" size="sm" className="h-9 px-3.5">
+        <div className="col-span-2 flex items-center gap-1.5">
+          <Button type="submit" size="sm" className="h-11 flex-1 px-3.5 sm:h-9 sm:flex-none">
             <SlidersHorizontal className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />
             <span>Apply filters</span>
           </Button>

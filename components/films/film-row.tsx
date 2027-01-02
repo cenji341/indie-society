@@ -120,7 +120,7 @@ export function FilmRow({
         aria-roledescription="carousel"
         aria-label={`${title} films`}
         tabIndex={0}
-        className="cinema-stagger scroll-row -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 focus-visible:outline-offset-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
+        className="cinema-stagger scroll-row -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 focus-visible:outline-offset-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
       >
         {films.map((film, index) => (
           <div

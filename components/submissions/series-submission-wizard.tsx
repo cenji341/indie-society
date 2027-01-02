@@ -564,7 +564,7 @@ export function SeriesSubmissionWizard({
             onClick={() => setStep(item.id)}
             aria-current={step === item.id ? "step" : undefined}
             disabled={busy}
-            className={`shrink-0 rounded-sm px-3 py-1.5 text-xs ${step === item.id ? "bg-elevated text-foreground" : "text-secondary hover:text-foreground"}`}
+            className={`shrink-0 rounded-md border border-transparent px-3 py-2.5 text-xs transition-colors ${step === item.id ? "border-accent/40 bg-elevated text-foreground" : "text-secondary hover:text-foreground"}`}
           >
             {item.id}. {item.label}
           </button>
@@ -573,7 +573,7 @@ export function SeriesSubmissionWizard({
 
       <Card className="p-5 sm:p-6">
         {step === 1 ? (
-          <div className="space-y-5">
+          <div className="cinema-enter space-y-5">
             <div>
               <h2 className="font-display text-2xl text-foreground">Series details</h2>
               <p className="mt-1 text-sm text-secondary">Tell audiences what the series is and who makes it.</p>
@@ -646,7 +646,7 @@ export function SeriesSubmissionWizard({
         ) : null}
 
         {step === 2 ? (
-          <div className="space-y-6">
+          <div className="cinema-enter space-y-6">
             <div>
               <h2 className="font-display text-2xl text-foreground">Series artwork</h2>
               <p className="mt-1 text-sm text-secondary">Use real creator-provided artwork; no AI-generated substitute artwork.</p>
@@ -686,7 +686,7 @@ export function SeriesSubmissionWizard({
         ) : null}
 
         {step === 3 ? (
-          <div className="space-y-5">
+          <div className="cinema-enter space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-foreground">Seasons</h2>
@@ -736,7 +736,7 @@ export function SeriesSubmissionWizard({
         ) : null}
 
         {step === 4 ? (
-          <div className="space-y-5">
+          <div className="cinema-enter space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-foreground">Episodes</h2>
@@ -822,7 +822,7 @@ export function SeriesSubmissionWizard({
         ) : null}
 
         {step === 5 ? (
-          <div className="space-y-5">
+          <div className="cinema-enter space-y-5">
             <div>
               <h2 className="font-display text-2xl text-foreground">Rights declarations &amp; AI disclosure</h2>
               <p className="mt-1 text-sm text-secondary">Complete these for each episode. Confirm music, footage, artwork, performances and any other third-party material.</p>
@@ -878,7 +878,7 @@ export function SeriesSubmissionWizard({
         ) : null}
 
         {step === 6 ? (
-          <div className="space-y-5">
+          <div className="cinema-enter space-y-5">
             <div>
               <h2 className="font-display text-2xl text-foreground">YouTube distribution agreement</h2>
               <p className="mt-2 text-sm leading-relaxed text-foreground">{YOUTUBE_AGREEMENT_EARLY_DISCLOSURE}</p>
@@ -904,7 +904,7 @@ export function SeriesSubmissionWizard({
         ) : null}
 
         {step === 7 ? (
-          <div className="space-y-5">
+          <div className="cinema-enter space-y-5">
             <div>
               <h2 className="font-display text-2xl text-foreground">Review &amp; submit series</h2>
               <p className="mt-1 text-sm text-secondary">Check the summary below. Submitting records a separate authorization for each episode and sends the completed project to human moderation.</p>

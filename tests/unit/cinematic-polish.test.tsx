@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/form-controls";
+import { ShareButton } from "@/components/shared/share-button";
 import { TrafficChart } from "@/components/admin/traffic-charts";
 
 afterEach(cleanup);
@@ -30,6 +31,21 @@ describe("cinematic UI primitives", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it("uses an accessible dialog when clipboard sharing is unavailable", async () => {
+    const user = userEvent.setup();
+    const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Clipboard denied"));
+    try {
+      render(<ShareButton title="Fixture Film" path="/films/fixture" />);
+      const trigger = screen.getByRole("button", { name: "Share Fixture Film" });
+      await user.click(trigger);
+      expect(await screen.findByRole("dialog", { name: "Share Fixture Film" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Link to share")).toHaveValue(new URL("/films/fixture", window.location.origin).href);
+      await user.click(screen.getByRole("button", { name: "Done" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+    } finally { clipboard.mockRestore(); }
   });
 
   it("handles an empty analytics interval without attempting to format missing data", () => {

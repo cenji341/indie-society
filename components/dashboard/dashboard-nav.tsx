@@ -78,7 +78,7 @@ export function DashboardNav({
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex shrink-0 items-center gap-2.5 rounded-sm px-3 py-2.5 text-sm transition-colors",
+                "ui-nav-item flex min-h-11 shrink-0 items-center gap-2.5 rounded-md px-3 py-2.5 text-sm transition-colors",
                 active
                   ? "bg-elevated text-foreground"
                   : "text-secondary hover:bg-elevated/70 hover:text-foreground",

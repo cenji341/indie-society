@@ -52,7 +52,7 @@ export function AdminNav({ isAdmin }: { isAdmin: boolean }) {
         const active = destinations.some(({ href }) => matches(pathname, href));
         return <Link key={label} href={destinations[0].href} prefetch={false}
           aria-current={active ? (pathname === destinations[0].href ? "page" : "location") : undefined}
-          className={cn("flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors", active ? "border-accent/35 bg-accent/10 text-accent" : "border-transparent text-secondary hover:bg-elevated hover:text-foreground")}>
+          className={cn("ui-nav-item flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors", active ? "border-accent/35 bg-accent/10 text-accent" : "border-transparent text-secondary hover:bg-elevated hover:text-foreground")}>
           <Icon className="h-[19px] w-[19px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
           {label}
         </Link>;
@@ -69,7 +69,7 @@ export function WorkspaceTabs({ isAdmin }: { isAdmin: boolean }) {
     {workspace.destinations.map(({ href, label }) => {
       const active = matches(pathname, href);
       return <Link key={href} href={href} prefetch={false} aria-current={active ? (pathname === href ? "page" : "location") : undefined}
-        className={cn("inline-flex min-h-10 items-center rounded-md px-3 py-2 text-sm font-medium transition-colors", active ? "bg-elevated text-accent shadow-sm" : "text-secondary hover:bg-card hover:text-foreground")}>{label}</Link>;
+        className={cn("ui-nav-item inline-flex min-h-10 items-center rounded-md px-3 py-2 text-sm font-medium transition-colors", active ? "bg-elevated text-accent shadow-sm" : "text-secondary hover:bg-card hover:text-foreground")}>{label}</Link>;
     })}
   </nav>;
 }

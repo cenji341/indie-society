@@ -26,7 +26,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             className="inline-flex items-center gap-2 rounded-sm px-2 py-2 text-sm text-secondary transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to the catalogue
+            <span className="sm:hidden">Catalogue</span><span className="hidden sm:inline">Back to the catalogue</span>
           </Link>
         </div>
       </header>

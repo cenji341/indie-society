@@ -55,7 +55,7 @@ export function FilmPoster({
   imageClassName?: string;
 }) {
   return (
-    <div className={cn("poster-frame rounded-xs transition-colors duration-200 group-hover:border-accent/45", className)}>
+    <div className={cn("poster-frame rounded-md transition-colors duration-200 group-hover:border-accent/45", className)}>
       {src ? (
         <ResponsiveImage
           src={toOptimizedImageSrc(src) ?? src}

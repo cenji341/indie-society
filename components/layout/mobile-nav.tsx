@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -41,6 +41,7 @@ export function MobileNav({
   signOut: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname() ?? "/";
   const searchParams = useSearchParams();
   const sort = searchParams?.get("sort") ?? null;
@@ -80,6 +81,7 @@ export function MobileNav({
         </Link>
         <button
           type="button"
+          ref={triggerRef}
           onClick={() => setOpen(true)}
           aria-label="Open navigation menu"
           aria-expanded={open}
@@ -92,6 +94,7 @@ export function MobileNav({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showClose={false}
+          onCloseAutoFocus={(event) => { event.preventDefault(); triggerRef.current?.focus(); }}
           className="ui-drawer left-auto right-0 top-0 h-dvh max-h-dvh w-[88vw] max-w-sm translate-x-0 translate-y-0 overflow-y-auto rounded-none border-y-0 border-r-0 border-l border-border bg-surface p-0 sm:p-0"
         >
           <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
