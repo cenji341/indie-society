@@ -126,3 +126,48 @@ quota exhaustion, Netlify credit usage and Supabase Disk IO investigation.
   Admin API, and are blocked by the database trigger; DB integration tests clean
   up all fixtures and use synthetic non-reserved domains only for outbox
   queueing assertions.
+
+## 7. Series/episode draft-save reliability (1 January 2027)
+
+**Symptom:** Creators saving a multi-episode series draft saw
+`We couldn't save your series right now` or
+`S2 E4: Couldn't confirm the episode save. Keep this tab open and try again.`
+The failure reproduced on phone and desktop even with a healthy connection and
+occurred around the later episodes in a multi-episode save.
+
+**Root cause:** The series wizard saves the series, each season and each
+episode as separate sequential requests. Every draft save called
+`revalidateSeries()` — four `revalidateTag()` calls plus eight
+`revalidatePath()` calls — and every authorization acceptance called three more
+`revalidatePath()` calls. Private draft saves and authorizations do not change
+any public page, but on the Cloudflare Worker each revalidation writes a KV tag
+marker. Workers KV allows only **one write per second per key** and **1,000
+writes per day** on the free plan. Saving an 8-episode series rewrote the same
+KV keys 11 times in rapid succession; KV returned `429 Too Many Requests` and
+vinext's route-handler boundary rethrew the failed cache invalidation after the
+database write had already committed, producing an HTTP 500 that the client
+reported as a failed save. Transport-only fixes (server actions → JSON route)
+left the revalidation storm in place, which is why the error persisted.
+
+**Fix:**
+- Draft saves, deletions, submissions for review and authorization records no
+  longer schedule public/dashboard cache invalidation. Public cache invalidation
+  remains on actual moderation/publication/profile/rating mutations.
+- The Cloudflare KV data-cache adapter now wraps the KV handler
+  (`lib/cache/resilient-kv-handler.ts`): reads fall back to cache misses on KV
+  failure, rate-limited (`429`) invalidations retry once after the one-second
+  window, and any remaining cache read/write/invalidation failure is logged
+  instead of failing an already-committed request. Successful public
+  invalidations still behave as before.
+- `/api/series/draft` accepts `application/json` with optional `charset`,
+  rejects cross-origin requests, returns non-cacheable JSON errors (`no-store`)
+  and logs unexpected failures with the redacting structured logger.
+- Regression tests cover draft saves scheduling zero cache invalidations,
+  route origin/content-type/error handling, and KV `429`/daily-limit/failure
+  resilience.
+
+**Trade-off / monitoring:** If Workers KV is rate-limited or over its daily
+write allowance, public caches may serve slightly stale content until their TTL
+expires (or the next successful invalidation), while user mutations and saves
+still succeed. Check Worker logs for `kv_cache_*_failed` events and Cloudflare
+KV write usage if public content appears stale.

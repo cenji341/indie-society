@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth/session";
@@ -18,7 +17,6 @@ import {
   normalizeAiExplanation,
 } from "@/lib/policy/revision-disclosure";
 import { isOwnedMediaPath } from "@/lib/utils/storage";
-import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { ActionResult, FilmRow } from "@/types/domain";
 import type { CreditsInput, DeclarationsInput, MediaInput } from "@/lib/validation/film";
 
@@ -82,17 +80,6 @@ function normalizeError(error: { message?: string; code?: string }, fallback: st
     return message;
   }
   return fallback;
-}
-
-function revalidateFilmPaths(filmId: string, slug?: string | null) {
-  revalidatePublicContent();
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/films");
-  revalidatePath(`/dashboard/films/${filmId}`);
-  revalidatePath(`/submit/${filmId}`);
-  revalidatePath("/films");
-  if (slug) revalidatePath(`/films/${slug}`);
-  revalidatePath("/", "layout");
 }
 
 async function removeUnreferencedMedia(
@@ -297,8 +284,6 @@ export async function saveFilmDraftAction(payload: DraftPayload): Promise<SaveDr
   if (previous?.poster_path) stalePaths.push(previous.poster_path);
   stalePaths.push(...previousMediaPaths);
   await removeUnreferencedMedia(stalePaths, uid, referenced);
-
-  revalidateFilmPaths(id, previous?.slug ?? null);
   return { ok: true, filmId: id };
 }
 
@@ -332,10 +317,6 @@ export async function submitFilmForReviewAction(filmId: string): Promise<ActionR
     p_guidelines_confirmed: true,
   });
   if (error) return { ok: false, message: normalizeError(error, "We couldn't submit your film right now. Please try again.") };
-
-  revalidateFilmPaths(id.data, film.slug);
-  revalidatePath("/admin");
-  revalidatePath("/admin/submissions");
   return { ok: true };
 }
 
@@ -371,7 +352,6 @@ export async function deleteDraftAction(filmId: string): Promise<ActionResult> {
   if (error) return { ok: false, message: "We couldn't delete that draft right now. Please try again." };
 
   await removeUnreferencedMedia(paths, ctx.user.id, new Set());
-  revalidateFilmPaths(id.data, null);
   return { ok: true };
 }
 
@@ -570,11 +550,6 @@ export async function submitRevisionAction(payload: RevisionSubmitPayload): Prom
       return { ok: false, message: normalizeError(error, "We couldn't save your proposed changes right now. Please try again.") };
     }
   }
-
-  revalidateFilmPaths(film.id, film.slug);
-  revalidatePath("/admin");
-  revalidatePath("/admin/submissions");
-  revalidatePath(`/admin/submissions/${film.id}`);
   return { ok: true };
 }
 
@@ -602,8 +577,5 @@ export async function withdrawRevisionAction(revisionId: string): Promise<Action
     .eq("submitted_by", ctx.user.id)
     .eq("status", "pending");
   if (error) return { ok: false, message: "We couldn't withdraw that proposal right now. Please try again." };
-
-  revalidateFilmPaths(rev.film_id, null);
-  revalidatePath(`/admin/submissions/${rev.film_id}`);
   return { ok: true };
 }

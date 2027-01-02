@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth/session";
@@ -13,7 +12,6 @@ import {
   type SeasonInput,
 } from "@/lib/validation/series";
 import { isOwnedMediaPath } from "@/lib/utils/storage";
-import { revalidatePublicContent } from "@/lib/cache/public-content";
 import type { ActionResult } from "@/types/domain";
 
 export interface SeriesSaveResult {
@@ -52,19 +50,6 @@ function normalizeError(error: { message?: string; code?: string }, fallback: st
     return message;
   }
   return fallback;
-}
-
-function revalidateSeries(seriesId?: string, slug?: string | null) {
-  revalidatePublicContent();
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/films");
-  revalidatePath("/dashboard/series");
-  revalidatePath("/series");
-  revalidatePath("/browse");
-  revalidatePath("/");
-  if (seriesId) revalidatePath(`/dashboard/series/${seriesId}`);
-  if (slug) revalidatePath(`/series/${slug}`);
-  revalidatePath("/", "layout");
 }
 
 const seriesDraftPayloadSchema = seriesDraftSaveSchema.extend({
@@ -154,7 +139,6 @@ export async function saveSeriesDraftAction(input: unknown): Promise<SeriesSaveR
     );
     if (error) return { ok: false, seriesId, error: normalizeError(error, "We couldn't save series credits.") };
   }
-  revalidateSeries(seriesId);
   return { ok: true, seriesId };
 }
 
@@ -169,7 +153,6 @@ export async function deleteSeriesDraftAction(seriesId: string): Promise<ActionR
   if (row.moderation_status !== "draft") return { ok: false, message: "Only draft series can be deleted." };
   const { error } = await supabase.from("series").delete().eq("id", id.data).eq("owner_id", ctx.user.id);
   if (error) return { ok: false, message: normalizeError(error, "We couldn't delete that draft.") };
-  revalidateSeries(id.data);
   return { ok: true };
 }
 
@@ -198,7 +181,6 @@ export async function saveSeasonAction(seriesId: string, input: SeasonInput): Pr
     if (!existing || existing.series_id !== sid.data) return { ok: false, error: "Season not found." };
     const { error } = await supabase.from("series_seasons").update(fields).eq("id", data.id);
     if (error) return { ok: false, error: normalizeError(error, "We couldn't save the season.") };
-    revalidateSeries(sid.data);
     return { ok: true, seriesId: sid.data, seasonId: data.id };
   }
   const { data: upserted, error } = await supabase
@@ -207,7 +189,6 @@ export async function saveSeasonAction(seriesId: string, input: SeasonInput): Pr
     .select("id")
     .single();
   if (error || !upserted) return { ok: false, error: normalizeError(error ?? {}, "We couldn't save the season.") };
-  revalidateSeries(sid.data);
   return { ok: true, seriesId: sid.data, seasonId: upserted.id as string };
 }
 
@@ -233,7 +214,6 @@ export async function deleteSeasonAction(seriesId: string, seasonId: string): Pr
   if ((nonDraft ?? []).length > 0) return { ok: false, message: "Seasons with submitted episodes cannot be deleted." };
   const { error } = await supabase.from("series_seasons").delete().eq("id", seasonId);
   if (error) return { ok: false, message: normalizeError(error, "We couldn't delete that season.") };
-  revalidateSeries(seriesId);
   return { ok: true };
 }
 
@@ -357,7 +337,6 @@ export async function saveEpisodeDraftAction(seriesId: string, input: EpisodeInp
     );
     if (error) return { ok: false, seriesId: sid.data, seasonId, episodeId, error: normalizeError(error, "We couldn't save episode credits.") };
   }
-  revalidateSeries(sid.data);
   return { ok: true, seriesId: sid.data, seasonId, episodeId };
 }
 
@@ -379,7 +358,6 @@ export async function deleteEpisodeDraftAction(episodeId: string): Promise<Actio
   if (episode.moderation_status !== "draft") return { ok: false, message: "Only draft episodes can be deleted." };
   const { error } = await supabase.from("series_episodes").delete().eq("id", id.data);
   if (error) return { ok: false, message: normalizeError(error, "We couldn't delete that draft.") };
-  revalidateSeries(episode.series_id);
   return { ok: true };
 }
 
@@ -401,9 +379,6 @@ export async function submitSeriesForReviewAction(seriesId: string): Promise<Act
     p_guidelines_confirmed: true,
   });
   if (error) return { ok: false, message: normalizeError(error, "We couldn't submit your series right now.") };
-  revalidateSeries(id.data);
-  revalidatePath("/admin");
-  revalidatePath("/admin/series");
   return { ok: true };
 }
 
@@ -432,9 +407,6 @@ export async function submitEpisodeForReviewAction(episodeId: string): Promise<A
     p_guidelines_confirmed: true,
   });
   if (error) return { ok: false, message: normalizeError(error, "We couldn't submit this episode right now.") };
-  revalidateSeries();
-  revalidatePath("/admin");
-  revalidatePath("/admin/series");
   return { ok: true };
 }
 

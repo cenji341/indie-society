@@ -8,6 +8,8 @@ vi.mock("@/lib/auth/session", () => ({ getAuthContext: vi.fn() }));
 
 import { getAuthContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+import { revalidatePublicContent } from "@/lib/cache/public-content";
 import { saveEpisodeDraftAction, submitEpisodeForReviewAction, submitSeriesForReviewAction } from "@/lib/actions/series";
 import { submitFilmForReviewAction } from "@/lib/actions/films";
 import type { EpisodeInput } from "@/lib/validation/series";
@@ -96,6 +98,13 @@ describe("episode draft saving", () => {
     expect(await saveEpisodeDraftAction(seriesId, input))
       .toMatchObject({ ok: false, seriesId, seasonId, episodeId, error: expect.stringContaining("episode credits") });
   });
+
+  it("does not schedule any cache/KV invalidation while saving a draft", async () => {
+    episodeDb();
+    expect(await saveEpisodeDraftAction(seriesId, input)).toMatchObject({ ok: true, episodeId });
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
+  });
 });
 
 describe.each([
@@ -114,6 +123,8 @@ describe.each([
     const rpc = setup("draft");
     expect(await submit(episodeId)).toMatchObject({ ok: true });
     expect(rpc).toHaveBeenCalledWith(rpcName, { [key]: episodeId, p_guidelines_confirmed: true });
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
   });
 
   it("does not resubmit an already pending project", async () => {

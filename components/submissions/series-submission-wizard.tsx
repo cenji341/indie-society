@@ -147,8 +147,12 @@ async function savePart(kind: "series" | "season" | "episode", input: unknown, s
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind, seriesId, input }),
     });
-    if (response.ok) return await response.json();
+    const result = (await response.json().catch(() => null)) as SeriesSaveResult | null;
+    if (response.ok && result && typeof result === "object") return result;
     console.error("Series draft request failed", kind, response.status);
+    if (result && typeof result.error === "string" && result.error) {
+      return { ok: false, error: result.error };
+    }
   } catch {
     console.error("Series draft response unavailable", kind);
   }
