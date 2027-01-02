@@ -1,5 +1,11 @@
 # Indie Society — Development Handoff
 
+> **1 Jan 2027 reliability fix:** series/episode draft saves no longer schedule
+> cache/KV revalidation (which caused Workers KV 429 errors to surface as
+> failed saves after ~11 rapid writes), and the Cloudflare KV cache adapter now
+> degrades gracefully on KV rate/daily limits. See
+> `docs/RESOURCE_RELIABILITY.md` §7.
+
 > **24 Dec 2026 workflow update:** development/testing now uses isolated Supabase
 > dev project `uyjtemlieyigayejfjkh` with separated env files and a local email
 > catcher; production deployment is approval-only after the prepared PR is

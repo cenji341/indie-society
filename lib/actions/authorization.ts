@@ -1,7 +1,6 @@
 "use server";
 
 import { headers } from "next/headers";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthContext } from "@/lib/auth/session";
@@ -107,9 +106,6 @@ export async function recordWorkAuthorizationAction(input: {
   if (error || !authId) {
     return { ok: false, error: friendlyError(error ?? {}, "We couldn't record your authorization right now.") };
   }
-  revalidatePath("/dashboard/films");
-  revalidatePath("/dashboard/series");
-  revalidatePath("/admin/authorizations");
   return { ok: true, authorizationId: String(authId) };
 }
 
@@ -141,9 +137,5 @@ export async function requestContentRemovalAction(
   if (error || !requestId) {
     return { ok: false, error: friendlyError(error ?? {}, "We couldn't record that request right now.") };
   }
-  revalidatePath("/dashboard/films");
-  revalidatePath("/dashboard/series");
-  revalidatePath("/admin/youtube");
-  revalidatePath("/admin/authorizations");
   return { ok: true, requestId: String(requestId) };
 }
